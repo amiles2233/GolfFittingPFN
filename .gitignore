@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+
+# Run outputs: config snapshots, checkpoints, metrics
+runs/
+
+# Real launch monitor exports stay out of version control
+data/

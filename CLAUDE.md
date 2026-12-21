@@ -1,0 +1,60 @@
+# golfpfn
+
+Research prototype: a prior-data fitted network (PFN, TabPFN family) for golf club fitting.
+
+## Goal
+
+Fitting is a small-data problem (10–25 swings per golfer). We encode golf physics and swing
+biomechanics as a generative causal prior, simulate synthetic fitting sessions, and train a
+transformer to do amortized Bayesian inference: given a golfer's swings with club A, predict the
+outcome distribution (carry, total, lateral, per-shot strokes-gained proxy) for candidate club B.
+Phase 1 of the project uses no real data.
+
+The owner is an experienced data scientist (PyMC, PyTorch, causal inference). Skip basics; be
+rigorous about assumptions.
+
+## Ground rules
+
+1. **Every physics or biomechanics assumption is recorded in `docs/assumptions.md`** with a source
+   id and a confidence level: `well-established`, `plausible`, or `guess`.
+2. **Never invent citations.** A source is `VERIFIED` in `docs/sources.md` only after it has been
+   opened and the locator (URL, page, table) recorded. Otherwise it is `TODO-verify`. Judgment
+   calls with no source use the id `own-judgment` and confidence `guess`.
+3. **No hardcoded priors or physical constants in code.** They live in `configs/` as parameters
+   with `dist`, `unit`, `source_id`, `confidence`. Tests fail on an unsourced distribution or an
+   unregistered source id.
+4. **Physics gets sanity tests** against published tour and amateur numbers, with the tolerance
+   band and its source stated in the test.
+5. **Reproducible.** No global RNG. Pass a `torch.Generator` from `golfpfn.rng.make_generator`.
+   A run is determined by one experiment config plus a seed, and stores its config snapshot,
+   seeds and git SHA under `runs/`.
+6. **Real-data ingestion stays clean.** Everything external enters through the canonical schema
+   in `golfpfn.ingest`. Do not guess vendor CSV columns; use a column-mapping config built from a
+   real export.
+7. **Stop at each phase gate**, report results and open questions, and wait for go-ahead.
+
+## Conventions
+
+- Python 3.12, uv-managed (not the system Anaconda). `uv sync`, `uv run pytest`,
+  `uv run ruff check`.
+- SI units internally (m, s, kg, rad, rad/s). Convert at the edges with `golfpfn.units`.
+- Simulator: batched PyTorch on CPU, float64. Training: MPS, float32. MPS training is not
+  bit-reproducible; task generation is.
+- All golfers are normalized to right-handed. Positive lateral is right of target.
+- Config: plain YAML validated by pydantic. No Hydra.
+- Simulator stages are pure functions of tensors, one module per stage in `src/golfpfn/sim/`.
+- Local git only, one commit per phase gate, no remote.
+- TabPFN is an optional comparison arm. Core code never imports it. Read
+  `docs/tabpfn_license.md` before adding it as a dependency.
+
+## Where things are
+
+- `docs/design.md`: locked decisions, modelling assumptions, tier definitions, phase plan.
+- `docs/assumptions.md`, `docs/sources.md`: the assumption ledger and bibliography.
+- `configs/`: priors, physics, monitors, utility, model, experiments.
+- `src/golfpfn/`: `sim/`, `utility/`, `tasks/`, `models/`, `eval/`, `ingest/`.
+
+## Status
+
+Phase 0 (scaffold) is complete. Next: Phase 1, the simulator. See the phase table in
+`docs/design.md`.
