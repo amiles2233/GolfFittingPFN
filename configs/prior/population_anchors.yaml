@@ -7,11 +7,6 @@ handicap:
   confidence: guess
   note: Scratch, 5, 10, 14.5 and 15 are the source's own labels. Tour at -5 and "bogey golfer" at 20 are our placement.
   values: {m_tour: -5, m_scratch: 0, m_5: 5, m_10: 10, m_14.5: 14.5, m_bogey: 20, f_tour: -5, f_scratch: 0, f_5: 5, f_10: 10, f_15: 15}
-driver_speed:
-  unit: mph
-  source_id: trackman-parameter-pages
-  confidence: well-established
-  values: {m_tour: 115, m_scratch: 110, m_5: 101, m_10: 95, m_14.5: 94, m_bogey: 92, f_tour: 96, f_scratch: 90, f_5: 87, f_10: 83, f_15: 79}
 driver_attack:
   unit: deg
   source_id: trackman-parameter-pages
@@ -28,13 +23,13 @@ driver_strike_high:
   source_id: trackman-parameter-pages
   confidence: guess
   note: Not measured. The strike height that reproduces each group's published spin rate, from scripts/calibrate_physics.py. A-026
-  values: {m_tour: 6.6, m_scratch: 2.8, m_5: 0.4, m_10: -1.6, m_14.5: 0.4, m_bogey: 0.2, f_tour: 0.6, f_scratch: 1.4, f_5: -1.0, f_10: -3.9, f_15: -2.7}
+  values: {m_tour: 6.6, m_scratch: 2.9, m_5: 0.5, m_10: -1.5, m_14.5: 0.5, m_bogey: 0.4, f_tour: 0.7, f_scratch: 1.5, f_5: -0.8, f_10: -3.7, f_15: -2.5}
 iron_strike_high:
   unit: mm
   source_id: usga-randa-r22-01
   confidence: plausible
   note: Relative to the sweet spot. Table 5 heights by handicap category, shifted by one offset fitted in scripts/calibrate_physics.py because the report does not state its origin. A-029
-  values: {m_tour: -4.1, m_scratch: -3.8, m_5: -4.2, m_10: -5.3, m_14.5: -6.4, m_bogey: -8.0, f_tour: -2.3, f_scratch: -3.0, f_5: -4.4, f_10: -6.6, f_15: -9.0}
+  values: {m_tour: -4.0, m_scratch: -3.7, m_5: -4.1, m_10: -5.2, m_14.5: -6.3, m_bogey: -7.8, f_tour: -2.2, f_scratch: -2.9, f_5: -4.3, f_10: -6.5, f_15: -8.9}
 iron_speed_ratio:
   unit: "1"
   source_id: trackman-tour-averages

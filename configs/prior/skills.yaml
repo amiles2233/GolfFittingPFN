@@ -1,0 +1,43 @@
+# How a golfer's skills relate to each other and to handicap. See src/golfpfn/sim/skill.py for the model.
+# Values marked calibrated come from scripts/calibrate_population.py.
+
+handicap_mean:
+  unit: stroke
+  source_id: own-judgment
+  confidence: guess
+  values: {male: 14, female: 20}
+handicap_sd:
+  unit: stroke
+  source_id: own-judgment
+  confidence: guess
+  values: {male: 7, female: 8}
+handicap_shift:
+  unit: stroke
+  source_id: usga-randa-r22-01
+  confidence: guess
+  note: Handicap plus this is lognormal. The value sets how traits curve with handicap. In Table 5 club speed flattens for weaker men and is nearly straight for women; a smaller value for men fits that slightly better but makes scratch and tour golfers implausibly precise.
+  values: {male: 20, female: 30}
+driver_speed:
+  unit: mph
+  source_id: usga-randa-r22-01
+  confidence: plausible
+  note: At the reference handicap. Calibrated to Table 5.
+  values: {male: 93.7, female: 74.8}
+speed_log_per_handicap:
+  unit: 1/stroke
+  source_id: usga-randa-r22-01
+  confidence: plausible
+  note: At the reference handicap. Calibrated to Table 5.
+  values: {male: -0.0083, female: -0.0134}
+trait_corr:
+  unit: "1"
+  source_id: own-judgment
+  confidence: guess
+  note: Among golfers of the same handicap. Positive between speed and scatter means faster golfers are wilder. Positive between the two scatters means someone who misses the centre also tends to spray the face.
+  values: {speed_contact: 0.15, speed_control: 0.3, contact_control: 0.3}
+trait_sd:
+  unit: "1"
+  source_id: own-judgment
+  confidence: guess
+  note: Spread between golfers of the same handicap, on a log scale. Speed is calibrated to R22-01; the scatter values are ours, since no source separates golfers from shots.
+  values: {speed: 0.096, contact: 0.2, control: 0.2}

@@ -1,4 +1,4 @@
-# 6-iron averages by skill group from the R&A/USGA report R22-01, Tables 5 and 6. All shots, mishits
+# 6-iron averages by skill group from the R&A/USGA report R22-01, Tables 5 to 7. All shots, mishits
 # included. m_ men, f_ women; 0 is professional, 1-4 are CONGU handicap categories. The report gives
 # neither the clubs' static lofts nor the origin of its strike coordinates. *_sd rows pool the
 # differences between golfers with the shot-to-shot spread. Men are used in calibration, women are not.
@@ -17,3 +17,10 @@ smash_factor: {unit: "1", source_id: usga-randa-r22-01, confidence: well-establi
 launch_angle: {unit: "deg", source_id: usga-randa-r22-01, confidence: well-established, values: {m_0: 12.8, m_1: 12.4, m_2: 12.1, m_3: 12.5, m_4: 11.7, f_0: 15.1, f_1: 14.2, f_2: 15.1, f_3: 13.7, f_4: 14.3}}
 spin_rate: {unit: "rpm", source_id: usga-randa-r22-01, confidence: well-established, values: {m_0: 6097, m_1: 5171, m_2: 4835, m_3: 4354, m_4: 4942, f_0: 5217, f_1: 4685, f_2: 4096, f_3: 3712, f_4: 3460}}
 ball_speed: {unit: "mph", source_id: usga-randa-r22-01, confidence: well-established, values: {m_0: 125, m_1: 120.2, m_2: 112.2, m_3: 105.9, m_4: 103.8, f_0: 112.9, f_1: 102.8, f_2: 90.5, f_3: 77.6, f_4: 71.2}}
+path_sd: {unit: "deg", source_id: usga-randa-r22-01, confidence: well-established, values: {m_0: 2.7, m_1: 4, m_2: 4.4, m_3: 5.6, m_4: 3.2, f_0: 3.4, f_1: 4.1, f_2: 5.5, f_3: 5, f_4: 4.6}}
+face_angle_sd: {unit: "deg", source_id: usga-randa-r22-01, confidence: well-established, values: {f_0: 2.8, f_1: 3.5, f_2: 4, f_3: 4.1, f_4: 7}}
+carry: {unit: "yd", source_id: usga-randa-r22-01, confidence: well-established, values: {m_0: 176.4, m_1: 164.4, m_2: 145.5, m_3: 129.9, m_4: 119.2, f_0: 155.5, f_1: 132, f_2: 106.7, f_3: 75.1, f_4: 64.5}}
+carry_sd: {unit: "yd", source_id: usga-randa-r22-01, confidence: well-established, values: {m_0: 18.1, m_1: 23.1, m_2: 31.5, m_3: 39.3, m_4: 47.6, f_0: 12.1, f_1: 23.4, f_2: 32.7, f_3: 29.3, f_4: 32.5}}
+lateral_sd: {unit: "yd", source_id: usga-randa-r22-01, confidence: well-established, values: {m_0: 13, m_1: 11.8, m_2: 13.4, m_3: 14.3, m_4: 18.2, f_0: 7.6, f_1: 8.6, f_2: 9.5, f_3: 6.5, f_4: 9.1}}
+azimuth_sd: {unit: "deg", source_id: usga-randa-r22-01, confidence: well-established, values: {m_0: 2.5, m_1: 3.1, m_2: 3.8, m_3: 4.1, m_4: 5.2, f_0: 2.7, f_1: 3.6, f_2: 5.8, f_3: 4.9, f_4: 6.3}}
+spin_axis_sd: {unit: "deg", source_id: usga-randa-r22-01, confidence: well-established, values: {m_0: 4.8, m_1: 6.2, m_2: 7.5, m_3: 10.1, m_4: 10.9, f_0: 4.4, f_1: 6.2, f_2: 10.4, f_3: 9.8, f_4: 9.8}}

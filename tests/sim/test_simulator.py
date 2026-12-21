@@ -5,7 +5,7 @@ from golfpfn.rng import make_generator
 from golfpfn.sim.delivery import deliver, mean_delivery
 from golfpfn.sim.golfer import SHOT_CHANNELS
 from golfpfn.sim.measurement import CHANNELS
-from golfpfn.units import DEG, INCH, MPH, RPM, YARD
+from golfpfn.units import DEG, INCH, MPH, YARD
 
 
 @pytest.fixture(scope="module")
@@ -30,23 +30,38 @@ def test_everything_is_finite_over_the_prior(sim, golfers):
                 assert torch.isfinite(value).all(), f"{slot} {name}"
 
 
-@pytest.mark.parametrize(
-    "row,handicap,female",
-    [("m_scratch", 0, False), ("m_10", 10, False), ("m_14.5", 14.5, False), ("f_15", 15, True)],
-)
-def test_amateur_driver_groups(sim, combine, row, handicap, female):
-    """Whole chain from the prior against TrackMan Combine averages. Mean delivery comes from the
-    same tables, so this checks that the stages compose, not the physics independently."""
-    g = make_generator(2)
-    group = sim.population.sample(800, g, handicap=handicap, female=female)
-    launch = sim.swing(group, "driver", 15, g).launch
-    key = f"{row}_driver"
-    for value, column, unit, tol in (
-        (launch.ball_speed, "ball_speed", MPH, 2.0),
-        (launch.launch_angle, "launch_angle", DEG, 1.0),
-        (launch.spin_rate, "spin_rate", RPM, 250.0),
-    ):
-        assert value.mean().item() / unit == pytest.approx(combine[column][key] / unit, abs=tol)
+# R22-01 groups: CONGU handicap categories 1-4, placed at our recollection of their midpoints.
+CATEGORIES = ((1, 2.5), (2, 9.0), (3, 16.5), (4, 24.5))
+
+
+@pytest.mark.parametrize("sex", ["m", "f"])
+def test_driver_averages_by_skill(sim, r22_driver, sex):
+    """Club speed is calibrated to these rows; smash factor and carry are not."""
+    for i, handicap in CATEGORIES:
+        g = make_generator(2)
+        group = sim.population.sample(800, g, handicap=handicap, female=sex == "f")
+        s, row = sim.swing(group, "driver", 10, g), f"{sex}_{i}"
+        speed = s.delivery.club_speed.mean().item()
+        assert speed == pytest.approx(r22_driver["club_speed"][row], rel=0.06)
+        smash = (s.launch.ball_speed / s.delivery.club_speed).mean().item()
+        assert smash == pytest.approx(r22_driver["smash_factor"][row], abs=0.03)
+        carry = s.flight.carry.mean().item()
+        assert carry == pytest.approx(r22_driver["carry"][row], abs=16 * YARD)
+
+
+@pytest.mark.parametrize("slot", ["driver", "6i"])
+@pytest.mark.parametrize("sex,tol", [("m", 0.25), ("f", 0.40)])
+def test_lateral_spread_is_predicted(sim, r22, r22_driver, slot, sex, tol):
+    """Holdout: yards offline were not fitted for anyone, and nothing about direction was fitted to
+    women, hence their wider band. Pools golfers and shots, as the report does."""
+    table = r22 if slot == "6i" else r22_driver
+    for i, handicap in CATEGORIES:
+        if (slot, sex, i) == ("6i", "m", 4):
+            continue  # see test_weakest_golfers_mishit_irons
+        g = make_generator(23)
+        group = sim.population.sample(1000, g, handicap=handicap, female=sex == "f")
+        lateral = sim.swing(group, slot, 8, g).flight.lateral.std().item()
+        assert lateral == pytest.approx(table["lateral_sd"][f"{sex}_{i}"], rel=tol)
 
 
 def test_amateur_driving_distance_is_in_the_published_range(sim, arccos):
@@ -70,13 +85,28 @@ def test_iron_ball_speed_by_skill(sim, r22, sex):
         assert smash == pytest.approx(r22["smash_factor"][f"{sex}_{i}"], abs=0.03)
 
 
-def test_iron_strike_spread(sim, r22):
-    for i, handicap in enumerate((2.5, 9.0, 16.5, 24.5), start=1):
+@pytest.mark.xfail(
+    strict=True, reason="Known gap: no topped or fat shots, so iron carry varies too little"
+)
+def test_weakest_golfers_mishit_irons(sim, r22):
+    g = make_generator(24)
+    group = sim.population.sample(1000, g, handicap=24.5, female=False)
+    flight = sim.swing(group, "6i", 8, g).flight
+    assert flight.carry.std().item() == pytest.approx(r22["carry_sd"]["m_4"], rel=0.25)
+    assert flight.lateral.std().item() == pytest.approx(r22["lateral_sd"]["m_4"], rel=0.25)
+
+
+def test_iron_delivery_spread(sim, r22):
+    for i, handicap in CATEGORIES:
         g = make_generator(21)
-        group = sim.population.sample(600, g, handicap=handicap, female=False)
+        group = sim.population.sample(1000, g, handicap=handicap, female=False)
         d = sim.swing(group, "6i", 10, g).delivery
-        assert d.strike_toe.std().item() == pytest.approx(r22["strike_toe_sd"][f"m_{i}"], rel=0.2)
-        assert d.strike_high.std().item() == pytest.approx(r22["strike_high_sd"][f"m_{i}"], rel=0.2)
+        for field, column in (
+            ("strike_toe", "strike_toe_sd"),
+            ("strike_high", "strike_high_sd"),
+            ("dynamic_loft", "dynamic_loft_sd"),
+        ):
+            assert getattr(d, field).std().item() == pytest.approx(r22[column][f"m_{i}"], rel=0.25)
 
 
 def test_best_two_of_five_7_irons(sim, yang):

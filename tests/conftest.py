@@ -20,13 +20,13 @@ def tour():
 
 
 @pytest.fixture(scope="session")
-def combine():
-    return benchmark("trackman_combine")
+def r22():
+    return benchmark("r22_01_6iron")
 
 
 @pytest.fixture(scope="session")
-def r22():
-    return benchmark("r22_01_6iron")
+def r22_driver():
+    return benchmark("r22_01_driver")
 
 
 @pytest.fixture(scope="session")

@@ -1,0 +1,287 @@
+"""Fit club speed, scatter and variety between golfers to R22-01, and report a holdout.
+
+    uv run python scripts/calibrate_population.py            # print
+    uv run python scripts/calibrate_population.py --write    # also update the configs
+
+Speed: a level and a slope on handicap for each sex, fitted to driver club speed.
+
+Spread: the report's standard deviations pool the differences between golfers with their
+shot-to-shot scatter, so only the total is fitted. Shot-to-shot scatter at the reference handicap
+stays at its configured value; what is fitted is its growth with handicap, and how much golfers
+differ. Fitted to the four men's amateur groups with driver and 6-iron. Holdout: all women's groups.
+
+Direction: how closely the face follows the path, between golfers and from shot to shot, is fitted
+by simulating the men's groups through impact and matching the spread of face angle, path, start
+direction and spin axis. Holdout: women, and everyone's lateral spread in yards.
+
+Run scripts/calibrate_physics.py afterwards, since impact is averaged over strike scatter.
+"""
+
+import argparse
+import re
+from dataclasses import replace
+
+import numpy as np
+import torch
+from calibrate_physics import R22_HANDICAP
+from scipy.optimize import least_squares
+
+from golfpfn.config import CONFIG_DIR, load_tables
+from golfpfn.rng import make_generator
+from golfpfn.sim.club import load_catalogue
+from golfpfn.sim.delivery import deliver
+from golfpfn.sim.golfer import Population
+from golfpfn.sim.impact import ImpactParams, impact
+from golfpfn.units import MPH
+
+GROWTH = ("contact_log_per_handicap", "technique_log_per_handicap")
+BETWEEN = (
+    "driver_loft_between",
+    "iron_loft_between",
+    "iron_attack_between",
+)
+# Direction parameters and the distribution field that is fitted.
+DIRECTION = {
+    "control_log_per_handicap": "value",
+    "face_per_path": "mean",
+    "face_between": "sd",
+    "corr_path_face": "value",
+}
+CHANNELS = (
+    "club_speed",
+    "attack_angle",
+    "path",
+    "dynamic_loft",
+    "strike_toe",
+    "strike_high",
+)
+
+
+class PopulationFit:
+    def __init__(self) -> None:
+        self.pop = Population.load()
+        self.clubs = load_catalogue()
+        self.impact = ImpactParams.load()
+        self.r22 = {
+            slot: {
+                k: t.si
+                for k, t in load_tables(CONFIG_DIR / "benchmarks" / f"r22_01_{file}.yaml").items()
+            }
+            for slot, file in (("driver", "driver"), ("6i", "6iron"))
+        }
+        p = self.pop.params
+        self.x0 = np.array(
+            [p[k].spec.value for k in GROWTH]
+            + [p[k].spec.sd for k in BETWEEN]
+            + [self.pop.skills.tables["trait_sd"]["speed"]]
+        )
+
+    def strokes(self, sex: str) -> np.ndarray:
+        """Distance of each R22-01 group from the reference handicap, as the model scales it."""
+        h = torch.tensor(R22_HANDICAP, dtype=torch.float64)
+        return self.pop.skills.from_reference(h, torch.full((5,), sex == "f")).numpy()
+
+    def fit_speed(self, sex: str) -> tuple[float, float, np.ndarray]:
+        """Typical driver speed (m/s), log slope per stroke, and the fitted group speeds."""
+        y = np.log([self.r22["driver"]["club_speed"][f"{sex}_{i}"] for i in range(5)])
+        slope, level = np.polyfit(self.strokes(sex), y, 1)
+        return np.exp(level), slope, np.exp(level + slope * self.strokes(sex))
+
+    def pooled_sd(self, q: np.ndarray, slot: str, sex: str) -> dict[str, np.ndarray]:
+        """Standard deviation over golfers and shots, SI, for the five groups."""
+        g = dict(zip((*GROWTH, *BETWEEN, "speed"), q, strict=True))
+        p, trait = self.pop.params, self.pop.skills.tables["trait_sd"]
+        x, iron = self.strokes(sex), slot != "driver"
+        variety = np.exp(g["technique_log_per_handicap"] * x)
+
+        def between(name: str) -> float:
+            return (g[name] if name in g else p[name].spec.sd) * p[name].to_si
+
+        def shot(name: str, kind: str, factor: float = 1.0) -> np.ndarray:
+            # E[scale^2] for a lognormal scale.
+            key = f"{kind}_log_per_handicap"
+            slope = g[key] if key in g else p[key].si
+            growth = np.exp(slope * x + trait[kind] ** 2)
+            return factor * p[f"{name}_shot"].si * growth
+
+        prefix = "iron" if iron else "driver"
+        strike = p["iron_strike_scale"].si if iron else 1.0
+        attack = between(f"{prefix}_attack_between")
+        path = between(f"{prefix}_path_mean")
+        loft = np.hypot(
+            p[f"{prefix}_loft_per_attack"].si * attack, between(f"{prefix}_loft_between")
+        )
+        toe = shot("strike_toe", "contact", strike)
+        parts = {
+            "club_speed": (g["speed"], shot("speed_log", "contact")),
+            "attack_angle": (variety * attack, shot("attack", "contact")),
+            "path": (variety * path, shot("path", "control")),
+            "dynamic_loft": (variety * loft, shot("loft", "contact")),
+            "strike_toe": (variety * between("strike_toe_mean"), toe),
+            "strike_high": (
+                variety * between(f"{prefix}_strike_high_between"),
+                shot("strike_high", "contact", strike),
+            ),
+        }
+        return {c: np.hypot(b, s) for c, (b, s) in parts.items()}
+
+    def errors(self, q: np.ndarray, sex: str) -> dict[tuple[str, str, int], float]:
+        """Log ratio of modelled to published spread, by club, channel and handicap category."""
+        out = {}
+        for slot, table in self.r22.items():
+            sd = self.pooled_sd(q, slot, sex)
+            for c in CHANNELS:
+                rows = table[f"{c}_sd"] if f"{c}_sd" in table else {}
+                for i in range(1, 5):
+                    row = f"{sex}_{i}"
+                    if row not in rows:
+                        continue
+                    published = rows[row]
+                    if c == "club_speed":
+                        published = published / table["club_speed"][row]
+                    out[slot, c, i] = np.log(sd[c][i] / published)
+        return out
+
+    def fit_spread(self) -> np.ndarray:
+        prior_sd = np.r_[np.full(2, 0.02), np.full(len(BETWEEN), 1.5), 0.03]
+        fit = least_squares(
+            lambda q: np.r_[
+                np.array(list(self.errors(q, "m").values())) / 0.2, (q - self.start) / prior_sd
+            ],
+            self.x0,
+            x_scale=prior_sd,
+            bounds=(np.r_[np.zeros(2), np.full(len(BETWEEN), 0.1), 0.02], np.inf),
+            loss="soft_l1",
+        )
+        return fit.x
+
+    # Prior centre for the fit, fixed so that repeated runs agree.
+    start = np.array([0.03, 0.02, 1.5, 2.0, 1.3, 0.07])
+
+    # Direction: prior centre and sd of the four fitted parameters, in DIRECTION order.
+    direction_start = np.array([0.03, 0.6, 1.5, 0.4])
+    direction_sd = np.array([0.02, 0.2, 1.0, 0.2])
+
+    def with_direction(self, d: np.ndarray) -> Population:
+        """The configured population with trial values of the direction parameters."""
+        params = dict(self.pop.params)
+        for (name, field), value in zip(DIRECTION.items(), d, strict=True):
+            spec = params[name].spec.model_copy(update={field: float(value)})
+            params[name] = params[name].model_copy(update={"spec": spec})
+        slope = self.pop.skills.scatter_slope | {"control": float(d[0])}
+        return replace(
+            self.pop, params=params, skills=replace(self.pop.skills, scatter_slope=slope)
+        )
+
+    def direction_errors(self, d: np.ndarray, sex: str) -> dict[tuple[str, str, int], float]:
+        pop, out = self.with_direction(d), {}
+        for i in range(1, 5):
+            g = make_generator(3, i)
+            golfers = pop.sample(800, g, handicap=R22_HANDICAP[i], female=sex == "f")
+            for slot, table in self.r22.items():
+                club = self.clubs[slot]
+                delivery = deliver(golfers, club, club, self.clubs["7i"], 8, g)
+                launch = impact(delivery, club, self.impact)
+                sd = {
+                    "face_angle": delivery.face_angle.std(),
+                    "path": delivery.path.std(),
+                    "azimuth": launch.azimuth.std(),
+                    "spin_axis": launch.spin_axis.std(),
+                }
+                for c, value in sd.items():
+                    published = table.get(f"{c}_sd", {}).get(f"{sex}_{i}")
+                    if published is not None:
+                        out[slot, c, i] = np.log(value.item() / published)
+        return out
+
+    def fit_direction(self) -> np.ndarray:
+        fit = least_squares(
+            lambda d: np.r_[
+                np.array(list(self.direction_errors(d, "m").values())) / 0.2,
+                (d - self.direction_start) / self.direction_sd,
+            ],
+            self.direction_start,
+            x_scale=self.direction_sd,
+            diff_step=0.02,
+            bounds=([0.0, 0.0, 0.1, 0.0], [0.1, 1.0, 6.0, 0.8]),
+            loss="soft_l1",
+            max_nfev=25,
+        )
+        return fit.x
+
+
+def report(errors, slots, label: str) -> None:
+    print(f"\n{label}: modelled / published spread, geometric mean over handicap categories 1-4")
+    for sex, role in (("m", "men, fit"), ("f", "women, holdout")):
+        e = errors(sex)
+        by = {}
+        for (slot, c, _), v in e.items():
+            by.setdefault((slot, c), []).append(v)
+        rms = np.sqrt(np.mean(np.square(list(e.values()))))
+        print(f"  {role}: typical error {100 * (np.exp(rms) - 1):.0f}%")
+        for slot in slots:
+            cells = [f"{c} {np.exp(np.mean(v)):.2f}" for (s, c), v in by.items() if s == slot]
+            print(f"    {slot:7s}" + "  ".join(cells))
+
+
+def replace_once(text: str, pattern: str, new: str) -> str:
+    text, n = re.subn(pattern, lambda m: m[1] + new, text)
+    assert n == 1, pattern
+    return text
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--write", action="store_true", help="update the config files")
+    args = parser.parse_args()
+
+    fit = PopulationFit()
+    speeds = {sex: fit.fit_speed(sex) for sex in ("m", "f")}
+    print("driver club speed, mph, by group (fitted / published)")
+    for sex, (_, slope, predicted) in speeds.items():
+        published = [fit.r22["driver"]["club_speed"][f"{sex}_{i}"] / MPH for i in range(5)]
+        cells = [f"{a / MPH:.0f} / {b:.0f}" for a, b in zip(predicted, published, strict=True)]
+        print(f"  {sex}  " + "   ".join(cells) + f"   slope {slope:.4f} per stroke")
+
+    report(lambda sex: fit.errors(fit.start, sex), fit.r22, "before")
+    q = fit.fit_spread()
+    report(lambda sex: fit.errors(q, sex), fit.r22, "after")
+    names = (*GROWTH, *BETWEEN, "speed trait_sd")
+    print("\nfitted:", {k: round(float(v), 4) for k, v in zip(names, q, strict=True)})
+
+    d = fit.fit_direction()
+    for label, x in (("direction before", fit.direction_start), ("direction after", d)):
+        report(lambda sex, x=x: fit.direction_errors(x, sex), fit.r22, label)
+    print("\nfitted:", {k: round(float(v), 4) for k, v in zip(DIRECTION, d, strict=True)})
+
+    if args.write:
+        path = CONFIG_DIR / "prior" / "population.yaml"
+        text = path.read_text()
+        for name, value in zip(GROWTH, q[:2], strict=True):
+            text = replace_once(
+                text, rf"(?m)(^{name}: {{dist: fixed, value: )[^,]+", f"{value:.4f}"
+            )
+        for name, value in zip(BETWEEN, q[2:-1], strict=True):
+            pattern = rf"(?m)(^{name}: {{dist: normal, mean: 0.0, sd: )[^,]+"
+            text = replace_once(text, pattern, f"{value:.2f}")
+        for (name, field), value in zip(DIRECTION.items(), d, strict=True):
+            text = replace_once(text, rf"(?m)(^{name}: {{.*?\b{field}: )[^,]+", f"{value:.4f}")
+        path.write_text(text)
+
+        path = CONFIG_DIR / "prior" / "skills.yaml"
+        text = path.read_text()
+        values = {
+            "driver_speed": [f"{speeds[s][0] / MPH:.1f}" for s in "mf"],
+            "speed_log_per_handicap": [f"{speeds[s][1]:.4f}" for s in "mf"],
+        }
+        for name, (male, female) in values.items():
+            pattern = rf"(?ms)(^{name}:\n.*?values: )\{{[^}}]*\}}"
+            text, n = re.subn(pattern, rf"\g<1>{{male: {male}, female: {female}}}", text, count=1)
+            assert n == 1
+        text = replace_once(text, r"(?ms)(^trait_sd:\n.*?values: \{speed: )[^,]+", f"{q[-1]:.3f}")
+        path.write_text(text)
+        print("configs updated")
+
+
+if __name__ == "__main__":
+    main()

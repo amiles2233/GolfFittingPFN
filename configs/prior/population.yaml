@@ -3,23 +3,20 @@
 # spreads across golfers around the anchor mean; *_shot are shot-to-shot.
 
 p_female: {dist: fixed, value: 0.2, unit: "1", source_id: own-judgment, confidence: guess}
-handicap_male: {dist: truncnormal, mean: 14.0, sd: 7.0, low: -5.0, high: 36.0, unit: stroke, source_id: own-judgment, confidence: guess}
-handicap_female: {dist: truncnormal, mean: 20.0, sd: 8.0, low: -5.0, high: 40.0, unit: stroke, source_id: own-judgment, confidence: guess}
 
 # --- between golfers, given handicap and sex ---
-speed_log_between: {dist: normal, mean: 0.0, sd: 0.07, unit: "1", source_id: yang-2024-shaft-weight, confidence: plausible, note: "Coefficient of variation of 7-iron speed was 5% (hcp < 10) and 8% (hcp 16-36)"}
 iron_speed_log_between: {dist: normal, mean: 0.0, sd: 0.02, unit: "1", source_id: own-judgment, confidence: guess}
 driver_attack_between: {dist: normal, mean: 0.0, sd: 2.8, unit: deg, source_id: joyce-2012-shaft-mass, confidence: plausible, note: "Between-golfer sd was 3 deg (56 g shaft) and 1 deg (78 g) among 12 elite players"}
 driver_loft_per_attack: {dist: fixed, value: 0.6, unit: "1", source_id: own-judgment, confidence: guess, note: "Golfers who hit up deliver more loft. Independent draws gave a between-golfer spin sd near 930 rpm; joyce-2012-shaft-mass has 407-438"}
-driver_loft_between: {dist: normal, mean: 0.0, sd: 1.5, unit: deg, source_id: own-judgment, confidence: guess, note: "After the attack-angle effect"}
-iron_attack_between: {dist: normal, mean: 0.0, sd: 1.3, unit: deg, source_id: robertson-2012-irons, confidence: plausible, note: "5-iron, 42 low-handicap golfers"}
+driver_loft_between: {dist: normal, mean: 0.0, sd: 2.74, unit: deg, source_id: usga-randa-r22-01, confidence: plausible, note: "After the attack-angle effect. Calibrated so total loft spread matches Table 5"}
+iron_attack_between: {dist: normal, mean: 0.0, sd: 2.86, unit: deg, source_id: usga-randa-r22-01, confidence: plausible, note: "Calibrated to the 6-iron spread in Table 5. robertson-2012-irons has 1.3 deg for 42 low-handicap golfers"}
 iron_loft_per_attack: {dist: fixed, value: 0.5, unit: "1", source_id: own-judgment, confidence: guess}
-iron_loft_between: {dist: normal, mean: 0.0, sd: 2.0, unit: deg, source_id: own-judgment, confidence: guess, note: "After the attack-angle effect. robertson-2012-irons has a between-golfer spin sd of 746 rpm with a 5-iron"}
+iron_loft_between: {dist: normal, mean: 0.0, sd: 3.72, unit: deg, source_id: usga-randa-r22-01, confidence: plausible, note: "After the attack-angle effect. Calibrated as above, with 6-irons. The report's golfers used clubs of unknown loft, so part of this may be equipment"}
 driver_path_mean: {dist: normal, mean: -3.0, sd: 4.1, unit: deg, source_id: mackenzie-2018-torque, confidence: plausible, note: "Mean -3.3 deg (40 golfers, mean hcp 10.7). The sd is the 5-iron value from robertson-2012-irons"}
 iron_path_mean: {dist: normal, mean: -1.0, sd: 3.5, unit: deg, source_id: robertson-2012-irons, confidence: plausible, note: "Mean 0.8, sd 4.1 for low handicaps with a 5-iron; shifted left for the wider population"}
 path_driver_iron_corr: {dist: fixed, value: 0.7, unit: "1", source_id: own-judgment, confidence: guess, note: "Same swing, so a golfer's driver and iron paths go together"}
-face_per_path: {dist: normal, mean: 0.5, sd: 0.2, unit: "1", source_id: own-judgment, confidence: guess, note: "Golfers square the face partway to their path so the ball starts and finishes near the target"}
-face_between: {dist: normal, mean: 0.0, sd: 1.8, unit: deg, source_id: own-judgment, confidence: guess}
+face_per_path: {dist: normal, mean: 0.7615, sd: 0.2, unit: "1", source_id: usga-randa-r22-01, confidence: plausible, note: "Golfers square the face partway to their path so the ball starts and finishes near the target. The mean is calibrated to start direction and spin axis; the sd is ours"}
+face_between: {dist: normal, mean: 0.0, sd: 1.0769, unit: deg, source_id: usga-randa-r22-01, confidence: plausible, note: "Calibrated as above"}
 strike_toe_mean: {dist: normal, mean: 4.0, sd: 6.0, unit: mm, source_id: mackenzie-2018-torque, confidence: plausible, note: "Mean 6-7 mm toward the toe with driver. The sd is ours"}
 driver_strike_high_between: {dist: normal, mean: 0.0, sd: 5.0, unit: mm, source_id: own-judgment, confidence: guess}
 iron_strike_high_between: {dist: normal, mean: 0.0, sd: 3.0, unit: mm, source_id: own-judgment, confidence: guess}
@@ -34,13 +31,14 @@ loft_shot: {dist: fixed, value: 1.5, unit: deg, source_id: own-judgment, confide
 strike_toe_shot: {dist: fixed, value: 11.0, unit: mm, source_id: mackenzie-2018-torque, confidence: plausible, note: "Within-golfer sd 11.2 and 10.6 mm along the face, driver, mean hcp 10.7"}
 strike_high_shot: {dist: fixed, value: 7.0, unit: mm, source_id: own-judgment, confidence: guess}
 iron_strike_scale: {dist: fixed, value: 0.95, unit: "1", source_id: usga-randa-r22-01, confidence: plausible, note: "Iron strike spread relative to driver. Chosen so 6-iron spread by handicap matches Table 5, where golfer and shot spread are pooled"}
-shot_sd_reference_handicap: {dist: fixed, value: 10.0, unit: stroke, source_id: own-judgment, confidence: guess}
-shot_sd_log_per_handicap: {dist: fixed, value: 0.03, unit: 1/stroke, source_id: own-judgment, confidence: guess, note: "Direction is supported by several studies (search abstracts only); the magnitude is ours. 1.35x per 10 strokes"}
-shot_sd_log_between: {dist: normal, mean: 0.0, sd: 0.2, unit: "1", source_id: own-judgment, confidence: guess, note: "Repeatability of one golfer relative to others of the same handicap"}
+contact_log_per_handicap: {dist: fixed, value: 0.0345, unit: 1/stroke, source_id: usga-randa-r22-01, confidence: plausible, note: "Growth of strike, loft, attack and speed scatter at the reference handicap. Calibrated"}
+control_log_per_handicap: {dist: fixed, value: 0.0380, unit: 1/stroke, source_id: usga-randa-r22-01, confidence: plausible, note: "Growth of face and path scatter at the reference handicap. Calibrated"}
+technique_log_per_handicap: {dist: fixed, value: 0.0106, unit: 1/stroke, source_id: usga-randa-r22-01, confidence: plausible, note: "Growth of the differences between golfers' mean deliveries. Calibrated"}
+reference_handicap: {dist: fixed, value: 10.0, unit: stroke, source_id: own-judgment, confidence: guess}
 
 # Shot-to-shot correlation: a convex mix of the structured matrix below and a random one per golfer.
 corr_random_weight: {dist: fixed, value: 0.3, unit: "1", source_id: own-judgment, confidence: guess}
-corr_path_face: {dist: fixed, value: 0.4, unit: "1", source_id: own-judgment, confidence: guess}
+corr_path_face: {dist: fixed, value: 0.4339, unit: "1", source_id: usga-randa-r22-01, confidence: plausible, note: "Calibrated as above"}
 corr_attack_loft: {dist: fixed, value: 0.4, unit: "1", source_id: own-judgment, confidence: guess, note: "Hitting up tends to add loft"}
 corr_attack_high: {dist: fixed, value: -0.3, unit: "1", source_id: own-judgment, confidence: guess}
 corr_face_loft: {dist: fixed, value: 0.3, unit: "1", source_id: own-judgment, confidence: guess, note: "An open face adds loft"}

@@ -70,6 +70,15 @@ gear effect from the same few constants. It leaves fewer free coefficients to so
 **Adaptation** acts on the difference between the candidate and the golfer's reference spec for
 that slot, so an unchanged club changes nothing.
 
+**Golfers: skills first** (`sim/skill.py`). Club speed, contact scatter and control scatter
+(face and path) are separate traits, and handicap is a result of them plus the rest of the game.
+General ability makes all three worsen together with handicap. At a given handicap they trade off:
+a fast 20 handicap tends to be wild, a straight one short. We configure the trait averages by
+handicap and the covariance among golfers of equal handicap, and solve for the weights. The first
+is fitted to R22-01; the second is a guess (A-081) and a target for the Phase 5 shift tests.
+`scripts/calibrate_population.py` fits men's pooled spreads and holds out women's spreads and
+everyone's lateral spread in yards. Run it before `calibrate_physics.py`.
+
 **Calibration** (`scripts/calibrate_physics.py`). Fitted: three aerodynamic extension terms (PGA
 trajectories); a normal and a tangential restitution per head type and a factor on iron head
 inertia (men's rows, including R22-01 6-irons); driver strike height per group (its own spin rate,
@@ -83,15 +92,18 @@ on average only because the assumed strike scatter was too small: with the measu
 0.03 to 0.12 low in smash factor for men and up to 0.18 low for women.
 
 **Known gaps after Phase 1**
+- Drives run out two to three times too far against R22-01: 47 vs 19 yd (men, category 1) up to
+  73 vs 22 (category 4), and 63-82 vs 28-37 for women. Carry is close, so this is the turf model,
+  which was set from one tour-level number. It also explains totals beyond Arccos.
+- No topped or fat shots. For category 4 men with a 6-iron, carry sd is 26 vs 48 yd and lateral sd
+  13 vs 18. Recorded as an expected failure in `tests/sim/test_simulator.py`.
+- Carry varies too much among category 1 men with driver: sd 36 vs 23 yd. One spread of club speed
+  and loft serves all handicaps, and it is too wide for good players.
+- Driver spin axis varies too much for men (about 1.4 times) and too little for women (0.6).
 - Low-handicap 7-irons: smash 1.40 vs 1.44 in Yang 2024 (n = 10), like for like. R22-01 does not
-  show this gap.
-- Club speed is too high for women above about a 9 handicap: 6-iron 68 vs 57 mph (category 3) and
-  68 vs 53 (category 4) in R22-01, and similar with driver. The TrackMan anchors stop at 15 for
-  women and 20 for men, and their golfers are faster than R22-01's.
-- Drives by men above a 20 handicap run about 25 yd longer than Arccos.
+  show this gap. Those golfers also swing faster than ours, so carry is 30-40 yd short of theirs.
 - High-handicap iron launch sits between two sources that disagree: 6-iron 15 deg vs 12 in R22-01,
   7-iron 17.5 vs 18.7 in Yang 2024.
-- Turf tilt that fits a tour drive makes well-struck 7-irons stop about 3 yd shorter than Yang 2024.
 
 ## Utility, surrogate, task layout (Phase 2)
 

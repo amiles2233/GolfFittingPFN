@@ -28,6 +28,7 @@ from golfpfn.config import CONFIG_DIR, load_fixed, load_params, load_tables
 from golfpfn.rng import make_generator
 from golfpfn.sim.club import load_catalogue
 from golfpfn.sim.flight import FlightParams, fly
+from golfpfn.sim.golfer import Population
 from golfpfn.sim.impact import Delivery, ImpactParams, Launch, impact
 from golfpfn.units import DEG, MPH, RPM, YARD
 
@@ -111,6 +112,7 @@ class ImpactFit:
             k: t.si for k, t in load_tables(CONFIG_DIR / "benchmarks" / "r22_01_6iron.yaml").items()
         }
         self.pop = load_params(CONFIG_DIR / "prior" / "population.yaml")
+        self.skills = Population.load().skills
         self.clubs = load_catalogue()
         self.base = ImpactParams.load()
         z = torch.randn(self.N // 2, 2, generator=make_generator(0), dtype=torch.float64)
@@ -135,10 +137,10 @@ class ImpactFit:
         club = self.clubs[slot]
         params = replace(self.base, **dict(zip(IMPACT, map(float, theta), strict=True)))
         handicap = self.anchors["handicap"][group]
-        spread = np.exp(
-            self.pop["shot_sd_log_per_handicap"].si
-            * (handicap - self.pop["shot_sd_reference_handicap"].si)
-        )
+        strokes = self.skills.from_reference(
+            torch.tensor([handicap], dtype=torch.float64), torch.tensor([group.startswith("f_")])
+        ).item()
+        spread = np.exp(self.pop["contact_log_per_handicap"].si * strokes)
         if slot != "driver":
             spread *= self.pop["iron_strike_scale"].si
         toe = self.pop["strike_toe_shot"].si * spread * self.z[:, 0]

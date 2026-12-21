@@ -1,7 +1,8 @@
 """Golfers: latent traits drawn from the population prior.
 
 A golfer is a mean delivery with the reference driver and the reference 7-iron, a shot-to-shot
-covariance, and a set of adaptation coefficients saying how delivery responds to club changes.
+covariance built from their skills (see `skill`), and a set of adaptation coefficients saying how
+delivery responds to club changes.
 """
 
 from dataclasses import dataclass
@@ -10,9 +11,11 @@ from pathlib import Path
 import torch
 
 from golfpfn.config import CONFIG_DIR, Param, load_params, load_tables
+from golfpfn.sim.skill import SkillModel
 
 # Order of the shot-to-shot noise vector.
 SHOT_CHANNELS = ("speed", "attack", "path", "face", "loft", "strike_toe", "strike_high")
+_CONTROL = ("path", "face")  # channels scaled by control scatter; the rest follow contact
 
 
 @dataclass(frozen=True)
@@ -47,6 +50,7 @@ class Golfers:
 class Population:
     params: dict[str, Param]
     anchors: dict[str, dict[str, float]]
+    skills: SkillModel
     adaptation: dict[str, Param]
     driver_roll: float  # vertical face curvature of the reference driver, 1/m
     iron7_loft: float  # static loft of the reference 7-iron
@@ -54,8 +58,16 @@ class Population:
     @classmethod
     def load(cls, directory: Path = CONFIG_DIR / "prior") -> "Population":
         clubs = {name: t.si for name, t in load_tables(directory / "clubs.yaml").items()}
+        params = load_params(directory / "population.yaml")
         return cls(
-            params=load_params(directory / "population.yaml"),
+            params=params,
+            skills=SkillModel(
+                tables={k: t.si for k, t in load_tables(directory / "skills.yaml").items()},
+                reference_handicap=params["reference_handicap"].si,
+                scatter_slope={
+                    k: params[f"{k}_log_per_handicap"].si for k in ("contact", "control")
+                },
+            ),
             anchors={
                 name: t.si for name, t in load_tables(directory / "population_anchors.yaml").items()
             },
@@ -97,54 +109,71 @@ class Population:
             return self.params[name].si
 
         is_female = torch.rand(n, generator=generator, dtype=torch.float64) < fixed("p_female")
-        hcp = torch.where(is_female, draw("handicap_female"), draw("handicap_male"))
+        level = torch.randn(n, generator=generator, dtype=torch.float64)
         if female is not None:
             is_female = torch.full_like(is_female, female)
-        if handicap is not None:
-            hcp = torch.full_like(hcp, handicap)
+        if handicap is None:
+            hcp = self.skills.handicap(level, is_female)
+        else:
+            hcp = torch.full_like(level, handicap)
+        traits = self.skills.draw_traits(hcp, is_female, generator)
 
         def mean(name: str) -> torch.Tensor:
             return self.anchor_mean(name, hcp, is_female)
 
-        driver_speed = mean("driver_speed") * torch.exp(draw("speed_log_between"))
+        # Weaker golfers also differ more from each other in technique.
+        variety = torch.exp(
+            fixed("technique_log_per_handicap") * self.skills.from_reference(hcp, is_female)
+        )
+
+        def style(name: str) -> torch.Tensor:
+            """A golfer's own value, with its distance from the mean scaled by `variety`."""
+            centre = self.params[name].spec.mean * self.params[name].to_si
+            return centre + variety * (draw(name) - centre)
+
+        typical = self.skills.tables["driver_speed"]
+        driver_speed = torch.where(is_female, typical["female"], typical["male"]) * torch.exp(
+            traits["speed"]
+        )
         iron_speed = (
             driver_speed * mean("iron_speed_ratio") * torch.exp(draw("iron_speed_log_between"))
         )
 
         # Driver and iron paths share a golfer-level component.
         rho = fixed("path_driver_iron_corr")
-        driver_path = draw("driver_path_mean")
+        driver_path = style("driver_path_mean")
         spec_d, spec_i = self.params["driver_path_mean"], self.params["iron_path_mean"]
-        z_driver = (driver_path / spec_d.to_si - spec_d.spec.mean) / spec_d.spec.sd
+        z_driver = (driver_path / spec_d.to_si - spec_d.spec.mean) / spec_d.spec.sd / variety
         z_own = torch.randn(n, generator=generator, dtype=torch.float64)
         z_iron = rho * z_driver + (1.0 - rho**2) ** 0.5 * z_own
-        iron_path = (spec_i.spec.mean + spec_i.spec.sd * z_iron) * spec_i.to_si
+        iron_path = (spec_i.spec.mean + spec_i.spec.sd * variety * z_iron) * spec_i.to_si
 
         path = torch.stack([driver_path, iron_path], dim=-1)
-        face = draw("face_per_path")[:, None] * path + draw("face_between")[:, None]
+        face = draw("face_per_path")[:, None] * path + style("face_between")[:, None]
 
-        driver_attack_dev = draw("driver_attack_between")
-        iron_attack_dev = draw("iron_attack_between")
-        driver_high = mean("driver_strike_high") + draw("driver_strike_high_between")
+        driver_attack_dev = style("driver_attack_between")
+        iron_attack_dev = style("iron_attack_between")
+        driver_high = mean("driver_strike_high") + style("driver_strike_high_between")
         # Published dynamic loft is at the contact point; take face roll out of the group mean.
         driver_loft = (
             mean("driver_dynamic_loft")
             - self.driver_roll * mean("driver_strike_high")
             + fixed("driver_loft_per_attack") * driver_attack_dev
-            + draw("driver_loft_between")
+            + style("driver_loft_between")
         )
         iron_loft = (
             self.iron7_loft
             + mean("iron_loft_change")
             + fixed("iron_loft_per_attack") * iron_attack_dev
-            + draw("iron_loft_between")
+            + style("iron_loft_between")
         )
-        iron_high = mean("iron_strike_high") + draw("iron_strike_high_between")
-        strike_toe = draw("strike_toe_mean")
+        iron_high = mean("iron_strike_high") + style("iron_strike_high_between")
+        strike_toe = style("strike_toe_mean")
 
         scale = torch.exp(
-            fixed("shot_sd_log_per_handicap") * (hcp - fixed("shot_sd_reference_handicap"))
-            + draw("shot_sd_log_between")
+            torch.stack(
+                [traits["control" if c in _CONTROL else "contact"] for c in SHOT_CHANNELS], dim=-1
+            )
         )
         names = ("speed_log", *SHOT_CHANNELS[1:])
         base_sd = torch.tensor([fixed(f"{c}_shot") for c in names], dtype=torch.float64)
@@ -166,7 +195,7 @@ class Population:
             strike_toe=torch.stack([strike_toe, strike_toe], dim=-1),
             strike_high=torch.stack([driver_high, iron_high], dim=-1),
             lie_error=draw("lie_error_mean"),
-            shot_sd=scale[:, None] * base_sd,
+            shot_sd=scale * base_sd,
             shot_corr=self._shot_correlation(n, generator),
             iron_strike_scale=fixed("iron_strike_scale"),
             iron_speed_log_per_length=fixed("iron_speed_log_per_length"),
