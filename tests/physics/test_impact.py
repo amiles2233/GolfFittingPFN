@@ -1,0 +1,131 @@
+from dataclasses import replace
+
+import numpy as np
+import pytest
+import torch
+from calibrate_physics import HOLDOUT_GROUPS, IMPACT, ImpactFit
+
+from golfpfn.sim.impact import impact
+from golfpfn.units import DEG, MPH, RPM
+from helpers import delivery
+
+
+@pytest.fixture
+def driver(sim):
+    return sim.catalogue["driver"]
+
+
+@pytest.fixture
+def iron(sim):
+    return sim.catalogue["7i"]
+
+
+def hit(sim, club, **kw):
+    return impact(delivery(**kw), club, sim.impact_params)
+
+
+def test_head_on_collision_matches_the_closed_form(sim, driver):
+    """Zero loft, centred: ball speed = V (1 + e) / (1 + m/M), and no spin."""
+    p = sim.impact_params
+    out = hit(sim, driver, dynamic_loft=0.0)
+    expected = 100 * MPH * (1 + p.cor_driver) / (1 + p.ball_mass / driver.head_mass.item())
+    assert out.ball_speed.item() == pytest.approx(expected, rel=1e-9)
+    assert out.spin_rate.item() == pytest.approx(0.0, abs=1e-6)
+
+
+def test_rolling_spin_matches_the_closed_form(sim, driver):
+    """With no head rotation and no tangential rebound, the ball leaves rolling on the face:
+    omega r = v_t / (k (1 + m/M) + 1), where I = k m r^2."""
+    p = replace(sim.impact_params, tangential_restitution=0.0)
+    huge = driver.with_(moi_vertical=1e6, moi_heel_toe=1e6, moi_normal=1e6)
+    out = impact(delivery(dynamic_loft=20.0), huge, p)
+    v_t = 100 * MPH * torch.sin(torch.tensor(20 * DEG, dtype=torch.float64))
+    k = p.ball_inertia_factor
+    ratio = p.ball_mass / driver.head_mass
+    expected = v_t / (k * (1 + ratio) + 1) / p.ball_radius
+    assert out.spin_rate.item() == pytest.approx(expected.item(), rel=1e-6)
+
+
+def test_ball_speed_never_exceeds_the_head_on_limit(sim, driver, iron):
+    g = torch.Generator().manual_seed(0)
+    u = torch.rand(6, 5000, generator=g, dtype=torch.float64) * 2 - 1
+    for club, cor in ((driver, "cor_driver"), (iron, "cor_iron")):
+        out = hit(
+            sim, club, attack_angle=6 * u[0], path=8 * u[1], dynamic_loft=20 + 15 * u[2],
+            face_angle=8 * u[3], strike_toe=25 * u[4], strike_high=15 * u[5],
+        )  # fmt: skip
+        ratio = sim.impact_params.ball_mass / club.head_mass
+        limit = 100 * MPH * (1 + getattr(sim.impact_params, cor)) / (1 + ratio)
+        assert out.ball_speed.max() <= limit * (1 + 1e-9)
+
+
+def test_loft_raises_launch_and_spin_and_lowers_speed(sim, iron):
+    out = hit(sim, iron, dynamic_loft=torch.linspace(5, 45, 20))
+    assert (out.launch_angle.diff() > 0).all()
+    assert (out.spin_rate.diff() > 0).all()
+    assert (out.ball_speed.diff() < 0).all()
+
+
+def test_ball_starts_between_path_and_face_nearer_the_face(sim, driver, iron):
+    """TrackMan states launch follows the face more than the path, more so for a driver."""
+    share = {}
+    for name, club, loft in (("driver", driver, 13.0), ("7i", iron, 24.0)):
+        out = hit(sim, club, face_angle=2.0, dynamic_loft=loft)
+        share[name] = out.azimuth.item() / (2.0 * DEG)
+    assert 0.75 < share["driver"] < 0.90
+    assert 0.60 < share["7i"] < share["driver"]
+
+
+def test_face_open_to_path_curves_right(sim, driver):
+    out = hit(sim, driver, face_angle=[2.0, -2.0])
+    assert out.spin_axis[0] > 3 * DEG
+    assert out.spin_axis[0].item() == pytest.approx(-out.spin_axis[1].item(), rel=1e-9)
+
+
+def test_horizontal_gear_effect(sim, driver, iron):
+    """Toe strikes start right (bulge) and spin back left; heel strikes mirror them."""
+    out = hit(sim, driver, strike_toe=[15.0, -15.0])
+    assert out.azimuth[0] > 0 > out.azimuth[1]
+    assert out.spin_axis[0] < -5 * DEG
+    assert out.spin_axis[0].item() == pytest.approx(-out.spin_axis[1].item(), rel=1e-9)
+
+
+def test_gear_effect_grows_with_cg_depth(sim, driver, iron):
+    """An iron's CG sits close to the face, so it adds less sidespin than a driver would. The driver
+    is given a flat face here, since bulge exists to offset part of its gear effect."""
+    flat = driver.with_(face_curvature_h=0.0, face_curvature_v=0.0)
+    side = [hit(sim, c, strike_toe=15.0, dynamic_loft=20.0).spin[..., 2] for c in (flat, iron)]
+    assert side[0] > 1.5 * side[1] > 0
+
+
+def test_vertical_gear_effect(sim, driver):
+    low, centre, high = hit(sim, driver, strike_high=[-10.0, 0.0, 10.0]).spin_rate / RPM
+    assert low > centre + 300 and high < centre - 300
+
+
+def test_off_centre_strikes_lose_speed_and_moi_reduces_the_loss(sim, driver):
+    centre, toe = hit(sim, driver, strike_toe=[0.0, 20.0]).ball_speed
+    assert 0.93 < toe / centre < 0.99
+    stable = driver.with_(moi_vertical=2 * driver.moi_vertical)
+    centre2, toe2 = hit(sim, stable, strike_toe=[0.0, 20.0]).ball_speed
+    assert toe2 / centre2 > toe / centre
+
+
+def test_upright_lie_starts_the_ball_left_more_with_loft(sim, iron):
+    out = hit(sim, iron, lie_error=2.0, dynamic_loft=[15.0, 35.0])
+    assert out.azimuth[1] < out.azimuth[0] < 0
+    assert (out.contact_face[1] / DEG).item() == pytest.approx(-1.4, abs=0.1)  # 2 deg * tan(35)
+
+
+@pytest.mark.parametrize("group", HOLDOUT_GROUPS)
+def test_womens_driver_averages_are_predicted(group):
+    """Holdout: no women's row was used to fit the restitutions. Strike height is unpublished, so
+    the group's calibrated value is used, which was set from its spin rate alone. Averages over
+    strike dispersion, as the published group averages do."""
+    fit = ImpactFit()
+    theta = np.array([getattr(fit.base, name) for name in IMPACT])
+    high_mm = fit.anchors["driver_strike_high"][group] * 1e3
+    ball, launch, _ = fit.predict(group, "driver", theta, high_mm)
+    published = fit.target(group, "driver")
+    assert ball == pytest.approx(published[0], abs=2.0)
+    assert launch == pytest.approx(published[1], abs=1.2)

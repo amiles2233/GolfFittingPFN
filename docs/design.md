@@ -49,7 +49,41 @@ simulation-based calibration on held-out prior draws.
 ## Simulator stages (Phase 1)
 
 golfer → delivery (with club spec and adaptation) → impact → flight → measurement. One module
-per stage in `src/golfpfn/sim/`. Stage interfaces are documented here when implemented.
+per stage in `src/golfpfn/sim/`. Tensors are (golfer, shot), float64, SI.
+
+| Stage | Entry point | In → out |
+|---|---|---|
+| Golfer | `Population.sample(n, generator, handicap=, female=)` | priors → `Golfers` (traits, adaptation coefficients, shot covariance) |
+| Club | `load_catalogue()` | `clubs.yaml` → `ClubSpec` per slot; `with_()` makes a candidate, one per golfer if wanted |
+| Delivery | `deliver(golfers, club, reference, iron7, n_shots, generator)` | golfer and spec → `Delivery` |
+| Impact | `impact(delivery, club, params)` | `Delivery` → `Launch` |
+| Flight | `fly(launch, params)` | `Launch` → `Flight` (carry, total, lateral, apex, landing angle) |
+| Measurement | `Monitor.measure` | true shot → `Readings(values, mask)` |
+| Pipeline | `Simulator.swing`, `Simulator.measure` | composes the above |
+
+**Frame.** x to the target, y left, z up. Public angles and lateral are positive to the right.
+
+**Impact is a rigid-body collision**, not the semi-empirical model first planned. One 3×3 linear
+solve per shot gives ball speed loss off centre, the face/path share of start direction, spin and
+gear effect from the same few constants. It leaves fewer free coefficients to source.
+
+**Adaptation** acts on the difference between the candidate and the golfer's reference spec for
+that slot, so an unchanged club changes nothing.
+
+**Calibration** (`scripts/calibrate_physics.py`). Fitted: three aerodynamic extension terms (PGA
+trajectories), two normal restitutions and one tangential restitution (men's rows), driver strike
+height per group (its own spin rate, women's groups included), and turf tilt (one PGA run-out).
+Held out: LPGA trajectories, women's ball speed and launch, Yang 2024 7-irons, Arccos distances.
+`scripts/phase1_gate.py` prints the comparison.
+
+**Known gaps after Phase 1**
+- 7-iron ball speed is low against Yang 2024: smash 1.38 vs 1.44 (low handicap), 1.26 vs 1.34 (high).
+- Drives by handicaps above 20 run about 25 yd longer than Arccos. Group anchors stop at 20, and
+  the prior has no gross mishits.
+- LPGA 6-iron: ball speed 3 mph low, launch 1 degree high.
+- The 6-iron calibration implies strikes 6 mm low on the face for tour players; the population
+  prior uses 3 ± 3 mm.
+- Turf tilt that fits a tour drive makes well-struck 7-irons stop about 3 yd shorter than Yang 2024.
 
 ## Utility, surrogate, task layout (Phase 2)
 

@@ -1,0 +1,130 @@
+# TrackMan Combine averages with driver by handicap, plus tour dynamic loft and spin loft, from the
+# per-parameter pages on trackman.com (see docs/sources.md for the URLs). No sample sizes are printed.
+
+club_speed:
+  unit: "mph"
+  source_id: trackman-parameter-pages
+  confidence: well-established
+  values:
+    m_scratch_driver: 110
+    m_5_driver: 101
+    m_10_driver: 95
+    m_14.5_driver: 94
+    m_bogey_driver: 92
+    f_scratch_driver: 90
+    f_5_driver: 87
+    f_10_driver: 83
+    f_15_driver: 79
+
+ball_speed:
+  unit: "mph"
+  source_id: trackman-parameter-pages
+  confidence: well-established
+  values:
+    m_scratch_driver: 161
+    m_5_driver: 147
+    m_10_driver: 138
+    m_14.5_driver: 133
+    m_bogey_driver: 131
+    f_scratch_driver: 131
+    f_5_driver: 125
+    f_10_driver: 119
+    f_15_driver: 111
+
+smash_factor:
+  unit: "1"
+  source_id: trackman-parameter-pages
+  confidence: well-established
+  values:
+    m_scratch_driver: 1.49
+    m_5_driver: 1.45
+    m_10_driver: 1.45
+    m_14.5_driver: 1.44
+    m_bogey_driver: 1.43
+    f_scratch_driver: 1.46
+    f_5_driver: 1.45
+    f_10_driver: 1.44
+    f_15_driver: 1.41
+
+attack_angle:
+  unit: "deg"
+  source_id: trackman-parameter-pages
+  confidence: well-established
+  values:
+    m_scratch_driver: -0.9
+    m_5_driver: -1.1
+    m_10_driver: -1.2
+    m_14.5_driver: -1.8
+    m_bogey_driver: -2.1
+    f_scratch_driver: -0.9
+    f_5_driver: -1.8
+    f_10_driver: -1.7
+    f_15_driver: -2.3
+
+dynamic_loft:
+  unit: "deg"
+  source_id: trackman-parameter-pages
+  confidence: well-established
+  values:
+    m_scratch_driver: 13.0
+    m_5_driver: 13.2
+    m_10_driver: 14.1
+    m_14.5_driver: 15.1
+    m_bogey_driver: 14.3
+    f_scratch_driver: 14.8
+    f_5_driver: 14.4
+    f_10_driver: 15.0
+    f_15_driver: 16.5
+    pga_driver: 12.8
+    pga_6i: 20.2
+    lpga_driver: 15.5
+    lpga_6i: 23.6
+
+spin_loft:
+  unit: "deg"
+  source_id: trackman-parameter-pages
+  confidence: well-established
+  values:
+    m_scratch_driver: 14.8
+    m_5_driver: 15.8
+    m_10_driver: 17.3
+    m_14.5_driver: 18.3
+    m_bogey_driver: 18.2
+    f_scratch_driver: 17.1
+    f_5_driver: 18.4
+    f_10_driver: 18.6
+    f_15_driver: 20.1
+    pga_driver: 14.7
+    pga_6i: 24.3
+    lpga_driver: 15.0
+    lpga_6i: 25.9
+
+launch_angle:
+  unit: "deg"
+  source_id: trackman-parameter-pages
+  confidence: well-established
+  values:
+    m_scratch_driver: 11.2
+    m_5_driver: 11.2
+    m_10_driver: 11.9
+    m_14.5_driver: 12.6
+    m_bogey_driver: 12.1
+    f_scratch_driver: 12.7
+    f_5_driver: 12.0
+    f_10_driver: 12.4
+    f_15_driver: 13.6
+
+spin_rate:
+  unit: "rpm"
+  source_id: trackman-parameter-pages
+  confidence: well-established
+  values:
+    m_scratch_driver: 2896
+    m_5_driver: 2987
+    m_10_driver: 3192
+    m_14.5_driver: 3275
+    m_bogey_driver: 3127
+    f_scratch_driver: 2831
+    f_5_driver: 3027
+    f_10_driver: 3207
+    f_15_driver: 3287

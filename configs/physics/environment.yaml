@@ -1,26 +1,5 @@
-# Standard conditions. Values are from memory of the cited standards and are provisional until
-# those sources are opened (see docs/sources.md).
+# Standard conditions, constant over the flight.
 
-air_density:
-  dist: fixed
-  value: 1.225
-  unit: kg/m^3
-  source_id: iso-2533-standard-atmosphere
-  confidence: well-established
-  note: Sea level, 15 C. Assumption A-001.
-
-gravity:
-  dist: fixed
-  value: 9.80665
-  unit: m/s^2
-  source_id: cgpm-standard-gravity
-  confidence: well-established
-  note: Assumption A-002.
-
-wind_speed:
-  dist: fixed
-  value: 0.0
-  unit: m/s
-  source_id: own-judgment
-  confidence: guess
-  note: Phase 1 scope choice, not a claim about fitting bays. Assumption A-003.
+air_density: {dist: fixed, value: 1.225, unit: kg/m^3, source_id: nasa-atmosphere-model, confidence: well-established, note: "Sea level, 15 C. The page prints the model, not this value; it is p/(0.2869 T) at h = 0. A-001"}
+kinematic_viscosity: {dist: fixed, value: 1.46e-5, unit: m^2/s, source_id: iso-2533-standard-atmosphere, confidence: well-established, note: "Air at 15 C. Only sets the Reynolds number. A-001"}
+gravity: {dist: fixed, value: 9.80665, unit: m/s^2, source_id: nist-codata-gn, confidence: well-established, note: "A-002"}

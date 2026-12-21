@@ -1,0 +1,9 @@
+# Amateur 7-iron means from Yang et al. 2024, Table 3, medium (98 g) shaft. lh = handicap below 10,
+# hh = handicap 16-36, n = 10 each. Best 2 of 5 shots per golfer, so these overstate a typical shot.
+# Not used in calibration.
+
+club_speed: {unit: mph, source_id: yang-2024-shaft-weight, confidence: well-established, values: {lh: 87.84, hh: 83.22}}
+ball_speed: {unit: mph, source_id: yang-2024-shaft-weight, confidence: well-established, values: {lh: 126.70, hh: 111.62}}
+launch_angle: {unit: deg, source_id: yang-2024-shaft-weight, confidence: well-established, values: {lh: 15.13, hh: 18.71}}
+carry: {unit: yd, source_id: yang-2024-shaft-weight, confidence: well-established, values: {lh: 189.40, hh: 157.66}}
+total: {unit: yd, source_id: yang-2024-shaft-weight, confidence: well-established, values: {lh: 193.49, hh: 160.40}}

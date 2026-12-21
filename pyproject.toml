@@ -15,6 +15,7 @@ dependencies = [
 dev = [
     "pytest>=8.0",
     "ruff>=0.6",
+    "scipy>=1.18.1",
 ]
 
 [build-system]
@@ -29,6 +30,7 @@ python-preference = "only-managed"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests", "scripts"]
 addopts = "-ra --strict-markers"
 markers = [
     "slow: long-running tests, deselect with -m 'not slow'",

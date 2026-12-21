@@ -8,11 +8,13 @@ without saying where it came from and how far to trust it.
 import math
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 
 import torch
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
+
+from golfpfn.units import to_si
 
 
 class Confidence(StrEnum):
@@ -85,7 +87,26 @@ DistSpec = Annotated[
 SOURCE_ID_PATTERN = r"^[a-z0-9][a-z0-9-]*$"
 
 
-class Param(_Strict):
+class _Sourced(_Strict):
+    unit: str
+    source_id: str = Field(pattern=SOURCE_ID_PATTERN)
+    confidence: Confidence
+    note: str | None = None
+
+    @property
+    def to_si(self) -> float:
+        """SI value of one of this quantity's units."""
+        return to_si(self.unit)
+
+    @model_validator(mode="after")
+    def _check_provenance(self) -> Self:
+        to_si(self.unit)  # raises on an unknown unit
+        if self.source_id == "own-judgment" and self.confidence is not Confidence.GUESS:
+            raise ValueError("source_id 'own-judgment' requires confidence 'guess'")
+        return self
+
+
+class Param(_Sourced):
     """One sourced quantity. In YAML the distribution fields sit alongside the provenance fields:
 
     air_density:
@@ -97,10 +118,6 @@ class Param(_Strict):
     """
 
     spec: DistSpec
-    unit: str = Field(min_length=1)
-    source_id: str = Field(pattern=SOURCE_ID_PATTERN)
-    confidence: Confidence
-    note: str | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -113,14 +130,29 @@ class Param(_Strict):
             "spec": {k: v for k, v in data.items() if k not in provenance},
         }
 
-    @model_validator(mode="after")
-    def _unsourced_is_a_guess(self) -> "Param":
-        if self.source_id == "own-judgment" and self.confidence is not Confidence.GUESS:
-            raise ValueError("source_id 'own-judgment' requires confidence 'guess'")
-        return self
-
     def sample(self, shape: tuple[int, ...], generator: torch.Generator) -> torch.Tensor:
+        """Draws in the config's own unit."""
         return sample(self.spec, shape, generator)
+
+    def sample_si(self, shape: tuple[int, ...], generator: torch.Generator) -> torch.Tensor:
+        return self.sample(shape, generator) * self.to_si
+
+    @property
+    def si(self) -> float:
+        """SI value of a `fixed` parameter."""
+        if not isinstance(self.spec, Fixed):
+            raise TypeError(f"expected a fixed parameter, got {self.spec.dist}")
+        return self.spec.value * self.to_si
+
+
+class Table(_Sourced):
+    """A column of sourced numbers keyed by row name, e.g. club speed by handicap group."""
+
+    values: dict[str, float]
+
+    @property
+    def si(self) -> dict[str, float]:
+        return {k: v * self.to_si for k, v in self.values.items()}
 
 
 def _std_normal_cdf(x: float) -> float:
@@ -158,6 +190,9 @@ def sample(spec: DistSpec, shape: tuple[int, ...], generator: torch.Generator) -
 
 
 _PARAMS = TypeAdapter(dict[str, Param])
+_TABLES = TypeAdapter(dict[str, Table])
+
+CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 
 
 def load_yaml(path: Path | str) -> Any:
@@ -168,3 +203,13 @@ def load_yaml(path: Path | str) -> Any:
 def load_params(path: Path | str) -> dict[str, Param]:
     """Load a YAML file that is a flat mapping of name -> Param."""
     return _PARAMS.validate_python(load_yaml(path))
+
+
+def load_tables(path: Path | str) -> dict[str, Table]:
+    """Load a YAML file that is a flat mapping of column name -> Table."""
+    return _TABLES.validate_python(load_yaml(path))
+
+
+def load_fixed(path: Path | str) -> dict[str, float]:
+    """Load a YAML file of `fixed` params as SI floats."""
+    return {name: p.si for name, p in load_params(path).items()}

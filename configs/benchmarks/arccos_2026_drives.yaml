@@ -1,0 +1,9 @@
+# On-course average driving distance by handicap band (total, not carry), as reprinted from the Arccos
+# 2026 report. Rows are named by band midpoint. Real courses and mishits included, so only a loose check
+# on simulated range shots. Not used in calibration.
+
+total:
+  unit: yd
+  source_id: skillest-2026-arccos
+  confidence: well-established
+  values: {m_2.5: 244, m_7.5: 234, m_12.5: 223, m_17.5: 212, m_22.5: 199, f_2.5: 220, f_7.5: 206, f_12.5: 195, f_17.5: 178}

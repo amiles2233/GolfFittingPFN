@@ -1,0 +1,6 @@
+# Rigid-body oblique impact. A-020 to A-024. The *calibrated* values are fitted by
+# scripts/calibrate_physics.py.
+
+cor_driver: {dist: fixed, value: 0.881, unit: "1", source_id: trackman-parameter-pages, confidence: plausible, note: "Calibrated. Effective value; absorbs shaft mass and club-speed reference point"}
+cor_iron: {dist: fixed, value: 0.831, unit: "1", source_id: trackman-parameter-pages, confidence: plausible, note: "Calibrated"}
+tangential_restitution: {dist: fixed, value: 0.056, unit: "1", source_id: trackman-parameter-pages, confidence: plausible, note: "Calibrated. 0 is pure rolling, above 0 the ball springs back tangentially"}

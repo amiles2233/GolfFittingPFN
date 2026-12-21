@@ -1,0 +1,192 @@
+"""Golfers: latent traits drawn from the population prior.
+
+A golfer is a mean delivery with the reference driver and the reference 7-iron, a shot-to-shot
+covariance, and a set of adaptation coefficients saying how delivery responds to club changes.
+"""
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import torch
+
+from golfpfn.config import CONFIG_DIR, Param, load_params, load_tables
+
+# Order of the shot-to-shot noise vector.
+SHOT_CHANNELS = ("speed", "attack", "path", "face", "loft", "strike_toe", "strike_high")
+
+
+@dataclass(frozen=True)
+class Golfers:
+    """A batch of golfers. Tensors have leading dimension n; SI units."""
+
+    female: torch.Tensor
+    handicap: torch.Tensor
+    # Mean delivery, last dim 2 = (driver, 7-iron), with the reference clubs.
+    speed: torch.Tensor
+    attack: torch.Tensor
+    path: torch.Tensor
+    face: torch.Tensor
+    loft: torch.Tensor  # dynamic loft at the face centre
+    strike_toe: torch.Tensor
+    strike_high: torch.Tensor
+    lie_error: torch.Tensor  # (n,)
+    shot_sd: torch.Tensor  # (n, 7), driver; speed is a log sd
+    shot_corr: torch.Tensor  # (n, 7, 7)
+    iron_strike_scale: float
+    iron_speed_log_per_length: float
+    iron_attack_per_length: float
+    iron_loft_per_static_loft: float
+    adaptation: dict[str, torch.Tensor]  # each (n,)
+
+    @property
+    def n(self) -> int:
+        return self.handicap.shape[0]
+
+
+@dataclass(frozen=True)
+class Population:
+    params: dict[str, Param]
+    anchors: dict[str, dict[str, float]]
+    adaptation: dict[str, Param]
+    driver_roll: float  # vertical face curvature of the reference driver, 1/m
+    iron7_loft: float  # static loft of the reference 7-iron
+
+    @classmethod
+    def load(cls, directory: Path = CONFIG_DIR / "prior") -> "Population":
+        clubs = {name: t.si for name, t in load_tables(directory / "clubs.yaml").items()}
+        return cls(
+            params=load_params(directory / "population.yaml"),
+            anchors={
+                name: t.si for name, t in load_tables(directory / "population_anchors.yaml").items()
+            },
+            adaptation=load_params(directory / "adaptation.yaml"),
+            driver_roll=1.0 / clubs["roll_radius"]["driver"],
+            iron7_loft=clubs["loft"]["7i"],
+        )
+
+    def anchor_mean(self, name: str, handicap: torch.Tensor, female: torch.Tensor) -> torch.Tensor:
+        """Group mean of a trait, linear in handicap between anchors and flat beyond them."""
+        result = torch.empty_like(handicap)
+        for prefix, mask in (("m_", ~female), ("f_", female)):
+            rows = sorted(
+                (h, self.anchors[name][k])
+                for k, h in self.anchors["handicap"].items()
+                if k.startswith(prefix)
+            )
+            x, y = torch.tensor(rows, dtype=torch.float64).T.contiguous()
+            h = handicap[mask].clamp(x[0], x[-1])
+            i = torch.searchsorted(x, h, right=True).clamp(1, len(x) - 1)
+            w = (h - x[i - 1]) / (x[i] - x[i - 1])
+            result[mask] = y[i - 1] + w * (y[i] - y[i - 1])
+        return result
+
+    def sample(
+        self,
+        n: int,
+        generator: torch.Generator,
+        *,
+        handicap: float | None = None,
+        female: bool | None = None,
+    ) -> Golfers:
+        """Draw n golfers. `handicap` and `female` condition the draw, for checks against groups."""
+
+        def draw(name: str) -> torch.Tensor:
+            return self.params[name].sample_si((n,), generator)
+
+        def fixed(name: str) -> float:
+            return self.params[name].si
+
+        is_female = torch.rand(n, generator=generator, dtype=torch.float64) < fixed("p_female")
+        hcp = torch.where(is_female, draw("handicap_female"), draw("handicap_male"))
+        if female is not None:
+            is_female = torch.full_like(is_female, female)
+        if handicap is not None:
+            hcp = torch.full_like(hcp, handicap)
+
+        def mean(name: str) -> torch.Tensor:
+            return self.anchor_mean(name, hcp, is_female)
+
+        driver_speed = mean("driver_speed") * torch.exp(draw("speed_log_between"))
+        iron_speed = (
+            driver_speed * mean("iron_speed_ratio") * torch.exp(draw("iron_speed_log_between"))
+        )
+
+        # Driver and iron paths share a golfer-level component.
+        rho = fixed("path_driver_iron_corr")
+        driver_path = draw("driver_path_mean")
+        spec_d, spec_i = self.params["driver_path_mean"], self.params["iron_path_mean"]
+        z_driver = (driver_path / spec_d.to_si - spec_d.spec.mean) / spec_d.spec.sd
+        z_own = torch.randn(n, generator=generator, dtype=torch.float64)
+        z_iron = rho * z_driver + (1.0 - rho**2) ** 0.5 * z_own
+        iron_path = (spec_i.spec.mean + spec_i.spec.sd * z_iron) * spec_i.to_si
+
+        path = torch.stack([driver_path, iron_path], dim=-1)
+        face = draw("face_per_path")[:, None] * path + draw("face_between")[:, None]
+
+        driver_attack_dev = draw("driver_attack_between")
+        iron_attack_dev = draw("iron_attack_between")
+        driver_high = mean("driver_strike_high") + draw("driver_strike_high_between")
+        # Published dynamic loft is at the contact point; take face roll out of the group mean.
+        driver_loft = (
+            mean("driver_dynamic_loft")
+            - self.driver_roll * mean("driver_strike_high")
+            + fixed("driver_loft_per_attack") * driver_attack_dev
+            + draw("driver_loft_between")
+        )
+        iron_loft = (
+            self.iron7_loft
+            + mean("iron_loft_change")
+            + fixed("iron_loft_per_attack") * iron_attack_dev
+            + draw("iron_loft_between")
+        )
+        strike_toe = draw("strike_toe_mean")
+
+        scale = torch.exp(
+            fixed("shot_sd_log_per_handicap") * (hcp - fixed("shot_sd_reference_handicap"))
+            + draw("shot_sd_log_between")
+        )
+        names = ("speed_log", *SHOT_CHANNELS[1:])
+        base_sd = torch.tensor([fixed(f"{c}_shot") for c in names], dtype=torch.float64)
+
+        return Golfers(
+            female=is_female,
+            handicap=hcp,
+            speed=torch.stack([driver_speed, iron_speed], dim=-1),
+            attack=torch.stack(
+                [
+                    mean("driver_attack") + driver_attack_dev,
+                    mean("iron_attack") + iron_attack_dev,
+                ],
+                dim=-1,
+            ),
+            path=path,
+            face=face,
+            loft=torch.stack([driver_loft, iron_loft], dim=-1),
+            strike_toe=torch.stack([strike_toe, strike_toe], dim=-1),
+            strike_high=torch.stack([driver_high, draw("iron_strike_high_mean")], dim=-1),
+            lie_error=draw("lie_error_mean"),
+            shot_sd=scale[:, None] * base_sd,
+            shot_corr=self._shot_correlation(n, generator),
+            iron_strike_scale=fixed("iron_strike_scale"),
+            iron_speed_log_per_length=fixed("iron_speed_log_per_length"),
+            iron_attack_per_length=fixed("iron_attack_per_length"),
+            iron_loft_per_static_loft=fixed("iron_loft_per_static_loft"),
+            adaptation={k: p.sample_si((n,), generator) for k, p in self.adaptation.items()},
+        )
+
+    def _shot_correlation(self, n: int, generator: torch.Generator) -> torch.Tensor:
+        """Convex mix of the structured matrix and a random one, so always a valid correlation."""
+        k = len(SHOT_CHANNELS)
+        structured = torch.eye(k, dtype=torch.float64)
+        for a, b, name in (
+            ("path", "face", "corr_path_face"),
+            ("attack", "loft", "corr_attack_loft"),
+            ("attack", "strike_high", "corr_attack_high"),
+            ("face", "loft", "corr_face_loft"),
+        ):
+            i, j = SHOT_CHANNELS.index(a), SHOT_CHANNELS.index(b)
+            structured[i, j] = structured[j, i] = self.params[name].si
+        z = torch.randn(n, k, 2 * k, generator=generator, dtype=torch.float64)
+        z = z / z.norm(dim=-1, keepdim=True)
+        w = self.params["corr_random_weight"].si
+        return (1.0 - w) * structured + w * (z @ z.mT)

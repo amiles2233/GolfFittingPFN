@@ -46,10 +46,10 @@ def assumption_rows(assumptions_md: Path) -> list[dict[str, Any]]:
 
 
 def unsourced_distributions(node: Any, path: str = "") -> list[str]:
-    """Paths of mappings that declare a `dist` without both `source_id` and `confidence`."""
+    """Paths of mappings that declare a `dist` or a `values` column without its provenance."""
     found = []
     if isinstance(node, dict):
-        if "dist" in node and not {"source_id", "confidence"} <= node.keys():
+        if node.keys() & {"dist", "values"} and not {"source_id", "confidence"} <= node.keys():
             found.append(path or "<root>")
         for key, value in node.items():
             found += unsourced_distributions(value, f"{path}.{key}" if path else str(key))

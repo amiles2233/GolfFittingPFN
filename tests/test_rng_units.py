@@ -39,3 +39,10 @@ def test_unit_factors():
     assert 180.0 * units.DEG == pytest.approx(math.pi)
     assert 60.0 * units.RPM == pytest.approx(2.0 * math.pi)
     assert 45.93 * units.GRAM == pytest.approx(0.04593)
+
+
+def test_compound_units():
+    assert units.to_si("mph/in") == pytest.approx(units.MPH / units.INCH)
+    assert units.to_si("1/stroke") == 1.0
+    with pytest.raises(ValueError):
+        units.to_si("furlong")

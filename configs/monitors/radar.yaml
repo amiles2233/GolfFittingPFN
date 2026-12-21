@@ -1,0 +1,43 @@
+# Doppler radar tracking the full flight (TrackMan class, outdoors). Carry and landing are observed.
+#
+# *_shot is independent error per shot, *_bias a constant offset per session (alignment, calibration).
+# Both are standard deviations. A-060 to A-063.
+
+carry_source: measured
+channels:
+  ball_speed:
+    shot: {dist: fixed, value: 0.4, unit: mph, source_id: own-judgment, confidence: guess}
+    bias: {dist: fixed, value: 0.2, unit: mph, source_id: own-judgment, confidence: guess}
+  launch_angle:
+    shot: {dist: fixed, value: 0.2, unit: deg, source_id: own-judgment, confidence: guess}
+    bias: {dist: fixed, value: 0.1, unit: deg, source_id: own-judgment, confidence: guess}
+  azimuth:
+    shot: {dist: fixed, value: 0.3, unit: deg, source_id: own-judgment, confidence: guess}
+    bias: {dist: fixed, value: 0.4, unit: deg, source_id: own-judgment, confidence: guess}
+  spin_rate:
+    shot: {dist: fixed, value: 175, unit: rpm, source_id: own-judgment, confidence: guess, note: "Vendor-published robot test, quoted in a search summary"}
+    bias: {dist: fixed, value: 60, unit: rpm, source_id: own-judgment, confidence: guess}
+  spin_axis:
+    shot: {dist: fixed, value: 1.5, unit: deg, source_id: own-judgment, confidence: guess}
+    bias: {dist: fixed, value: 0.5, unit: deg, source_id: own-judgment, confidence: guess}
+  club_speed:
+    shot: {dist: fixed, value: 0.8, unit: mph, source_id: own-judgment, confidence: guess, note: "Vendor-published robot test, quoted in a search summary"}
+    bias: {dist: fixed, value: 0.5, unit: mph, source_id: own-judgment, confidence: guess}
+  attack_angle:
+    shot: {dist: fixed, value: 0.6, unit: deg, source_id: own-judgment, confidence: guess}
+    bias: {dist: fixed, value: 0.4, unit: deg, source_id: own-judgment, confidence: guess}
+  path:
+    shot: {dist: fixed, value: 0.8, unit: deg, source_id: own-judgment, confidence: guess}
+    bias: {dist: fixed, value: 0.5, unit: deg, source_id: own-judgment, confidence: guess}
+  face_angle:
+    shot: {dist: fixed, value: 0.7, unit: deg, source_id: own-judgment, confidence: guess}
+    bias: {dist: fixed, value: 0.4, unit: deg, source_id: own-judgment, confidence: guess}
+  dynamic_loft:
+    shot: {dist: fixed, value: 0.8, unit: deg, source_id: own-judgment, confidence: guess}
+    bias: {dist: fixed, value: 0.4, unit: deg, source_id: own-judgment, confidence: guess}
+  carry:
+    shot: {dist: fixed, value: 1.0, unit: yd, source_id: own-judgment, confidence: guess}
+    bias: {dist: fixed, value: 0.5, unit: yd, source_id: own-judgment, confidence: guess}
+  lateral:
+    shot: {dist: fixed, value: 1.0, unit: yd, source_id: own-judgment, confidence: guess}
+    bias: {dist: fixed, value: 0.5, unit: yd, source_id: own-judgment, confidence: guess}

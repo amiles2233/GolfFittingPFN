@@ -1,0 +1,94 @@
+# Reference club per slot. A golfer's baseline delivery is defined with these clubs; adaptation acts on
+# the difference between a candidate spec and the reference for the same slot. Candidate spec ranges
+# belong to the task generator (Phase 2).
+
+loft:
+  unit: deg
+  source_id: ping-g430-specs
+  confidence: well-established
+  note: Irons from the source, a strong-lofted game-improvement set. The driver value is ours.
+  values: {driver: 10.5, 4i: 19.0, 5i: 22.0, 6i: 25.5, 7i: 29.0, 8i: 33.0, 9i: 37.0}
+lie:
+  unit: deg
+  source_id: ping-g430-specs
+  confidence: well-established
+  note: The driver value is ours.
+  values: {driver: 58.0, 4i: 60.5, 5i: 61.0, 6i: 61.5, 7i: 62.0, 8i: 62.8, 9i: 63.5}
+length:
+  unit: in
+  source_id: ping-g430-specs
+  confidence: well-established
+  note: The driver value is ours.
+  values: {driver: 45.25, 4i: 38.875, 5i: 38.25, 6i: 37.625, 7i: 37.0, 8i: 36.5, 9i: 36.0}
+head_mass:
+  unit: g
+  source_id: own-judgment
+  confidence: guess
+  note: Driver about 200 g is also stated by hyton-driver-head. Irons are typical component weights, consistent with D0 at these lengths.
+  values: {driver: 200, 4i: 244, 5i: 251, 6i: 258, 7i: 265, 8i: 273, 9i: 281}
+cg_depth:
+  unit: mm
+  source_id: us7559850-iron-heads
+  confidence: plausible
+  note: 3, 6 and 9 irons are 7.2, 8.7, 11.3 mm in the source; others interpolated. The driver value is ours.
+  values: {driver: 38.0, 4i: 7.7, 5i: 8.2, 6i: 8.7, 7i: 9.6, 8i: 10.4, 9i: 11.3}
+cg_toe:
+  unit: mm
+  source_id: own-judgment
+  confidence: guess
+  note: Sweet spot taken to be at the face centre.
+  values: {driver: 0, 4i: 0, 5i: 0, 6i: 0, 7i: 0, 8i: 0, 9i: 0}
+cg_high:
+  unit: mm
+  source_id: own-judgment
+  confidence: guess
+  note: Sweet spot taken to be at the face centre. Strike heights in the population are therefore relative to the sweet spot.
+  values: {driver: 0, 4i: 0, 5i: 0, 6i: 0, 7i: 0, 8i: 0, 9i: 0}
+moi_vertical:
+  unit: g*cm^2
+  source_id: us7559850-iron-heads
+  confidence: plausible
+  note: Irons from the source (3, 6, 9 irons are 2150, 2220, 2430 reading its unlabelled unit as kg mm^2). Driver is the middle of the 4300-4700 range in golfworks-moi, raised slightly for current heads.
+  values: {driver: 4800, 4i: 2170, 5i: 2200, 6i: 2220, 7i: 2290, 8i: 2360, 9i: 2430}
+moi_heel_toe:
+  unit: g*cm^2
+  source_id: us7559850-iron-heads
+  confidence: plausible
+  note: Irons as above (500, 520, 630). The driver value is ours.
+  values: {driver: 3200, 4i: 507, 5i: 513, 6i: 520, 7i: 557, 8i: 593, 9i: 630}
+moi_normal:
+  unit: g*cm^2
+  source_id: us7559850-iron-heads
+  confidence: plausible
+  note: Irons as above (2500, 2510, 2640). The driver value is ours. Barely affects the ball.
+  values: {driver: 3000, 4i: 2503, 5i: 2507, 6i: 2510, 7i: 2553, 8i: 2597, 9i: 2640}
+bulge_radius:
+  unit: in
+  source_id: own-judgment
+  confidence: guess
+  note: 0 means a flat face.
+  values: {driver: 12.0, 4i: 0, 5i: 0, 6i: 0, 7i: 0, 8i: 0, 9i: 0}
+roll_radius:
+  unit: in
+  source_id: own-judgment
+  confidence: guess
+  note: 0 means a flat face.
+  values: {driver: 12.0, 4i: 0, 5i: 0, 6i: 0, 7i: 0, 8i: 0, 9i: 0}
+shaft_mass:
+  unit: g
+  source_id: own-judgment
+  confidence: guess
+  note: Irons use the medium steel shaft weight tested by yang-2024-shaft-weight.
+  values: {driver: 60, 4i: 98, 5i: 98, 6i: 98, 7i: 98, 8i: 98, 9i: 98}
+grip_mass:
+  unit: g
+  source_id: yang-2024-shaft-weight
+  confidence: well-established
+  note: Grip mass in that study.
+  values: {driver: 50, 4i: 50, 5i: 50, 6i: 50, 7i: 50, 8i: 50, 9i: 50}
+shaft_flex:
+  unit: flex
+  source_id: own-judgment
+  confidence: guess
+  note: Ordinal steps, R = 0, S = 1, X = 2. There is no industry standard for flex.
+  values: {driver: 1, 4i: 1, 5i: 1, 6i: 1, 7i: 1, 8i: 1, 9i: 1}

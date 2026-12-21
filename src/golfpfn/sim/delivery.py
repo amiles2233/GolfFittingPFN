@@ -1,0 +1,104 @@
+"""Delivery: golfer + club -> club state at impact, shot by shot.
+
+The golfer's mean delivery is defined with the reference club for the slot. A candidate club moves
+it through that golfer's adaptation coefficients times (candidate spec - reference spec), then
+shot-to-shot noise is added.
+"""
+
+import torch
+
+from golfpfn.sim.club import ClubSpec
+from golfpfn.sim.golfer import Golfers
+from golfpfn.sim.impact import Delivery
+
+
+def mean_delivery(
+    golfers: Golfers, club: ClubSpec, reference: ClubSpec, iron7: ClubSpec
+) -> tuple[Delivery, torch.Tensor]:
+    """Mean delivery of golfer i with club i, and the log multiplier on shot-to-shot spread.
+
+    `club` and `reference` have shape (n,) or (); `iron7` is the catalogue 7-iron, the club the
+    iron baseline refers to.
+    """
+    iron = (1.0 - club.is_driver).expand(golfers.n)
+    slot = iron.long()  # 0 = driver, 1 = iron
+
+    def base(trait: torch.Tensor) -> torch.Tensor:
+        return trait.gather(-1, slot[:, None])[:, 0]
+
+    # Between the 7-iron and the other irons, for the reference clubs.
+    from_iron7 = iron * (reference.length - iron7.length)
+    speed = base(golfers.speed) * torch.exp(golfers.iron_speed_log_per_length * from_iron7)
+    attack = base(golfers.attack) + golfers.iron_attack_per_length * from_iron7
+    loft = base(golfers.loft) + iron * golfers.iron_loft_per_static_loft * (
+        reference.loft - iron7.loft
+    )
+
+    # Adaptation to this particular club.
+    a = golfers.adaptation
+    d_length = club.length - reference.length
+    d_loft = club.loft - reference.loft
+    d_lie = club.lie - reference.lie
+    d_head = club.head_mass - reference.head_mass
+    d_shaft = club.shaft_mass - reference.shaft_mass
+    d_flex = club.shaft_flex - reference.shaft_flex
+
+    delivery = Delivery(
+        club_speed=speed
+        + a["speed_per_length"] * d_length
+        + a["speed_per_head_mass"] * d_head
+        + a["speed_per_shaft_mass"] * d_shaft
+        + a["speed_per_flex"] * d_flex,
+        attack_angle=attack
+        + a["attack_per_length"] * d_length
+        + a["attack_per_shaft_mass"] * d_shaft,
+        path=base(golfers.path) + a["path_per_length"] * d_length,
+        dynamic_loft=loft
+        + a["loft_passthrough"] * d_loft
+        + a["loft_per_head_mass"] * d_head
+        + a["loft_per_shaft_mass"] * d_shaft
+        + a["loft_per_flex"] * d_flex,
+        face_angle=base(golfers.face)
+        + a["face_per_length"] * d_length
+        + a["face_per_head_mass"] * d_head
+        + a["face_per_flex"] * d_flex,
+        strike_toe=base(golfers.strike_toe) + a["strike_toe_per_length"] * d_length,
+        strike_high=base(golfers.strike_high) + a["strike_high_per_length"] * d_length,
+        lie_error=golfers.lie_error + d_lie + a["lie_per_length"] * d_length,
+    )
+    log_spread = (
+        a["dispersion_log_per_length"] * d_length
+        + a["dispersion_log_per_head_mass"] * d_head
+        + a["dispersion_log_per_flex"] * d_flex
+    )
+    return delivery, log_spread
+
+
+def deliver(
+    golfers: Golfers,
+    club: ClubSpec,
+    reference: ClubSpec,
+    iron7: ClubSpec,
+    n_shots: int,
+    generator: torch.Generator,
+) -> Delivery:
+    """n_shots swings per golfer; every field has shape (n, n_shots)."""
+    mean, log_spread = mean_delivery(golfers, club, reference, iron7)
+    chol = torch.linalg.cholesky(golfers.shot_corr)
+    z = torch.randn(golfers.n, n_shots, chol.shape[-1], generator=generator, dtype=torch.float64)
+    noise = (z @ chol.mT) * (golfers.shot_sd * torch.exp(log_spread)[:, None])[:, None, :]
+    speed, attack, path, face, loft, toe, high = noise.unbind(-1)
+    strike = 1.0 - (1.0 - golfers.iron_strike_scale) * (1.0 - club.is_driver.expand(golfers.n))
+    strike = strike[:, None]
+
+    m = mean.map(lambda t: t.expand(golfers.n)[:, None])
+    return Delivery(
+        club_speed=m.club_speed * torch.exp(speed),
+        attack_angle=m.attack_angle + attack,
+        path=m.path + path,
+        dynamic_loft=m.dynamic_loft + loft,
+        face_angle=m.face_angle + face,
+        strike_toe=m.strike_toe + strike * toe,
+        strike_high=m.strike_high + strike * high,
+        lie_error=m.lie_error.expand(golfers.n, n_shots),
+    )

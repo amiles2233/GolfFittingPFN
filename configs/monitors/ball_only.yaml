@@ -1,0 +1,25 @@
+# Side-of-ball camera, SkyTrak class. Only the ball is measured. Carry is modelled, and club speed is
+# back-calculated from ball speed with an assumed smash factor, so it carries no independent information.
+#
+# *_shot is independent error per shot, *_bias a constant offset per session (alignment, calibration).
+# Both are standard deviations. A-060 to A-063.
+
+carry_source: modelled
+assumed_smash_driver: {dist: fixed, value: 1.45, unit: "1", source_id: own-judgment, confidence: guess}
+assumed_smash_iron: {dist: fixed, value: 1.35, unit: "1", source_id: own-judgment, confidence: guess}
+channels:
+  ball_speed:
+    shot: {dist: fixed, value: 1.0, unit: mph, source_id: own-judgment, confidence: guess}
+    bias: {dist: fixed, value: 0.5, unit: mph, source_id: own-judgment, confidence: guess}
+  launch_angle:
+    shot: {dist: fixed, value: 0.6, unit: deg, source_id: own-judgment, confidence: guess}
+    bias: {dist: fixed, value: 0.3, unit: deg, source_id: own-judgment, confidence: guess}
+  azimuth:
+    shot: {dist: fixed, value: 0.8, unit: deg, source_id: own-judgment, confidence: guess}
+    bias: {dist: fixed, value: 0.5, unit: deg, source_id: own-judgment, confidence: guess}
+  spin_rate:
+    shot: {dist: fixed, value: 250, unit: rpm, source_id: own-judgment, confidence: guess}
+    bias: {dist: fixed, value: 120, unit: rpm, source_id: own-judgment, confidence: guess}
+  spin_axis:
+    shot: {dist: fixed, value: 2.5, unit: deg, source_id: own-judgment, confidence: guess}
+    bias: {dist: fixed, value: 0.8, unit: deg, source_id: own-judgment, confidence: guess}

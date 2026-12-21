@@ -1,0 +1,22 @@
+# Drag and lift coefficients. Inside the measured range these are the regression "model 3" printed in
+# US 6,186,002 (USGA indoor test range, 42 shots of one 1990s ball):
+#   CD = cd_0 + cd_s S + cd_ss S^2 + cd_re Re      CL = cl_0 + cl_s S + cl_ss S^2 + cl_re Re^-2
+# with S = omega r / V and Re = V d / nu in units of 1e5. A-010.
+#
+# The data stop at S = 0.22 and irons fly at 0.2-0.6. Extrapolating the quadratics gives absurd drag, so
+# S is clamped at spin_ratio_max and linear extensions take over. The three *_ext values are ours,
+# fitted to the PGA rows by scripts/calibrate_physics.py. A-011, A-012.
+
+cd_0: {dist: fixed, value: 0.2028, unit: "1", source_id: us6186002-aero, confidence: well-established}
+cd_s: {dist: fixed, value: -0.2159, unit: "1", source_id: us6186002-aero, confidence: well-established}
+cd_ss: {dist: fixed, value: 2.8466, unit: "1", source_id: us6186002-aero, confidence: well-established}
+cd_re: {dist: fixed, value: 0.0165, unit: "1", source_id: us6186002-aero, confidence: well-established}
+cl_0: {dist: fixed, value: 0.0860, unit: "1", source_id: us6186002-aero, confidence: well-established}
+cl_s: {dist: fixed, value: 0.6463, unit: "1", source_id: us6186002-aero, confidence: well-established}
+cl_ss: {dist: fixed, value: 1.4789, unit: "1", source_id: us6186002-aero, confidence: well-established}
+cl_re: {dist: fixed, value: -0.0122, unit: "1", source_id: us6186002-aero, confidence: well-established}
+spin_ratio_max: {dist: fixed, value: 0.22, unit: "1", source_id: us6186002-aero, confidence: well-established, note: "Largest spin ratio in the 42 data points"}
+cd_ext: {dist: fixed, value: 0.1223, unit: "1", source_id: trackman-tour-averages, confidence: plausible, note: "dCD/dS above spin_ratio_max. Calibrated"}
+cl_ext: {dist: fixed, value: 0.2988, unit: "1", source_id: trackman-tour-averages, confidence: plausible, note: "dCL/dS above spin_ratio_max. Calibrated"}
+cd_re_ext: {dist: fixed, value: -0.0693, unit: "1", source_id: trackman-tour-averages, confidence: plausible, note: "Added to cd_re about Re = 1.4e5, for a modern ball. Calibrated"}
+spin_decay: {dist: fixed, value: 2.0e-5, unit: "1", source_id: us6186002-aero, confidence: plausible, note: "d(omega)/dt = -k omega V / r, about 5% per second for a driver. A-013"}

@@ -28,4 +28,10 @@ uv run pytest
 
 ## Status
 
-Phase 0 (scaffold) done. The simulator is next.
+Phase 1 (simulator) done. Next is Phase 2: strokes-gained utility, flight surrogate, task generator.
+
+```bash
+uv run python scripts/phase1_gate.py
+```
+
+prints simulated against published launch numbers, and the assumptions rated `guess`.

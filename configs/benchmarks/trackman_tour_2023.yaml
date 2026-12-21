@@ -1,0 +1,264 @@
+# TrackMan 2023 PGA and LPGA Tour averages, transcribed from the two table images on the source page.
+# Row names are <tour>_<club>. These are benchmarks: scripts/calibrate_physics.py fits only on the
+# pga_* rows, and tests treat the lpga_* rows as a holdout.
+
+club_speed:
+  unit: "mph"
+  source_id: trackman-tour-averages
+  confidence: well-established
+  values:
+    pga_driver: 115
+    pga_3w: 110
+    pga_5w: 106
+    pga_hybrid: 102
+    pga_3i: 100
+    pga_4i: 98
+    pga_5i: 96
+    pga_6i: 94
+    pga_7i: 92
+    pga_8i: 89
+    pga_9i: 87
+    pga_pw: 84
+    lpga_driver: 96
+    lpga_3w: 92
+    lpga_5w: 90
+    lpga_hybrid: 87
+    lpga_4i: 82
+    lpga_5i: 81
+    lpga_6i: 80
+    lpga_7i: 78
+    lpga_8i: 76
+    lpga_9i: 74
+    lpga_pw: 72
+
+attack_angle:
+  unit: "deg"
+  source_id: trackman-tour-averages
+  confidence: well-established
+  values:
+    pga_driver: -0.9
+    pga_3w: -2.3
+    pga_5w: -2.5
+    pga_hybrid: -2.4
+    pga_3i: -2.5
+    pga_4i: -2.9
+    pga_5i: -3.4
+    pga_6i: -3.7
+    pga_7i: -3.9
+    pga_8i: -4.2
+    pga_9i: -4.3
+    pga_pw: -4.7
+    lpga_driver: 2.8
+    lpga_3w: -0.8
+    lpga_5w: -1.6
+    lpga_hybrid: -1.9
+    lpga_4i: -1.7
+    lpga_5i: -2.0
+    lpga_6i: -2.3
+    lpga_7i: -2.5
+    lpga_8i: -2.8
+    lpga_9i: -3.2
+    lpga_pw: -3.2
+
+ball_speed:
+  unit: "mph"
+  source_id: trackman-tour-averages
+  confidence: well-established
+  values:
+    pga_driver: 171
+    pga_3w: 162
+    pga_5w: 156
+    pga_hybrid: 149
+    pga_3i: 145
+    pga_4i: 140
+    pga_5i: 135
+    pga_6i: 130
+    pga_7i: 123
+    pga_8i: 118
+    pga_9i: 112
+    pga_pw: 104
+    lpga_driver: 143
+    lpga_3w: 135
+    lpga_5w: 130
+    lpga_hybrid: 125
+    lpga_4i: 118
+    lpga_5i: 114
+    lpga_6i: 111
+    lpga_7i: 106
+    lpga_8i: 102
+    lpga_9i: 95
+    lpga_pw: 88
+
+smash_factor:
+  unit: "1"
+  source_id: trackman-tour-averages
+  confidence: well-established
+  values:
+    pga_driver: 1.49
+    pga_3w: 1.47
+    pga_5w: 1.47
+    pga_hybrid: 1.47
+    pga_3i: 1.46
+    pga_4i: 1.44
+    pga_5i: 1.41
+    pga_6i: 1.39
+    pga_7i: 1.34
+    pga_8i: 1.33
+    pga_9i: 1.29
+    pga_pw: 1.24
+    lpga_driver: 1.49
+    lpga_3w: 1.47
+    lpga_5w: 1.46
+    lpga_hybrid: 1.44
+    lpga_4i: 1.43
+    lpga_5i: 1.42
+    lpga_6i: 1.41
+    lpga_7i: 1.38
+    lpga_8i: 1.36
+    lpga_9i: 1.3
+    lpga_pw: 1.25
+
+launch_angle:
+  unit: "deg"
+  source_id: trackman-tour-averages
+  confidence: well-established
+  values:
+    pga_driver: 10.4
+    pga_3w: 9.3
+    pga_5w: 9.7
+    pga_hybrid: 10.2
+    pga_3i: 10.3
+    pga_4i: 10.8
+    pga_5i: 11.9
+    pga_6i: 14.0
+    pga_7i: 16.1
+    pga_8i: 17.8
+    pga_9i: 20.0
+    pga_pw: 23.7
+    lpga_driver: 12.6
+    lpga_3w: 11.6
+    lpga_5w: 12.3
+    lpga_hybrid: 13.9
+    lpga_4i: 13.9
+    lpga_5i: 14.6
+    lpga_6i: 16.7
+    lpga_7i: 18.5
+    lpga_8i: 20.8
+    lpga_9i: 23.5
+    lpga_pw: 25.2
+
+spin_rate:
+  unit: "rpm"
+  source_id: trackman-tour-averages
+  confidence: well-established
+  values:
+    pga_driver: 2545
+    pga_3w: 3663
+    pga_5w: 4322
+    pga_hybrid: 4587
+    pga_3i: 4404
+    pga_4i: 4782
+    pga_5i: 5280
+    pga_6i: 6204
+    pga_7i: 7124
+    pga_8i: 8078
+    pga_9i: 8793
+    pga_pw: 9316
+    lpga_driver: 2506
+    lpga_3w: 2595
+    lpga_5w: 4320
+    lpga_hybrid: 4504
+    lpga_4i: 4608
+    lpga_5i: 4966
+    lpga_6i: 5904
+    lpga_7i: 6630
+    lpga_8i: 7413
+    lpga_9i: 7605
+    lpga_pw: 8465
+
+apex:
+  unit: "yd"
+  source_id: trackman-tour-averages
+  confidence: well-established
+  values:
+    pga_driver: 35
+    pga_3w: 32
+    pga_5w: 33
+    pga_hybrid: 31
+    pga_3i: 30
+    pga_4i: 31
+    pga_5i: 33
+    pga_6i: 32
+    pga_7i: 34
+    pga_8i: 33
+    pga_9i: 32
+    pga_pw: 32
+    lpga_driver: 26
+    lpga_3w: 25
+    lpga_5w: 25
+    lpga_hybrid: 25
+    lpga_4i: 25
+    lpga_5i: 25
+    lpga_6i: 25
+    lpga_7i: 26
+    lpga_8i: 27
+    lpga_9i: 27
+    lpga_pw: 27
+
+landing_angle:
+  unit: "deg"
+  source_id: trackman-tour-averages
+  confidence: well-established
+  values:
+    pga_driver: 39
+    pga_3w: 44
+    pga_5w: 48
+    pga_hybrid: 49
+    pga_3i: 48
+    pga_4i: 49
+    pga_5i: 50
+    pga_6i: 50
+    pga_7i: 51
+    pga_8i: 51
+    pga_9i: 52
+    pga_pw: 52
+    lpga_driver: 36
+    lpga_3w: 38
+    lpga_5w: 43
+    lpga_hybrid: 45
+    lpga_4i: 43
+    lpga_5i: 45
+    lpga_6i: 46
+    lpga_7i: 47
+    lpga_8i: 47
+    lpga_9i: 48
+    lpga_pw: 48
+
+carry:
+  unit: "yd"
+  source_id: trackman-tour-averages
+  confidence: well-established
+  values:
+    pga_driver: 282
+    pga_3w: 249
+    pga_5w: 236
+    pga_hybrid: 231
+    pga_3i: 218
+    pga_4i: 209
+    pga_5i: 199
+    pga_6i: 188
+    pga_7i: 176
+    pga_8i: 164
+    pga_9i: 152
+    pga_pw: 142
+    lpga_driver: 223
+    lpga_3w: 200
+    lpga_5w: 189
+    lpga_hybrid: 178
+    lpga_4i: 175
+    lpga_5i: 166
+    lpga_6i: 155
+    lpga_7i: 143
+    lpga_8i: 133
+    lpga_9i: 123
+    lpga_pw: 111

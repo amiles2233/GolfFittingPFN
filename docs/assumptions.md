@@ -18,7 +18,46 @@ provisional whatever its confidence says.
 
 | ID | Assumption | Source | Confidence | Used in |
 |---|---|---|---|---|
-| A-001 | Air density is the standard-atmosphere sea-level value, constant over the flight. | `iso-2533-standard-atmosphere` | well-established | `configs/physics/environment.yaml` |
-| A-002 | Gravitational acceleration is the standard value, constant. | `cgpm-standard-gravity` | well-established | `configs/physics/environment.yaml` |
-| A-003 | No wind. Fixed temperature. One altitude. | `own-judgment` | guess | `configs/physics/environment.yaml` |
+| A-001 | Air is the standard atmosphere at sea level and 15 C, constant over the flight. | `nasa-atmosphere-model`, `iso-2533-standard-atmosphere` | well-established | `configs/physics/environment.yaml` |
+| A-002 | Gravitational acceleration is the standard value, constant. | `nist-codata-gn` | well-established | `configs/physics/environment.yaml` |
+| A-003 | No wind, one temperature, one altitude. The tour averages used as benchmarks were recorded in varied weather and are not normalized as far as the page says. | `own-judgment` | guess | `sim/flight.py` |
 | A-004 | The ball sits at the conformance limits: maximum mass, minimum diameter. | `rules-of-golf-equipment` | plausible | `configs/physics/ball.yaml` |
+| A-005 | The ball is a uniform solid sphere for rotation (I = 0.4 m r^2), and one ball model serves everyone. | `own-judgment` | guess | `configs/physics/ball.yaml` |
+| A-010 | Drag and lift depend only on spin ratio and Reynolds number, with the regression printed for one 1990s ball (spin ratio 0.04-0.22, Re 0.81-2.00e5). | `us6186002-aero` | well-established | `configs/physics/aero.yaml` |
+| A-011 | Beyond spin ratio 0.22, where all irons fly, drag and lift grow linearly at slopes fitted to PGA averages. Extrapolating the regression instead misses 7-iron carry by 85 yd or more. | `trackman-tour-averages` | plausible | `configs/physics/aero.yaml` |
+| A-012 | A modern ball has less drag at high speed: an extra Reynolds slope fitted to PGA averages. The direction agrees with a drag coefficient near 0.2 at high speed. | `trackman-tour-averages`, `lyu-2018-still-air` | plausible | `configs/physics/aero.yaml` |
+| A-013 | Spin decays in proportion to spin times speed; the spin axis keeps its direction. | `us6186002-aero` | plausible | `sim/flight.py` |
+| A-020 | Impact is an instantaneous collision of two rigid bodies. The shaft exerts no force during it, and the head is not rotating beforehand. | `own-judgment` | guess | `sim/impact.py` |
+| A-021 | The contact sticks: no sliding on the face at any loft in scope (driver to 9-iron), dry and clean. | `own-judgment` | guess | `sim/impact.py` |
+| A-022 | Normal restitution is one constant per head type, whatever the speed or strike location. The fitted driver value (0.88) is above the 0.83 rule limit, so it is an effective number: it also absorbs shaft mass and TrackMan's club-speed reference point. | `trackman-parameter-pages`, `hyton-driver-head` | plausible | `configs/physics/impact.yaml` |
+| A-023 | Tangential restitution is one constant for all clubs. It trades off against iron strike height in the fit, so neither is well determined alone. | `trackman-parameter-pages` | plausible | `configs/physics/impact.yaml` |
+| A-024 | The head's principal inertia axes line up with the face (normal, heel-toe, vertical); products of inertia are ignored. | `own-judgment` | guess | `sim/impact.py` |
+| A-025 | Driver CG depth 38 mm, inertia about the heel-toe axis 3200 g cm^2, bulge and roll 12 in, sweet spot at the face centre. These set the size of gear effect. | `own-judgment` | guess | `configs/prior/clubs.yaml` |
+| A-026 | Differences in published spin between skill groups, beyond spin loft, come from strike height. Implied: tour men about 10 mm above the sweet spot, amateurs 0-6 mm. | `trackman-parameter-pages` | guess | `configs/prior/population_anchors.yaml` |
+| A-027 | Iron head CG depth and inertias follow one set of heads from a 2005-era patent, reading its unlabelled inertia unit as kg mm^2. | `us7559850-iron-heads` | plausible | `configs/prior/clubs.yaml` |
+| A-030 | Bounce: turf acts as a surface tilted back in proportion to speed and landing angle, with restitution falling with speed. The ball leaves rolling. Form and coefficients recalled, not checked against the paper. | `penner-2002-run` | plausible | `configs/physics/ground.yaml` |
+| A-031 | Turf tilt is raised so a PGA drive runs about 18 yd; rolling resistance is 0.4 g. One turf condition everywhere. | `golfmonthly-2024-driving`, `own-judgment` | guess | `configs/physics/ground.yaml` |
+| A-040 | Delivery responds linearly to spec changes, each spec independently, with coefficients that are fixed per golfer and independent of skill and of each other. | `own-judgment` | guess | `sim/delivery.py` |
+| A-041 | Length changes club speed by 0.7 +/- 0.7 mph per inch. | `kenny-2009-shaft-length` | plausible | `configs/prior/adaptation.yaml` |
+| A-042 | Head mass changes club speed by -0.02 +/- 0.06 mph per gram: usually nothing, sometimes either way. | `haeufle-2012-club-mass` | plausible | `configs/prior/adaptation.yaml` |
+| A-043 | Shaft mass changes club speed by -0.02 +/- 0.04 mph per gram. | `yang-2024-shaft-weight`, `joyce-2012-shaft-mass` | plausible | `configs/prior/adaptation.yaml` |
+| A-044 | Flex has almost no average effect on speed, loft or face, but individual golfers differ by up to 1 m/s and a few degrees. | `mackenzie-2016-stiffness` | plausible | `configs/prior/adaptation.yaml` |
+| A-045 | A heavier shaft lowers attack angle and dynamic loft on average. | `joyce-2012-shaft-mass` | plausible | `configs/prior/adaptation.yaml` |
+| A-046 | About 90% (+/- 15%) of a static loft change reaches the ball. | `own-judgment` | guess | `configs/prior/adaptation.yaml` |
+| A-047 | Length and head mass shift path, face, attack angle and strike location in unknown directions (zero-mean, wide). | `own-judgment` | guess | `configs/prior/adaptation.yaml` |
+| A-048 | Longer clubs widen shot-to-shot spread by about 5% per inch; mass and flex change it in unknown directions. | `own-judgment` | guess | `configs/prior/adaptation.yaml` |
+| A-049 | Delivered lie error rises 1 degree per inch of length, and lie error tilts the face about the target line (geometry). | `own-judgment` | guess | `sim/delivery.py` |
+| A-050 | Shaft torque, bend profile, grip size, face texture and club aerodynamics are left out. | `own-judgment` | guess | `sim/club.py` |
+| A-060 | Launch monitor error is Gaussian and independent across channels, plus a constant offset per session. | `own-judgment` | guess | `sim/measurement.py` |
+| A-061 | All error sizes. None comes from a source we could open; the spin and radar club-speed values echo a vendor's robot test seen in a search summary. | `own-judgment` | guess | `configs/monitors/` |
+| A-062 | SkyTrak-class devices back-calculate club speed from ball speed and an assumed smash factor. | `own-judgment` | guess | `configs/monitors/ball_only.yaml` |
+| A-063 | Camera and ball-only monitors compute carry with a flight model as good as ours. | `own-judgment` | guess | `sim/measurement.py` |
+| A-070 | Average driver delivery by handicap follows TrackMan Combine users, who are likely keener and faster than the average golfer of the same handicap. | `trackman-parameter-pages` | plausible | `configs/prior/population_anchors.yaml` |
+| A-071 | Amateur iron attack angle and delivered loft are shaded between tour values and two groups in one 7-iron study. | `own-judgment` | guess | `configs/prior/population_anchors.yaml` |
+| A-072 | Who turns up: 20% women, handicaps around 14 (men) and 20 (women). Tour players sit at -5 and bogey golfers at 20. | `own-judgment` | guess | `configs/prior/population.yaml` |
+| A-073 | Golfers who hit up deliver more loft (0.6 deg per deg with driver). Independent draws would double the spin differences seen between elite golfers. | `own-judgment` | guess | `configs/prior/population.yaml` |
+| A-074 | Golfers square the face about halfway to their path, and miss toward the toe by 4 mm on average. | `own-judgment`, `mackenzie-2018-torque` | guess | `configs/prior/population.yaml` |
+| A-075 | Shot-to-shot spread: strike sd 11 mm along the face, face angle sd 2 deg, attack sd 0.9 deg for a 10 handicap. Published values are for lower handicaps with other clubs, scaled up. | `mackenzie-2018-torque`, `robertson-2012-irons` | plausible | `configs/prior/population.yaml` |
+| A-076 | Path and loft spread, vertical strike spread, the growth of all spreads with handicap (35% per 10 strokes), and the correlations between them. | `own-judgment` | guess | `configs/prior/population.yaml` |
+| A-077 | Shots are Gaussian around the golfer's mean: no fatigue, learning, warm-up or occasional gross mishits. | `own-judgment` | guess | `sim/delivery.py` |
+| A-078 | Across a set, delivered loft changes 0.75 deg per degree of static loft, and club speed 4% per inch. | `trackman-tour-averages` | guess | `configs/prior/population.yaml` |

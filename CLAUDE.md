@@ -56,5 +56,6 @@ rigorous about assumptions.
 
 ## Status
 
-Phase 0 (scaffold) is complete. Next: Phase 1, the simulator. See the phase table in
-`docs/design.md`.
+Phase 1 (simulator) is complete. Next: Phase 2, after go-ahead. See the phase table and "Known
+gaps after Phase 1" in `docs/design.md`. `scripts/calibrate_physics.py --write` refits the
+calibrated constants; `scripts/phase1_gate.py` prints the gate table.

@@ -1,0 +1,29 @@
+import pytest
+
+from golfpfn.config import CONFIG_DIR, load_tables
+from golfpfn.sim.pipeline import Simulator
+
+
+def benchmark(name: str) -> dict[str, dict[str, float]]:
+    """A published table in SI units: column -> row -> value."""
+    return {k: t.si for k, t in load_tables(CONFIG_DIR / "benchmarks" / f"{name}.yaml").items()}
+
+
+@pytest.fixture(scope="session")
+def sim() -> Simulator:
+    return Simulator.load()
+
+
+@pytest.fixture(scope="session")
+def tour():
+    return benchmark("trackman_tour_2023")
+
+
+@pytest.fixture(scope="session")
+def combine():
+    return benchmark("trackman_combine")
+
+
+@pytest.fixture(scope="session")
+def arccos():
+    return benchmark("arccos_2026_drives")

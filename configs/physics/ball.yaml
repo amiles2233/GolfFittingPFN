@@ -1,18 +1,5 @@
-# Ball geometry and mass. Values are the conformance limits from memory and are provisional
-# until the Equipment Rules are opened (see docs/sources.md). Assumption A-004.
+# One ball model. A-004, A-005.
 
-mass:
-  dist: fixed
-  value: 0.04593
-  unit: kg
-  source_id: rules-of-golf-equipment
-  confidence: plausible
-  note: Maximum conforming mass. Real balls are assumed to sit at the limit.
-
-diameter:
-  dist: fixed
-  value: 0.04267
-  unit: m
-  source_id: rules-of-golf-equipment
-  confidence: plausible
-  note: Minimum conforming diameter. Real balls are assumed to sit at the limit.
+mass: {dist: fixed, value: 0.04593, unit: kg, source_id: rules-of-golf-equipment, confidence: plausible, note: "Maximum conforming mass"}
+diameter: {dist: fixed, value: 0.04267, unit: m, source_id: rules-of-golf-equipment, confidence: plausible, note: "Minimum conforming diameter"}
+inertia_factor: {dist: fixed, value: 0.4, unit: "1", source_id: own-judgment, confidence: guess, note: "I = k m r^2, uniform solid sphere. Layered balls differ; the example ball in US 8,452,575 implies k = 0.38"}
