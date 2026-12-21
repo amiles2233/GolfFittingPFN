@@ -102,7 +102,7 @@ on average only because the assumed strike scatter was too small: with the measu
 **Known gaps after Phase 1**
 - Weakest men's 6-irons still vary too little: carry sd 36 vs 48 yd, lateral sd 12 vs 18. The
   lateral gap is an expected failure in `tests/sim/test_simulator.py`.
-- Weakest women's 6-irons, given their measured delivery, launch at 11.5 deg vs 14.3: we top more of
+- Weakest women's 6-irons, given their measured delivery, launch at 11.2 deg vs 14.3: we top more of
   their low strikes than were seen.
 - Good players' 6-iron smash is about 0.03 high.
 - Men's drives run 26 vs 19 yd in category 1 and 31 vs 22 in category 4. Other groups are within 8.
@@ -113,10 +113,14 @@ on average only because the assumed strike scatter was too small: with the measu
 - Driver spin axis varies too much for men (about 1.4 times) and too little for women (0.6).
 - Low-handicap 7-irons: smash 1.40 vs 1.44 in Yang 2024 (n = 10), like for like. R22-01 does not
   show this gap. Those golfers also swing faster than ours, so carry is 30-40 yd short of theirs.
-- Iron loft moves carry too little (found at the Phase 2 gate). With the reference clubs, carry
-  steps 5-7 yd per iron for a scratch man and 3-5 yd at handicap 25 (tour gaps are about 11), and
-  2 deg more 7-iron loft costs a scratch man 1.9 yd. In the task prior an added degree of iron
-  loft gains 0.4 yd on average. Loft is the main iron fitting lever, so this matters for Phase 4.
+- Iron gaps. Impact was fitted to one iron until the Phase 2 gate; it is now fitted to the PGA
+  4-iron to 9-iron (A-093, `tests/physics/test_iron_set.py`). From published club speed and attack
+  angle, the 4-iron to 9-iron carry gap is 52 yd against 57 (48 before). The rest is in flight: with
+  the published launch conditions themselves the long irons carry 4-5 yd short. Carry per degree
+  of loft falls with swing speed, about 2 yd at tour 7-iron speed, 1 yd at 80 mph and none at 65
+  mph, as the physics says it should (slower swings want more launch). So amateur gaps are
+  narrower than tour gaps: 5-7 yd per iron for a scratch man in the prior. No verified amateur
+  data cover more than one iron, so the slow end is untested; crossover data would test it.
 - High-handicap iron launch sits between two sources that disagree: 6-iron 15 deg vs 12 in R22-01,
   7-iron 17.5 vs 18.7 in Yang 2024.
 

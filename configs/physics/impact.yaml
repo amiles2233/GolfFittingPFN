@@ -2,7 +2,9 @@
 # scripts/calibrate_physics.py.
 
 cor_driver: {dist: fixed, value: 0.874, unit: "1", source_id: trackman-parameter-pages, confidence: plausible, note: "Calibrated. Effective value; absorbs shaft mass and club-speed reference point"}
-cor_iron: {dist: fixed, value: 0.819, unit: "1", source_id: usga-randa-r22-01, confidence: plausible, note: "Calibrated"}
+cor_iron: {dist: fixed, value: 0.806, unit: "1", source_id: usga-randa-r22-01, confidence: plausible, note: "Calibrated"}
 tangential_driver: {dist: fixed, value: -0.039, unit: "1", source_id: trackman-parameter-pages, confidence: plausible, note: "Calibrated. 0 is pure rolling, above 0 the ball springs back tangentially"}
-tangential_iron: {dist: fixed, value: 0.203, unit: "1", source_id: usga-randa-r22-01, confidence: plausible, note: "Calibrated, as above"}
-iron_moi_factor: {dist: fixed, value: 2.664, unit: "1", source_id: usga-randa-r22-01, confidence: plausible, note: "Calibrated. Multiplies the iron head inertias in configs/prior/clubs.yaml. Effective value: needed for off-centre irons to keep as much ball speed as measured. A-028"}
+tangential_iron: {dist: fixed, value: 0.209, unit: "1", source_id: usga-randa-r22-01, confidence: plausible, note: "Calibrated, as above"}
+tangential_iron_per_obliquity: {dist: fixed, value: 0.733, unit: "1", source_id: trackman-tour-averages, confidence: plausible, note: "Calibrated. Change in the iron's tangential restitution per radian of obliquity, fitted to the spin and ball speed of the PGA 4-iron to 9-iron rows. A-093"}
+tangential_reference_obliquity: {dist: fixed, value: 25.0, unit: deg, source_id: own-judgment, confidence: guess, note: "Where tangential_iron applies; mid-range for irons. A convention, not a physical claim"}
+iron_moi_factor: {dist: fixed, value: 2.916, unit: "1", source_id: usga-randa-r22-01, confidence: plausible, note: "Calibrated. Multiplies the iron head inertias in configs/prior/clubs.yaml. Effective value: needed for off-centre irons to keep as much ball speed as measured. A-028"}

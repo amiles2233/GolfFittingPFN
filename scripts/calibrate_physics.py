@@ -6,8 +6,12 @@
 Aerodynamics: three extension terms (configs/physics/aero.yaml), fitted to carry, apex and landing
 angle of the twelve PGA rows of the TrackMan tour table. Holdout: the eleven LPGA rows.
 
-Impact: a normal and a tangential restitution per head type (configs/physics/impact.yaml), fitted
-to PGA driver and 6-iron and the men's amateur driver rows. Strike height is not published, so each
+Impact: a normal and a tangential restitution per head type, and for irons the change in
+tangential restitution with obliquity (configs/physics/impact.yaml), fitted to the PGA driver,
+the PGA 4-iron to 9-iron rows and the men's amateur driver rows. Only the 6-iron's dynamic loft
+is published; the others are nuisance terms, pinned down by launch angle. Their slope against our
+catalogue lofts sets how delivered loft grows through a set (configs/prior/population.yaml). The
+LPGA irons are a holdout. Strike height is not published, so each
 group gets its own, identified by its spin rate. For the women's rows only that strike height is
 fitted; their ball speed and launch angle are the holdout.
 
@@ -35,7 +39,16 @@ from golfpfn.units import DEG, MPH, RPM, YARD
 
 AERO = ("cd_ext", "cl_ext", "cd_re_ext")
 AERO_PRIOR_SD = np.array([1.0, 1.0, 0.05])
-IMPACT = ("cor_driver", "cor_iron", "tangential_driver", "tangential_iron", "iron_moi_factor")
+IMPACT = (
+    "cor_driver",
+    "cor_iron",
+    "tangential_driver",
+    "tangential_iron",
+    "iron_moi_factor",
+    "tangential_iron_per_obliquity",
+)
+IRONS = ("4i", "5i", "6i", "7i", "8i", "9i")
+FREE_LOFT = tuple(s for s in IRONS if s != "6i")  # the 6-iron's dynamic loft is published
 R22_HANDICAP = (-5.0, 2.5, 9.0, 16.5, 24.5)  # professionals, then CONGU category midpoints
 FIT_GROUPS = ("m_tour", "m_scratch", "m_5", "m_10", "m_14.5", "m_bogey")
 HOLDOUT_GROUPS = ("f_tour", "f_scratch", "f_5", "f_10", "f_15")
@@ -121,20 +134,34 @@ class ImpactFit:
         z = torch.randn(1024, 5, generator=make_generator(1), dtype=torch.float64)
         self.z_r22 = torch.cat([z, -z])
 
-    def _row(self, group: str, slot: str) -> tuple[dict[str, float], np.ndarray]:
+    def _row(
+        self, group: str, slot: str, dynamic_loft: float | None = None
+    ) -> tuple[dict[str, float], np.ndarray]:
         tour = {"m_tour": "pga", "f_tour": "lpga"}.get(group)
         key = f"{tour}_{slot}" if tour else f"{group}_{slot}"
         src = self.tour if tour else self.combine
         inputs = {
             "club_speed": src["club_speed"][key],
             "attack_angle": src["attack_angle"][key],
-            "dynamic_loft": self.combine["dynamic_loft"][key],
+            "dynamic_loft": (
+                self.combine["dynamic_loft"].get(key, np.nan)
+                if dynamic_loft is None
+                else dynamic_loft
+            ),
         }
         target = [src[c][key] for c in ("ball_speed", "launch_angle", "spin_rate")]
         return inputs, np.array(target) / [MPH, DEG, RPM]
 
-    def predict(self, group: str, slot: str, theta: np.ndarray, high_mm: float) -> np.ndarray:
-        inputs, _ = self._row(group, slot)
+    def predict(
+        self,
+        group: str,
+        slot: str,
+        theta: np.ndarray,
+        high_mm: float,
+        dynamic_loft: float | None = None,
+    ) -> np.ndarray:
+        """Mean ball speed, launch and spin; `dynamic_loft` (rad) where none is published."""
+        inputs, _ = self._row(group, slot, dynamic_loft)
         club = self.clubs[slot]
         params = replace(self.base, **dict(zip(IMPACT, map(float, theta), strict=True)))
         handicap = self.anchors["handicap"][group]
@@ -174,7 +201,12 @@ class ImpactFit:
     def predict_r22(
         self, row: str, theta: np.ndarray, origin_mm: float, loft_deg: float
     ) -> np.ndarray:
-        """Average 6-iron shot from the published means and spreads of a group's delivery."""
+        """Average 6-iron shot from the published means and spreads of a group's delivery.
+
+        The two nuisance terms put R22-01's measurements on our scale: the origin of its strike
+        heights and an offset in its loft. Its club speed is taken as is, since the population's
+        club speeds are anchored to R22-01's.
+        """
 
         def col(name: str, i: int, shift: float = 0.0) -> torch.Tensor:
             mean, sd = self.r22[name][row], self.r22[f"{name}_sd"][row]
@@ -220,37 +252,57 @@ class ImpactFit:
 
         return brentq(gap, -15.0, 25.0, xtol=0.01)
 
-    def run(self) -> tuple[dict[str, float], dict[str, float], dict[str, float]]:
+    def loft_for_launch(self, group: str, slot: str, theta: np.ndarray, high: float) -> float:
+        """Dynamic loft (deg) that reproduces the row's published launch angle."""
+        target = self.target(group, slot)[1]
+
+        def gap(loft: float) -> float:
+            return self.predict(group, slot, theta, high, loft * DEG)[1] - target
+
+        return brentq(gap, 5.0, 45.0)
+
+    def run(self) -> tuple[dict[str, float], dict[str, float], dict[str, float], float]:
         scale = np.array([1.5, 0.5, 150.0])
         prior_mean, prior_sd = (
-            np.array([0.83, 0.80, 0.05, 0.05, 1.0]),
-            np.array([0.05, 0.05, 0.10, 0.10, 1.0]),
+            np.array([0.83, 0.80, 0.05, 0.05, 1.0, 0.0]),
+            np.array([0.05, 0.05, 0.10, 0.10, 1.0, 1.0]),
         )
         k = len(IMPACT)
-        # Tour 6-iron strike height, R22-01 height origin (mm) and loft offset (deg).
+        n_loft = len(FREE_LOFT)
+        loft_6i = self.combine["dynamic_loft"]["pga_6i"] / DEG
+        static = {s: float(self.clubs[s].loft) / DEG for s in IRONS}
+        loft_guess = np.array([loft_6i + 0.75 * (static[s] - static["6i"]) for s in FREE_LOFT])
+        # Tour iron strike height (mm); R22-01 height origin (mm) and loft offset (deg).
         other_mean, other_sd = np.array([-3.0, 8.0, 0.0]), np.array([3.0, 5.0, 1.5])
+        n_other = len(other_mean)
 
         def residuals(q: np.ndarray) -> np.ndarray:
-            theta, (iron_high, origin, loft) = q[:k], q[k : k + 3]
-            r = [(theta - prior_mean) / prior_sd, (q[k : k + 3] - other_mean) / other_sd]
+            theta, (iron_high, origin, loft) = q[:k], q[k : k + n_other]
+            r = [(theta - prior_mean) / prior_sd, (q[k : k + n_other] - other_mean) / other_sd]
             for i in range(5):
                 row = f"m_{i}"
                 error = self.predict_r22(row, theta, origin, loft) - self.target_r22(row)
                 r.append(error / scale)
-            r.append(
-                (self.predict("m_tour", "6i", theta, iron_high) - self.target("m_tour", "6i"))
-                / scale
-            )
-            for g, h in zip(FIT_GROUPS, q[k + 3 :], strict=True):
+            lofts = dict(zip(FREE_LOFT, q[k + n_other : k + n_other + n_loft], strict=True))
+            for s in IRONS:
+                loft = None if s == "6i" else lofts[s] * DEG
+                p = self.predict("m_tour", s, theta, iron_high, loft)
+                r.append((p - self.target("m_tour", s)) / scale)
+            for g, h in zip(FIT_GROUPS, q[k + n_other + n_loft :], strict=True):
                 r.append((self.predict(g, "driver", theta, h) - self.target(g, "driver")) / scale)
                 r.append([h / 8.0])
             return np.concatenate([np.atleast_1d(x) for x in r])
 
-        x0 = np.r_[prior_mean, other_mean, np.full(len(FIT_GROUPS), 3.0)]
-        x_scale = np.r_[prior_sd, other_sd, np.full(len(FIT_GROUPS), 5.0)]
+        x0 = np.r_[prior_mean, other_mean, loft_guess, np.full(len(FIT_GROUPS), 3.0)]
+        x_scale = np.r_[prior_sd, other_sd, np.full(n_loft, 2.0), np.full(len(FIT_GROUPS), 5.0)]
         fit = least_squares(residuals, x0, x_scale=x_scale)
         theta = np.round(fit.x[:k], 3)
         tour_iron, origin, loft = np.round(fit.x[k : k + 3], 1)
+        tour_lofts = dict(zip(FREE_LOFT, fit.x[k + n_other : k + n_other + n_loft], strict=True))
+        tour_lofts["6i"] = loft_6i
+        x = np.array([static[s] for s in IRONS])
+        y = np.array([tour_lofts[s] for s in IRONS])
+        per_static = round(float(np.polyfit(x, y, 1)[0]), 3)
         heights = {}
         print("\nimpact:", dict(zip(IMPACT, map(float, theta), strict=True)))
         print(f"tour 6-iron strike {tour_iron:+.1f} mm")
@@ -260,8 +312,18 @@ class ImpactFit:
             h = self.strike_for_spin(g, "driver", theta)
             heights[g] = round(h, 1)
             self._report(g, "driver", theta, h, "fit" if g in FIT_GROUPS else "holdout")
-        self._report("m_tour", "6i", theta, tour_iron, "fit")
-        self._report("f_tour", "6i", theta, tour_iron, "holdout")
+        for s in IRONS:
+            fitted = None if s == "6i" else tour_lofts[s] * DEG
+            self._report("m_tour", s, theta, tour_iron, "fit", fitted)
+        lpga = {s: self.loft_for_launch("f_tour", s, theta, tour_iron) for s in IRONS}
+        for s in IRONS:
+            # Launch is matched by construction; ball speed and spin are the holdout.
+            self._report("f_tour", s, theta, tour_iron, "holdout", lpga[s] * DEG)
+        print(
+            "PGA dynamic loft by iron (fitted, 6-iron published): "
+            + ", ".join(f"{s} {tour_lofts[s]:.1f}" for s in IRONS)
+            + f"; {per_static:.3f} deg per degree of catalogue loft"
+        )
         for row in self.r22["ball_speed"]:
             p, t = self.predict_r22(row, theta, origin, loft), self.target_r22(row)
             role = "fit" if row.startswith("m_") else "holdout"
@@ -283,10 +345,20 @@ class ImpactFit:
             )
             for g in self.anchors["handicap"]
         }
-        return dict(zip(IMPACT, map(float, theta), strict=True)), heights, iron_heights
+        constants = dict(zip(IMPACT, map(float, theta), strict=True))
+        nuisance = {"origin": float(origin), "loft_offset": float(loft)}
+        return constants, heights, iron_heights, per_static, nuisance
 
-    def _report(self, group: str, slot: str, theta: np.ndarray, high: float, role: str) -> None:
-        p, t = self.predict(group, slot, theta, high), self.target(group, slot)
+    def _report(
+        self,
+        group: str,
+        slot: str,
+        theta: np.ndarray,
+        high: float,
+        role: str,
+        dynamic_loft: float | None = None,
+    ) -> None:
+        p, t = self.predict(group, slot, theta, high, dynamic_loft), self.target(group, slot)
         print(
             f"{group + ' ' + slot:17s}{role:8s}{high:+5.1f}   {p[0]:5.1f} / {t[0]:3.0f}   "
             f"{p[1]:4.1f} / {t[1]:4.1f}   {p[2]:4.0f} / {t[2]:4.0f}"
@@ -322,12 +394,28 @@ def main() -> None:
     }
     aero = fit_aero(tour, FlightParams.load())
     print("aero:", aero)
-    constants, driver_heights, iron_heights = ImpactFit().run()
+    constants, driver_heights, iron_heights, per_static, nuisance = ImpactFit().run()
     if args.write:
         write_values("aero.yaml", aero)
         write_values("impact.yaml", constants)
         write_anchors("driver_strike_high", driver_heights)
         write_anchors("iron_strike_high", iron_heights)
+        path = CONFIG_DIR / "benchmarks" / "r22_01_nuisance.yaml"
+        text = path.read_text()
+        for name, value in nuisance.items():
+            text, n = re.subn(
+                rf"(?m)^({name}: {{dist: fixed, value: )[^,]+", rf"\g<1>{value}", text
+            )
+            assert n == 1, name
+        path.write_text(text)
+        path = CONFIG_DIR / "prior" / "population.yaml"
+        text, n = re.subn(
+            r"(?m)^(iron_loft_per_static_loft: \{dist: fixed, value: )[^,]+",
+            rf"\g<1>{per_static}",
+            path.read_text(),
+        )
+        assert n == 1
+        path.write_text(text)
         print("\nconfigs updated:", load_fixed(CONFIG_DIR / "physics" / "impact.yaml"))
 
 

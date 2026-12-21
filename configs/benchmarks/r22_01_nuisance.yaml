@@ -1,0 +1,4 @@
+# Terms that put R22-01's 6-iron measurements on our scale, fitted to the men's rows by
+# scripts/calibrate_physics.py --write. The women's rows test them (tests/physics/test_impact.py).
+origin: {dist: fixed, value: 5.1, unit: mm, source_id: usga-randa-r22-01, confidence: guess, note: "Where the report's strike heights are measured from, relative to our sweet spot. Not stated in the report. A-029"}
+loft_offset: {dist: fixed, value: -2.0, unit: deg, source_id: usga-randa-r22-01, confidence: guess, note: "Constant offset between the report's dynamic loft and ours. A-029"}

@@ -2,7 +2,8 @@
 
 Rigid-body oblique impact with sticking contact. The impulse on the ball is the one vector that
 makes the relative velocity of the two contact points rebound with a normal restitution `e` and a
-tangential restitution `e_t`. That is a 3x3 linear solve per shot. The D-plane, spin loft, loss of
+tangential restitution `e_t` (for irons, `e_t` grows with the obliquity of the impact). That is a
+3x3 linear solve per shot. The D-plane, spin loft, loss of
 ball speed on off-centre strikes, and horizontal and vertical gear effect all follow from it; none
 is modelled separately.
 
@@ -93,7 +94,9 @@ class ImpactParams:
     cor_driver: float
     cor_iron: float
     tangential_driver: float
-    tangential_iron: float
+    tangential_iron: float  # at the reference obliquity
+    tangential_iron_per_obliquity: float  # per rad of obliquity away from the reference
+    tangential_reference_obliquity: float
     iron_moi_factor: float
 
     @classmethod
@@ -197,9 +200,13 @@ def impact(delivery: Delivery, club: ClubSpec, params: ImpactParams) -> Launch:
     before_n = (before * contact).sum(-1, keepdim=True) * contact
     before_t = before - before_n
     cor = params.cor_iron + (params.cor_driver - params.cor_iron) * is_driver
-    tangential = (
-        params.tangential_iron + (params.tangential_driver - params.tangential_iron) * is_driver
+    # Obliquity: angle between the incoming relative velocity and the contact normal. The iron's
+    # tangential restitution varies with it (A-093); the driver's is constant.
+    obliquity = torch.atan2(before_t.norm(dim=-1), before_n.norm(dim=-1))
+    iron_tangential = params.tangential_iron + params.tangential_iron_per_obliquity * (
+        obliquity - params.tangential_reference_obliquity
     )
+    tangential = iron_tangential + (params.tangential_driver - iron_tangential) * is_driver
     change = -(1.0 + cor)[..., None] * before_n - (1.0 + tangential)[..., None] * before_t
     impulse = torch.linalg.solve(compliance, change[..., None])[..., 0]
 

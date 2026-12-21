@@ -29,7 +29,7 @@ iron_strike_high:
   source_id: usga-randa-r22-01
   confidence: plausible
   note: Relative to the sweet spot. Table 5 heights by handicap category, shifted by one offset fitted in scripts/calibrate_physics.py because the report does not state its origin. A-029
-  values: {m_tour: -5.1, m_scratch: -4.8, m_5: -5.2, m_10: -6.3, m_14.5: -7.4, m_bogey: -8.9, f_tour: -3.3, f_scratch: -4.0, f_5: -5.4, f_10: -7.6, f_15: -10.0}
+  values: {m_tour: -6.2, m_scratch: -5.9, m_5: -6.3, m_10: -7.4, m_14.5: -8.5, m_bogey: -10.1, f_tour: -4.4, f_scratch: -5.1, f_5: -6.5, f_10: -8.7, f_15: -11.1}
 iron_speed_ratio:
   unit: "1"
   source_id: trackman-tour-averages

@@ -167,12 +167,18 @@ def test_best_two_of_five_7_irons(sim, yang):
 
 
 def test_iron_gapping(sim, golfers):
-    carry = [
-        sim.swing(golfers, slot, 10, make_generator(4)).flight.carry.mean() / YARD
-        for slot in ("4i", "5i", "6i", "7i", "8i", "9i")
-    ]
-    gaps = -torch.stack(carry).diff()
-    assert (gaps > 0).all() and (gaps < 20).all()
+    """Every iron goes further than the next for a 12-handicap man. Across all golfers the 4-iron
+    may go no further than the 5-iron: slower swings launch long irons too low to use their
+    loft (design.md, Known gaps). Own judgment; no verified amateur data cover several irons."""
+    slots = ("4i", "5i", "6i", "7i", "8i", "9i")
+    men = sim.population.sample(1500, make_generator(3), handicap=12.0, female=False)
+    for group, long_iron_slack in ((men, 0.0), (golfers, 3.0)):
+        carry = [
+            sim.swing(group, slot, 10, make_generator(4)).flight.carry.mean() / YARD
+            for slot in slots
+        ]
+        gaps = -torch.stack(carry).diff()
+        assert gaps[0] > -long_iron_slack and (gaps[1:] > 0).all() and (gaps < 20).all()
 
 
 def test_shot_covariance_is_valid_and_reproduced(sim, golfers):
