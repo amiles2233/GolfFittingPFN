@@ -14,9 +14,11 @@ monitor convention: positive path, face and azimuth are right of target.
 
 from dataclasses import dataclass, field, fields
 from pathlib import Path
+from typing import Any
 
 import torch
 
+from golfpfn.backend import TORCH
 from golfpfn.config import CONFIG_DIR, load_fixed
 from golfpfn.sim.club import ClubSpec
 
@@ -54,25 +56,33 @@ class Launch:
 
     @property
     def spin_rate(self) -> torch.Tensor:
-        return self.spin.norm(dim=-1)
+        return spin_rate(self.spin)
 
     @property
     def spin_axis(self) -> torch.Tensor:
-        """Tilt of the spin axis about the direction of travel; positive curves the ball right."""
-        back_axis, up_axis = spin_frame(self.launch_angle, self.azimuth)
-        back = (self.spin * back_axis).sum(-1)
-        side = -(self.spin * up_axis).sum(-1)
-        return torch.atan2(side, back)
+        return spin_axis(self.spin, self.launch_angle, self.azimuth)
 
 
-def spin_frame(launch_angle: torch.Tensor, azimuth: torch.Tensor) -> tuple[torch.Tensor, ...]:
+def spin_rate(spin: Any, ops: Any = TORCH) -> Any:
+    return ops.norm(spin)
+
+
+def spin_axis(spin: Any, launch_angle: Any, azimuth: Any, ops: Any = TORCH) -> Any:
+    """Tilt of the spin axis about the direction of travel; positive curves the ball right."""
+    back_axis, up_axis = spin_frame(launch_angle, azimuth, ops)
+    back = ops.sum(spin * back_axis, -1)
+    side = -ops.sum(spin * up_axis, -1)
+    return ops.atan2(side, back)
+
+
+def spin_frame(launch_angle: Any, azimuth: Any, ops: Any = TORCH) -> tuple[Any, Any]:
     """Two unit vectors perpendicular to the direction of travel: the horizontal axis that pure
     backspin turns about, and the one above it. Spin tilted toward minus the second curves right."""
-    zero = torch.zeros_like(azimuth)
+    zero = ops.zeros_like(azimuth)
     # Horizontal direction of travel, crossed with vertical.
-    back_axis = torch.stack([-torch.sin(azimuth), -torch.cos(azimuth), zero], dim=-1)
-    c, s = torch.cos(launch_angle), torch.sin(launch_angle)
-    up_axis = torch.stack([-s * torch.cos(azimuth), s * torch.sin(azimuth), c], dim=-1)
+    back_axis = ops.stack([-ops.sin(azimuth), -ops.cos(azimuth), zero], -1)
+    c, s = ops.cos(launch_angle), ops.sin(launch_angle)
+    up_axis = ops.stack([-s * ops.cos(azimuth), s * ops.sin(azimuth), c], -1)
     return back_axis, up_axis
 
 
@@ -110,74 +120,71 @@ class ImpactParams:
         )
 
 
-def _direction(elevation: torch.Tensor, right: torch.Tensor) -> torch.Tensor:
+def _direction(elevation: Any, right: Any, ops: Any) -> Any:
     """Unit vector at an elevation above horizontal and an angle right of target."""
-    return torch.stack(
+    return ops.stack(
         [
-            torch.cos(elevation) * torch.cos(right),
-            -torch.cos(elevation) * torch.sin(right),
-            torch.sin(elevation),
+            ops.cos(elevation) * ops.cos(right),
+            -ops.cos(elevation) * ops.sin(right),
+            ops.sin(elevation),
         ],
-        dim=-1,
+        -1,
     )
 
 
-def _skew(v: torch.Tensor) -> torch.Tensor:
+def _skew(v: Any, ops: Any) -> Any:
     """Matrix form of the cross product: _skew(a) @ b = a x b."""
-    x, y, z = v.unbind(-1)
-    zero = torch.zeros_like(x)
-    rows = [zero, -z, y, z, zero, -x, -y, x, zero]
-    return torch.stack(rows, dim=-1).reshape(*v.shape[:-1], 3, 3)
+    x, y, z = v[..., 0], v[..., 1], v[..., 2]
+    zero = ops.zeros_like(x)
+    rows = [[zero, -z, y], [z, zero, -x], [-y, x, zero]]
+    return ops.stack([ops.stack(row, -1) for row in rows], -2)
 
 
-def _rotate_x(v: torch.Tensor, angle: torch.Tensor) -> torch.Tensor:
-    c, s = torch.cos(angle), torch.sin(angle)
-    x, y, z = v.unbind(-1)
-    return torch.stack([x, c * y - s * z, s * y + c * z], dim=-1)
+def _rotate_x(v: Any, angle: Any, ops: Any) -> Any:
+    c, s = ops.cos(angle), ops.sin(angle)
+    x, y, z = v[..., 0], v[..., 1], v[..., 2]
+    return ops.stack([x, c * y - s * z, s * y + c * z], -1)
 
 
-def impact(delivery: Delivery, club: ClubSpec, params: ImpactParams) -> Launch:
-    d = delivery.map(lambda t: torch.as_tensor(t, dtype=torch.float64))
-    shape = torch.broadcast_shapes(
-        *(getattr(d, f.name).shape for f in fields(d)),
-        *(getattr(club, f.name).shape for f in fields(club)),
+def impact(delivery: Delivery, club: ClubSpec, params: ImpactParams, ops: Any = TORCH) -> Launch:
+    """Launch from delivery. Runs on torch tensors, or on PyTensor variables with
+    `ops=PytensorOps()`; every field of `delivery` and `club` broadcasts together."""
+    names_d = [f.name for f in fields(delivery)]
+    names_c = [f.name for f in fields(club)]
+    values = ops.broadcast(
+        *(ops.asarray(getattr(delivery, n)) for n in names_d),
+        *(ops.asarray(getattr(club, n)) for n in names_c),
     )
-    d = d.map(lambda t: t.expand(shape))
+    d = Delivery(**dict(zip(names_d, values[: len(names_d)], strict=True)))
+    c = ClubSpec(**dict(zip(names_c, values[len(names_d) :], strict=True)))
 
     # Face frame at the contact point: normal, toward the toe, up the face.
-    loft = d.dynamic_loft + d.strike_high * club.face_curvature_v
-    face = d.face_angle + d.strike_toe * club.face_curvature_h
-    normal = _direction(loft, face)
-    toe = torch.stack([-torch.sin(face), -torch.cos(face), torch.zeros_like(face)], dim=-1)
-    normal, toe = (_rotate_x(v, -d.lie_error) for v in (normal, toe))
-    up = torch.linalg.cross(toe, normal)
+    loft = d.dynamic_loft + d.strike_high * c.face_curvature_v
+    face = d.face_angle + d.strike_toe * c.face_curvature_h
+    normal = _direction(loft, face, ops)
+    toe = ops.stack([-ops.sin(face), -ops.cos(face), ops.zeros_like(face)], -1)
+    normal, toe = (_rotate_x(v, -d.lie_error, ops) for v in (normal, toe))
+    up = ops.cross(toe, normal)
 
     # A strike off the bottom or top of the face meets the edge instead. The ball then touches the
     # edge at an angle: with its centre a distance `miss` past the edge, measured along the face,
     # the line from the edge to the ball's centre leans asin(miss / radius) away from the normal.
     r = params.ball_radius
-    height = torch.minimum(torch.maximum(d.strike_high, club.edge_low), club.edge_high)
-    lean = ((d.strike_high - height) / r).clamp(-MAX_EDGE_MISS, MAX_EDGE_MISS)
-    contact = torch.sqrt(1.0 - lean**2)[..., None] * normal + lean[..., None] * up
+    height = ops.minimum(ops.maximum(d.strike_high, c.edge_low), c.edge_high)
+    lean = ops.clip((d.strike_high - height) / r, -MAX_EDGE_MISS, MAX_EDGE_MISS)
+    contact = ops.sqrt(1.0 - lean**2)[..., None] * normal + lean[..., None] * up
 
     # Contact point relative to the head's centre of gravity.
     arm = (
-        (club.cg_depth.expand(shape))[..., None] * normal
-        + (d.strike_toe - club.cg_toe)[..., None] * toe
-        + (height - club.cg_high)[..., None] * up
+        c.cg_depth[..., None] * normal
+        + (d.strike_toe - c.cg_toe)[..., None] * toe
+        + (height - c.cg_high)[..., None] * up
     )
-    axes = torch.stack([normal, toe, up], dim=-1)
-    is_driver = club.is_driver.expand(shape)
+    axes = ops.stack([normal, toe, up], -1)
+    is_driver = c.is_driver
     moi_factor = is_driver + params.iron_moi_factor * (1.0 - is_driver)
     inverse_moi = (
-        torch.stack(
-            [
-                (1.0 / club.moi_normal).expand(shape),
-                (1.0 / club.moi_heel_toe).expand(shape),
-                (1.0 / club.moi_vertical).expand(shape),
-            ],
-            dim=-1,
-        )
+        ops.stack([1.0 / c.moi_normal, 1.0 / c.moi_heel_toe, 1.0 / c.moi_vertical], -1)
         / moi_factor[..., None]
     )
     head_inverse_inertia = (axes * inverse_moi[..., None, :]) @ axes.mT
@@ -185,38 +192,38 @@ def impact(delivery: Delivery, club: ClubSpec, params: ImpactParams) -> Launch:
     # Compliance: change in relative contact velocity per unit impulse on the ball.
     m = params.ball_mass
     ball_inertia = params.ball_inertia_factor * m * r**2
-    eye = torch.eye(3, dtype=torch.float64)
+    eye = ops.eye(3)
     projector = contact[..., :, None] * contact[..., None, :]
-    arm_x = _skew(arm)
+    arm_x = _skew(arm, ops)
     compliance = (
-        (1.0 / m + 1.0 / club.head_mass).expand(shape)[..., None, None] * eye
+        (1.0 / m + 1.0 / c.head_mass)[..., None, None] * eye
         + r**2 / ball_inertia * (eye - projector)
         - arm_x @ head_inverse_inertia @ arm_x
     )
 
     # Relative velocity of the ball's contact point with respect to the club's, before impact.
-    speed = d.club_speed * torch.exp(-d.turf_loss)
-    before = -speed[..., None] * _direction(d.attack_angle, d.path)
-    before_n = (before * contact).sum(-1, keepdim=True) * contact
+    speed = d.club_speed * ops.exp(-d.turf_loss)
+    before = -speed[..., None] * _direction(d.attack_angle, d.path, ops)
+    before_n = ops.sum(before * contact, -1, keepdims=True) * contact
     before_t = before - before_n
     cor = params.cor_iron + (params.cor_driver - params.cor_iron) * is_driver
     # Obliquity: angle between the incoming relative velocity and the contact normal. The iron's
     # tangential restitution varies with it (A-093); the driver's is constant.
-    obliquity = torch.atan2(before_t.norm(dim=-1), before_n.norm(dim=-1))
+    obliquity = ops.atan2(ops.norm(before_t), ops.norm(before_n))
     iron_tangential = params.tangential_iron + params.tangential_iron_per_obliquity * (
         obliquity - params.tangential_reference_obliquity
     )
     tangential = iron_tangential + (params.tangential_driver - iron_tangential) * is_driver
     change = -(1.0 + cor)[..., None] * before_n - (1.0 + tangential)[..., None] * before_t
-    impulse = torch.linalg.solve(compliance, change[..., None])[..., 0]
+    impulse = ops.solve(compliance, change)
 
     velocity = impulse / m
-    speed = velocity.norm(dim=-1)
+    speed = ops.norm(velocity)
     return Launch(
         ball_speed=speed,
-        launch_angle=torch.asin(velocity[..., 2] / speed),
-        azimuth=torch.atan2(-velocity[..., 1], velocity[..., 0]),
-        spin=torch.linalg.cross(-r * contact, impulse) / ball_inertia,
-        contact_loft=torch.asin(normal[..., 2]),
-        contact_face=torch.atan2(-normal[..., 1], normal[..., 0]),
+        launch_angle=ops.asin(velocity[..., 2] / speed),
+        azimuth=ops.atan2(-velocity[..., 1], velocity[..., 0]),
+        spin=ops.cross(-r * contact, impulse) / ball_inertia,
+        contact_loft=ops.asin(normal[..., 2]),
+        contact_face=ops.atan2(-normal[..., 1], normal[..., 0]),
     )

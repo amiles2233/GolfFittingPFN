@@ -3,3 +3,8 @@ name: S
 flight: emulator_only   # the emulator everywhere, inputs clamped to its domain, as PyMC will see it
 mishits: false     # no leading-edge or fat strikes: delivery is Gaussian and impact smooth
 monitors: {camera: 1.0}
+# Golfers: a Gaussian matched to the full population's mean and covariance per club kind, estimated
+# from one seeded draw of this many golfers; structured shot correlation only (sim/tier_s.py).
+population: gaussian
+population_draws: 200000
+population_seed: 0

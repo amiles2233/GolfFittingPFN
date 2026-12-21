@@ -75,6 +75,7 @@ def test_session_encodes_like_the_generator(task_generator, catalogue):
                 keys[spec] = f"club{len(keys)}"
                 fields = dict(zip(SPEC_FIELDS, spec, strict=True))
                 fields.pop("is_driver")
+                fields.pop("number")
                 clubs[keys[spec]] = ClubRecord(slot=slots[int(batch.slot[i])], **fields)
             values = {
                 c: d["values"][row, j].item() for j, c in enumerate(CHANNELS) if d["mask"][row, j]

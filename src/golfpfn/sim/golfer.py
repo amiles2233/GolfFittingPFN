@@ -177,8 +177,7 @@ class Population:
                 [traits["control" if c in _CONTROL else "contact"] for c in SHOT_CHANNELS], dim=-1
             )
         )
-        names = ("speed_log", *SHOT_CHANNELS[1:])
-        base_sd = torch.tensor([fixed(f"{c}_shot") for c in names], dtype=torch.float64)
+        base_sd = self.base_shot_sd()
 
         return Golfers(
             female=is_female,
@@ -208,10 +207,9 @@ class Population:
             adaptation={k: p.sample_si((n,), generator) for k, p in self.adaptation.items()},
         )
 
-    def _shot_correlation(self, n: int, generator: torch.Generator) -> torch.Tensor:
-        """Convex mix of the structured matrix and a random one, so always a valid correlation."""
-        k = len(SHOT_CHANNELS)
-        structured = torch.eye(k, dtype=torch.float64)
+    def structured_correlation(self) -> torch.Tensor:
+        """The shot-to-shot correlation every golfer shares, before their own random part."""
+        structured = torch.eye(len(SHOT_CHANNELS), dtype=torch.float64)
         for a, b, name in (
             ("path", "face", "corr_path_face"),
             ("attack", "loft", "corr_attack_loft"),
@@ -220,6 +218,17 @@ class Population:
         ):
             i, j = SHOT_CHANNELS.index(a), SHOT_CHANNELS.index(b)
             structured[i, j] = structured[j, i] = self.params[name].si
+        return structured
+
+    def base_shot_sd(self) -> torch.Tensor:
+        """Shot-to-shot sd of each channel at the reference skill (speed as a log sd)."""
+        names = ("speed_log", *SHOT_CHANNELS[1:])
+        return torch.tensor([self.params[f"{c}_shot"].si for c in names], dtype=torch.float64)
+
+    def _shot_correlation(self, n: int, generator: torch.Generator) -> torch.Tensor:
+        """Convex mix of the structured matrix and a random one, so always a valid correlation."""
+        k = len(SHOT_CHANNELS)
+        structured = self.structured_correlation()
         z = torch.randn(n, k, 2 * k, generator=generator, dtype=torch.float64)
         z = z / z.norm(dim=-1, keepdim=True)
         w = self.params["corr_random_weight"].si

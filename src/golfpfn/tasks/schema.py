@@ -29,6 +29,7 @@ class TaskBatch:
     pin: (
         torch.Tensor
     )  # (n, c) iron tasks: the golfer's average total with each club; NaN for drivers
+    latent: torch.Tensor  # (n, L) true golfer latents, sim/tier_s.latent_names
 
     @property
     def n(self) -> int:

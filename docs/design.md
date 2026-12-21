@@ -38,8 +38,8 @@ These are choices about the inference problem, not physical claims.
 ## Prior tiers
 
 **Tier S (simplified).** Surrogate flight, smooth impact model (no mishits), Gaussian
-shot-to-shot variation, linear adaptation, one monitor class with known noise (as built in Phase
-2: see below). NUTS-tractable. PyMC and one PFN share
+shot-to-shot variation, linear adaptation, one monitor class with known noise, and a Gaussian
+golfer population (A-094; Phase 3, below). NUTS-tractable. PyMC and one PFN share
 exactly this generative model, so their predictive distributions are directly comparable. The
 forward functions are written once, backend-agnostic (torch and PyTensor), with an equivalence
 test.
@@ -153,14 +153,14 @@ convention), not about the horizontal.
 **Tiers.** `configs/tasks/tier_*.yaml`. Tier F: the full simulator, flight by the emulator inside
 its domain and the ODE outside it, three monitor classes. Tier S: no mishits (no edge contact, no
 fat strikes), the emulator everywhere with its inputs clamped to the domain, the camera monitor
-only. Delivery and impact are shared with Tier F. Whether the impact solve and the delivery model
-port cleanly to PyTensor is a Phase 3 question; if not, Tier S gets simpler there.
+only. Delivery and impact are shared with Tier F. Phase 3 made the Tier S golfers Gaussian (below).
 
 **Tasks.** `tasks/generator.py`, one golfer per task, shards seeded by `make_generator(seed,
 shard)`. Club A is the reference for the slot with each spec field perturbed with probability
 0.3; candidates are perturbations of club A with probability 0.4 per field (A-092), and the first
 query is club A itself. Context: 10-25 measured shots on one monitor; in a fifth of tasks the
-last third are with a second club. Rows are spec (7), monitor one-hot (3), readings (14) and
+last third are with a second club. Rows are spec (8, the club number first since Phase 3),
+monitor one-hot (3), readings (14) and
 their mask (14), in SI, unstandardized (`tasks/encoding.py`). Queries: each candidate's spec, with
 true carry, total, offline, total offline and strokes gained for 16 fresh shots. Runs go to
 `runs/<experiment>-seed<seed>/` with a copy of `configs/`, the git SHA and the physics and
@@ -172,6 +172,56 @@ encodes to exactly the generator's rows (tested by a round trip). `ingest/csv_ma
 any CSV through a mapping file of columns, units, signs and L/R markers; there is no SkyTrak
 mapping until a real export exists. `ingest/crossover.py` turns many-golfer, many-club data into
 (context club, query club) pairs whose targets are measured rather than true.
+
+## Reference posterior (Phase 3)
+
+**Tier S golfers** (`sim/tier_s.py`, A-094). The full population is a men/women mixture with
+skewed handicap maps and a random part of each golfer's shot correlation (98 normals); under NUTS
+that gives a bimodal speed prior and many extra latents. Tier S replaces it, per kind of club, with
+a 9-dim Gaussian golfer vector (log club speed, attack, path, face, loft, strike toe and height
+with the reference club, log contact and face-and-path scatter scales) with the full population's
+mean and covariance from 200,000 seeded draws, plus the structured shot correlation and the full
+lie-error and adaptation priors. Tier S prior predictive is close to Tier F's (carry medians within
+10 yd per club, Tier S slightly shorter). Tier S tasks have no handicap (NaN).
+
+**Club number** (A-095). Context and query rows now start with the club number (1 for the driver,
+4-9 for irons). Without it the exact posterior would have to average over which iron is in hand.
+
+**Model** (`models/bayes/tier_s.py`). Latents: golfer vector, lie error, 20 adaptation
+coefficients, and every context shot's delivery (k x 7, centred; speed as a log). Likelihood: the
+12 camera channels other than carry and lateral (which the camera computes from its own readings),
+each channel's per-session offset integrated out analytically. Mean delivery, readings and their
+density are written once against `golfpfn.backend` and run on torch and PyTensor; `impact` was
+refactored the same way, bit-identical on torch. Tests: torch path = simulator, PyTensor = torch
+(1e-11), assembled PyMC density = independent scipy sum of its parts.
+
+**Sampling.** nutpie, numba backend, compiled once per shot count (10-25; about 20 s each) and
+reused across tasks with new data. Each task starts from its readings, jittered per chain, because
+nutpie fixes initial points at compile time (starting from placeholder data diverged on every
+transition). The low-rank mass matrix is needed: lie error tilts every shot's face, so it is
+correlated with all shots, and a diagonal mass matrix mixed it more than ten times slower. 4 chains of
+500 draws after 500 tuning.
+
+**Predictive.** Posterior draws are rebuilt into golfers and run through the generator's own query
+simulation (`Generator.queries`), hole layout included, so the reference predicts exactly the
+targets a PFN is trained on.
+
+**Gate** (`scripts/fit_reference.py`, `scripts/phase3_gate.py`; 256 tasks, 14 min with 3 processes
+of 4 chains; runs/phase3_sbc-seed20261222/gate.txt and plots/):
+- Runtime: sampling median 8 s per task (90% 16 s, max 25 s); predictive 0.08 s.
+- Convergence: divergences in 1 task (107; an extreme 67 mph driver with strikes from -34 to +25
+  mm; a longer warmup at target acceptance 0.95 cuts them to 28, not to zero). Worst R-hat over all
+  ~210 variables per task: median 1.0099, max 1.017; 120 tasks are above 1.01 somewhere. Worst bulk
+  ESS 1,141 of 2,000; worst tail ESS 245 (the divergent task), next 794.
+- SBC, ranks among 99 thinned draws: no test of 50 (30 latents, 16 golfer averages, 4 expected
+  SG) below the Bonferroni threshold; smallest p 0.012. Central-90% coverage 0.89-0.90. Predictive
+  PIT of query shots within 0.009 of 0.10 per tenth for every target.
+- Recovery: club speed, attack, path, face and loft are recovered to 5-25% of their prior sd;
+  strike location and scatter scales to 30-46%; lie error to 80%; adaptation coefficients not at
+  all (single club contexts, and second clubs too close to tell).
+- Candidate gains: the posterior mean expected-SG gain over club A has sd 0.022 against 0.066 for
+  the true gain (which includes reference-shot noise), correlation 0.20. Most of what separates
+  candidates is the adaptation coefficients, which the context does not identify.
 
 ## Token layout and heads (Phase 4)
 

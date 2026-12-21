@@ -1,0 +1,18 @@
+# Phase 3 gate: the Tier S reference posterior on 256 tasks, checked by simulation-based
+# calibration. Task settings as phase2_smoke, on Tier S.
+tier: tier_s
+seed: 20261222
+tasks_per_shard: 32
+shards: 8
+slots: {driver: 0.4, 4i: 0.1, 5i: 0.1, 6i: 0.1, 7i: 0.1, 8i: 0.1, 9i: 0.1}
+context_shots: [10, 25]
+p_two_clubs: 0.2
+candidates: 4
+query_shots: 16
+reference_shots: 64
+reference:
+  chains: 4
+  tune: 500
+  draws: 500           # per chain
+  adaptation: low_rank # nutpie mass matrix
+  rank_draws: 99       # thinned posterior draws per task for ranks: 100 rank bins

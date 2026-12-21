@@ -5,8 +5,11 @@ description = "Prior-data fitted network for golf club fitting (research prototy
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "numba>=0.68.1",
     "numpy>=2.0",
+    "nutpie>=0.16.11",
     "pydantic>=2.7",
+    "pymc>=6.5.1",
     "pyyaml>=6.0",
     "torch>=2.4",
 ]

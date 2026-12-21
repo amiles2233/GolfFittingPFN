@@ -20,8 +20,10 @@ import torch
 from golfpfn.config import CONFIG_DIR, load_tables, load_yaml
 from golfpfn.rng import make_generator
 from golfpfn.sim.club import ClubSpec
+from golfpfn.sim.golfer import Golfers
 from golfpfn.sim.measurement import CHANNELS, MONITORS
 from golfpfn.sim.pipeline import Shots, Simulator
+from golfpfn.sim.tier_s import GaussianPopulation, latents
 from golfpfn.tasks.encoding import encode_context, spec_features
 from golfpfn.tasks.schema import TARGETS, TaskBatch
 from golfpfn.utility.holes import Holes
@@ -36,6 +38,9 @@ class Tier:
     flight: str  # "ode", "emulator" (ODE outside its domain) or "emulator_only" (clamped)
     mishits: bool
     monitors: dict[str, float]
+    population: str = "full"  # or "gaussian" (sim/tier_s.py)
+    population_draws: int = 0
+    population_seed: int = 0
 
     @classmethod
     def load(cls, name: str, directory: Path = CONFIG_DIR / "tasks") -> "Tier":
@@ -43,6 +48,8 @@ class Tier:
         tier = cls(**raw)
         if tier.flight not in ("ode", "emulator", "emulator_only"):
             raise ValueError(f"{name}: unknown flight model {tier.flight!r}")
+        if tier.population not in ("full", "gaussian"):
+            raise ValueError(f"{name}: unknown population {tier.population!r}")
         if set(tier.monitors) - set(MONITORS):
             raise ValueError(
                 f"{name}: unknown monitors {sorted(set(tier.monitors) - set(MONITORS))}"
@@ -62,6 +69,8 @@ class Experiment:
     candidates: int
     query_shots: int
     reference_shots: int
+    # Settings for fitting the Tier S reference model to these tasks (models/bayes/run.py).
+    reference: dict[str, int | str] | None = None
 
     @classmethod
     def load(cls, path: Path) -> "Experiment":
@@ -130,6 +139,7 @@ class Generator:
     sim: Simulator
     perturb: Perturbation
     holes: Holes
+    gaussian: GaussianPopulation | None = None  # Tier S golfers
 
     @classmethod
     def load(cls, experiment: Path, config_dir: Path = CONFIG_DIR) -> "Generator":
@@ -143,12 +153,18 @@ class Generator:
             fast=tier.flight == "emulator",
             emulator_only=tier.flight == "emulator_only",
         )
+        gaussian = None
+        if tier.population == "gaussian":
+            gaussian = GaussianPopulation.fit(
+                sim.population, tier.population_draws, tier.population_seed
+            )
         return cls(
             exp,
             tier,
             sim,
             Perturbation.load(config_dir / "tasks" / "candidates.yaml"),
             Holes.load(config_dir / "utility"),
+            gaussian,
         )
 
     def shard(self, shard: int) -> TaskBatch:
@@ -166,10 +182,45 @@ class Generator:
         batch = TaskBatch.cat(parts)
         return batch[torch.randperm(batch.n, generator=g)]
 
+    def queries(
+        self, golfers: Golfers, slot: str, candidates: list[ClubSpec], g: torch.Generator
+    ) -> tuple[torch.Tensor, ...]:
+        """Fresh shots with each candidate: targets (m, c, q + reference shots, TARGETS), strokes
+        gained (m, c, same shots), the golfer's averages (m, c, 4) over the reference shots, and
+        the hole length (drivers) or pins (irons) laid out from them."""
+        exp, sim = self.experiment, self.sim
+        m = golfers.n
+        q, n_ref = exp.query_shots, exp.reference_shots
+        outcome = []
+        for club in candidates:
+            f = sim.swing(golfers, slot, q + n_ref, g, club).flight
+            outcome.append(torch.stack([f.carry, f.total, f.lateral, f.total_lateral], dim=-1))
+        outcome = torch.stack(outcome, dim=1)  # (m, c, q + n_ref, 4)
+        mean = outcome[:, :, q:].mean(2)  # the golfer's averages with each club
+        total, total_lateral = outcome[..., 1], outcome[..., 3]
+        across = total_lateral + self.holes.aim(mean[..., 3])[..., None]
+        if slot == "driver":
+            pick = torch.randint(len(self.holes.driver_multiple), (m,), generator=g)
+            hole = self.holes.driver_multiple[pick] * mean[:, 0, 1]
+            sg = self.holes.tee_shot(hole[:, None, None], total, across)
+            pin = torch.full((m, len(candidates)), torch.nan, dtype=torch.float64)
+        else:
+            hole = torch.full((m,), torch.nan, dtype=torch.float64)
+            pin = mean[..., 1]
+            start = pin if self.holes.iron_distance_credit else pin[:, :1].expand_as(pin)
+            sg = self.holes.approach(start[..., None], pin[..., None], total, across)
+        targets = torch.cat([outcome, sg[..., None]], dim=-1)
+        assert targets.shape[-1] == len(TARGETS)
+        return targets, sg, mean, hole, pin
+
     def _slot(self, slot: str, m: int, g: torch.Generator) -> TaskBatch:
         exp, sim = self.experiment, self.sim
         reference = sim.catalogue[slot]
-        golfers = sim.population.sample(m, g)
+        kind = "driver" if slot == "driver" else "iron"
+        if self.gaussian is None:
+            golfers = sim.population.sample(m, g)
+        else:
+            golfers = self.gaussian.sample(m, kind, g)
         if not self.tier.mishits:
             golfers = dataclasses.replace(golfers, fat_speed_log_per_height=0.0)
             far = torch.tensor(1.0, dtype=torch.float64)  # 1 m: no strike reaches an edge
@@ -214,37 +265,18 @@ class Generator:
                 values[idx] = r.values
                 mask[idx] = r.mask.expand(len(idx), k_max, len(CHANNELS))
         mask = mask & in_context[..., None]
-        spec_a, spec_b = spec_features(club_a, m), spec_features(second, m)
+        spec_a, spec_b = spec_features(club_a, m, slot), spec_features(second, m, slot)
         spec = torch.where(with_second[..., None], spec_b[:, None, :], spec_a[:, None, :])
         context = encode_context(spec, monitor, values, mask)
 
         # Queries: true outcomes of fresh shots with each candidate, and their strokes gained.
-        q, n_ref = exp.query_shots, exp.reference_shots
-        outcome = []
-        for club in candidates:
-            f = sim.swing(golfers, slot, q + n_ref, g, club).flight
-            outcome.append(torch.stack([f.carry, f.total, f.lateral, f.total_lateral], dim=-1))
-        outcome = torch.stack(outcome, dim=1)  # (m, c, q + n_ref, 4)
-        mean = outcome[:, :, q:].mean(2)  # the golfer's averages with each club
-        total, total_lateral = outcome[..., 1], outcome[..., 3]
-        across = total_lateral + self.holes.aim(mean[..., 3])[..., None]
-        if slot == "driver":
-            pick = torch.randint(len(self.holes.driver_multiple), (m,), generator=g)
-            hole = self.holes.driver_multiple[pick] * mean[:, 0, 1]
-            sg = self.holes.tee_shot(hole[:, None, None], total, across)
-            pin = torch.full((m, exp.candidates), torch.nan, dtype=torch.float64)
-        else:
-            hole = torch.full((m,), torch.nan, dtype=torch.float64)
-            pin = mean[..., 1]
-            start = pin if self.holes.iron_distance_credit else pin[:, :1].expand_as(pin)
-            sg = self.holes.approach(start[..., None], pin[..., None], total, across)
-        targets = torch.cat([outcome, sg[..., None]], dim=-1)
-        assert targets.shape[-1] == len(TARGETS)
+        targets, sg, mean, hole, pin = self.queries(golfers, slot, candidates, g)
+        q = exp.query_shots
 
         return TaskBatch(
             context=context,
             context_mask=in_context,
-            query=torch.stack([spec_features(c, m) for c in candidates], dim=1),
+            query=torch.stack([spec_features(c, m, slot) for c in candidates], dim=1),
             targets=targets[:, :, :q],
             expected_sg=sg[:, :, q:].mean(-1),
             reference_mean=mean,
@@ -255,4 +287,5 @@ class Generator:
             female=golfers.female,
             hole_length=hole,
             pin=pin,
+            latent=latents(golfers, sim.population.base_shot_sd(), kind),
         )

@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 from golfpfn.sim.club import ClubSpec
 from golfpfn.sim.measurement import CHANNELS, MONITORS
-from golfpfn.tasks.encoding import SPEC_FIELDS, encode_context
+from golfpfn.tasks.encoding import SPEC_FIELDS, club_number, encode_context
 
 OUTCOMES = ("total", "total_lateral")  # measured where the ball stopped, when a monitor reports it
 FIELDS = (*CHANNELS, *OUTCOMES)
@@ -103,7 +103,11 @@ class Session(_Strict):
     def spec_rows(self, catalogue: dict[str, ClubSpec]) -> torch.Tensor:
         """(shots, SPEC_FIELDS): the club spec behind each shot."""
         specs = {k: c.resolve(catalogue) for k, c in self.clubs.items()}
-        rows = [[float(getattr(specs[s.club], f)) for f in SPEC_FIELDS] for s in self.shots]
+        rows = [
+            [club_number(self.clubs[s.club].slot)]
+            + [float(getattr(specs[s.club], f)) for f in SPEC_FIELDS[1:]]
+            for s in self.shots
+        ]
         return torch.tensor(rows, dtype=torch.float64).reshape(-1, len(SPEC_FIELDS))
 
     def encode(

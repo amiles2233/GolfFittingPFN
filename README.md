@@ -28,8 +28,8 @@ uv run pytest
 
 ## Status
 
-Phases 1 (simulator) and 2 (strokes gained, flight emulator, task generator, ingestion schema)
-done. Next is Phase 3: the PyMC reference model on Tier S.
+Phases 1 (simulator), 2 (strokes gained, flight emulator, task generator, ingestion schema) and 3
+(PyMC reference posterior on Tier S) done. Next is Phase 4: the PFN.
 
 ```bash
 uv run python scripts/phase1_gate.py
@@ -49,3 +49,11 @@ uv run python scripts/generate_tasks.py configs/experiments/phase2_smoke.yaml --
 ```
 
 writes task shards for an experiment to `runs/`.
+
+```bash
+uv run python scripts/fit_reference.py configs/experiments/phase3_sbc.yaml --workers 3
+uv run python scripts/phase3_gate.py runs/phase3_sbc-seed20261222
+```
+
+fit the Tier S reference posterior to 256 tasks (about 15 minutes) and print its runtime,
+convergence, simulation-based calibration and recovery, with plots in the run's `plots/`.
