@@ -25,5 +25,15 @@ def combine():
 
 
 @pytest.fixture(scope="session")
+def r22():
+    return benchmark("r22_01_6iron")
+
+
+@pytest.fixture(scope="session")
+def yang():
+    return benchmark("yang_2024_7iron")
+
+
+@pytest.fixture(scope="session")
 def arccos():
     return benchmark("arccos_2026_drives")

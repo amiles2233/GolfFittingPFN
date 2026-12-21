@@ -71,18 +71,26 @@ gear effect from the same few constants. It leaves fewer free coefficients to so
 that slot, so an unchanged club changes nothing.
 
 **Calibration** (`scripts/calibrate_physics.py`). Fitted: three aerodynamic extension terms (PGA
-trajectories), two normal restitutions and one tangential restitution (men's rows), driver strike
-height per group (its own spin rate, women's groups included), and turf tilt (one PGA run-out).
-Held out: LPGA trajectories, women's ball speed and launch, Yang 2024 7-irons, Arccos distances.
+trajectories); a normal and a tangential restitution per head type and a factor on iron head
+inertia (men's rows, including R22-01 6-irons); driver strike height per group (its own spin rate,
+women's groups included); turf tilt (one PGA run-out). Held out: LPGA trajectories, women's ball
+speed and launch with driver and 6-iron, Yang 2024 7-irons, Arccos distances.
 `scripts/phase1_gate.py` prints the comparison.
 
+**Iron ball speed.** Yang 2024 averages each golfer's best 2 of 5 shots, so compare it only with
+the same selection. R22-01 averages every shot. Before the inertia factor, the model matched R22-01
+on average only because the assumed strike scatter was too small: with the measured scatter it was
+0.03 to 0.12 low in smash factor for men and up to 0.18 low for women.
+
 **Known gaps after Phase 1**
-- 7-iron ball speed is low against Yang 2024: smash 1.38 vs 1.44 (low handicap), 1.26 vs 1.34 (high).
-- Drives by handicaps above 20 run about 25 yd longer than Arccos. Group anchors stop at 20, and
-  the prior has no gross mishits.
-- LPGA 6-iron: ball speed 3 mph low, launch 1 degree high.
-- The 6-iron calibration implies strikes 6 mm low on the face for tour players; the population
-  prior uses 3 ± 3 mm.
+- Low-handicap 7-irons: smash 1.40 vs 1.44 in Yang 2024 (n = 10), like for like. R22-01 does not
+  show this gap.
+- Club speed is too high for women above about a 9 handicap: 6-iron 68 vs 57 mph (category 3) and
+  68 vs 53 (category 4) in R22-01, and similar with driver. The TrackMan anchors stop at 15 for
+  women and 20 for men, and their golfers are faster than R22-01's.
+- Drives by men above a 20 handicap run about 25 yd longer than Arccos.
+- High-handicap iron launch sits between two sources that disagree: 6-iron 15 deg vs 12 in R22-01,
+  7-iron 17.5 vs 18.7 in Yang 2024.
 - Turf tilt that fits a tour drive makes well-struck 7-irons stop about 3 yd shorter than Yang 2024.
 
 ## Utility, surrogate, task layout (Phase 2)

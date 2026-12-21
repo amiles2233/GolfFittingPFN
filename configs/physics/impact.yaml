@@ -1,6 +1,8 @@
 # Rigid-body oblique impact. A-020 to A-024. The *calibrated* values are fitted by
 # scripts/calibrate_physics.py.
 
-cor_driver: {dist: fixed, value: 0.881, unit: "1", source_id: trackman-parameter-pages, confidence: plausible, note: "Calibrated. Effective value; absorbs shaft mass and club-speed reference point"}
-cor_iron: {dist: fixed, value: 0.831, unit: "1", source_id: trackman-parameter-pages, confidence: plausible, note: "Calibrated"}
-tangential_restitution: {dist: fixed, value: 0.056, unit: "1", source_id: trackman-parameter-pages, confidence: plausible, note: "Calibrated. 0 is pure rolling, above 0 the ball springs back tangentially"}
+cor_driver: {dist: fixed, value: 0.875, unit: "1", source_id: trackman-parameter-pages, confidence: plausible, note: "Calibrated. Effective value; absorbs shaft mass and club-speed reference point"}
+cor_iron: {dist: fixed, value: 0.81, unit: "1", source_id: usga-randa-r22-01, confidence: plausible, note: "Calibrated"}
+tangential_driver: {dist: fixed, value: -0.046, unit: "1", source_id: trackman-parameter-pages, confidence: plausible, note: "Calibrated. 0 is pure rolling, above 0 the ball springs back tangentially"}
+tangential_iron: {dist: fixed, value: 0.203, unit: "1", source_id: usga-randa-r22-01, confidence: plausible, note: "Calibrated, as above"}
+iron_moi_factor: {dist: fixed, value: 2.276, unit: "1", source_id: usga-randa-r22-01, confidence: plausible, note: "Calibrated. Multiplies the iron head inertias in configs/prior/clubs.yaml. Effective value: needed for off-centre irons to keep as much ball speed as measured. A-028"}

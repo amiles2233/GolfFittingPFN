@@ -22,7 +22,7 @@ face_per_path: {dist: normal, mean: 0.5, sd: 0.2, unit: "1", source_id: own-judg
 face_between: {dist: normal, mean: 0.0, sd: 1.8, unit: deg, source_id: own-judgment, confidence: guess}
 strike_toe_mean: {dist: normal, mean: 4.0, sd: 6.0, unit: mm, source_id: mackenzie-2018-torque, confidence: plausible, note: "Mean 6-7 mm toward the toe with driver. The sd is ours"}
 driver_strike_high_between: {dist: normal, mean: 0.0, sd: 5.0, unit: mm, source_id: own-judgment, confidence: guess}
-iron_strike_high_mean: {dist: normal, mean: -3.0, sd: 3.0, unit: mm, source_id: own-judgment, confidence: guess, note: "Irons meet the ball low on the face"}
+iron_strike_high_between: {dist: normal, mean: 0.0, sd: 3.0, unit: mm, source_id: own-judgment, confidence: guess}
 lie_error_mean: {dist: normal, mean: 0.0, sd: 2.0, unit: deg, source_id: own-judgment, confidence: guess, note: "Delivered lie error with the reference club. This is what a lie fitting corrects"}
 
 # --- shot to shot, for a 10 handicap ---
@@ -33,7 +33,7 @@ face_shot: {dist: fixed, value: 2.0, unit: deg, source_id: robertson-2012-irons,
 loft_shot: {dist: fixed, value: 1.5, unit: deg, source_id: own-judgment, confidence: guess, note: "robertson-2012-irons prints a MAD of 3.67 deg, not credible as within-golfer spread"}
 strike_toe_shot: {dist: fixed, value: 11.0, unit: mm, source_id: mackenzie-2018-torque, confidence: plausible, note: "Within-golfer sd 11.2 and 10.6 mm along the face, driver, mean hcp 10.7"}
 strike_high_shot: {dist: fixed, value: 7.0, unit: mm, source_id: own-judgment, confidence: guess}
-iron_strike_scale: {dist: fixed, value: 0.75, unit: "1", source_id: own-judgment, confidence: guess, note: "Iron strike spread relative to driver"}
+iron_strike_scale: {dist: fixed, value: 0.95, unit: "1", source_id: usga-randa-r22-01, confidence: plausible, note: "Iron strike spread relative to driver. Chosen so 6-iron spread by handicap matches Table 5, where golfer and shot spread are pooled"}
 shot_sd_reference_handicap: {dist: fixed, value: 10.0, unit: stroke, source_id: own-judgment, confidence: guess}
 shot_sd_log_per_handicap: {dist: fixed, value: 0.03, unit: 1/stroke, source_id: own-judgment, confidence: guess, note: "Direction is supported by several studies (search abstracts only); the magnitude is ours. 1.35x per 10 strokes"}
 shot_sd_log_between: {dist: normal, mean: 0.0, sd: 0.2, unit: "1", source_id: own-judgment, confidence: guess, note: "Repeatability of one golfer relative to others of the same handicap"}

@@ -69,7 +69,9 @@ class ImpactParams:
     ball_inertia_factor: float
     cor_driver: float
     cor_iron: float
-    tangential_restitution: float
+    tangential_driver: float
+    tangential_iron: float
+    iron_moi_factor: float
 
     @classmethod
     def load(cls, directory: Path = CONFIG_DIR / "physics") -> "ImpactParams":
@@ -131,13 +133,18 @@ def impact(delivery: Delivery, club: ClubSpec, params: ImpactParams) -> Launch:
         + (d.strike_high - club.cg_high)[..., None] * up
     )
     axes = torch.stack([normal, toe, up], dim=-1)
-    inverse_moi = torch.stack(
-        [
-            (1.0 / club.moi_normal).expand(shape),
-            (1.0 / club.moi_heel_toe).expand(shape),
-            (1.0 / club.moi_vertical).expand(shape),
-        ],
-        dim=-1,
+    is_driver = club.is_driver.expand(shape)
+    moi_factor = is_driver + params.iron_moi_factor * (1.0 - is_driver)
+    inverse_moi = (
+        torch.stack(
+            [
+                (1.0 / club.moi_normal).expand(shape),
+                (1.0 / club.moi_heel_toe).expand(shape),
+                (1.0 / club.moi_vertical).expand(shape),
+            ],
+            dim=-1,
+        )
+        / moi_factor[..., None]
     )
     head_inverse_inertia = (axes * inverse_moi[..., None, :]) @ axes.mT
 
@@ -157,8 +164,11 @@ def impact(delivery: Delivery, club: ClubSpec, params: ImpactParams) -> Launch:
     before = -d.club_speed[..., None] * _direction(d.attack_angle, d.path)
     before_n = (before * normal).sum(-1, keepdim=True) * normal
     before_t = before - before_n
-    cor = params.cor_iron + (params.cor_driver - params.cor_iron) * club.is_driver.expand(shape)
-    change = -(1.0 + cor)[..., None] * before_n - (1.0 + params.tangential_restitution) * before_t
+    cor = params.cor_iron + (params.cor_driver - params.cor_iron) * is_driver
+    tangential = (
+        params.tangential_iron + (params.tangential_driver - params.tangential_iron) * is_driver
+    )
+    change = -(1.0 + cor)[..., None] * before_n - (1.0 + tangential)[..., None] * before_t
     impulse = torch.linalg.solve(compliance, change[..., None])[..., 0]
 
     velocity = impulse / m

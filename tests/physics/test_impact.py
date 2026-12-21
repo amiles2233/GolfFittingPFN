@@ -36,7 +36,7 @@ def test_head_on_collision_matches_the_closed_form(sim, driver):
 def test_rolling_spin_matches_the_closed_form(sim, driver):
     """With no head rotation and no tangential rebound, the ball leaves rolling on the face:
     omega r = v_t / (k (1 + m/M) + 1), where I = k m r^2."""
-    p = replace(sim.impact_params, tangential_restitution=0.0)
+    p = replace(sim.impact_params, tangential_driver=0.0)
     huge = driver.with_(moi_vertical=1e6, moi_heel_toe=1e6, moi_normal=1e6)
     out = impact(delivery(dynamic_loft=20.0), huge, p)
     v_t = 100 * MPH * torch.sin(torch.tensor(20 * DEG, dtype=torch.float64))
@@ -128,4 +128,17 @@ def test_womens_driver_averages_are_predicted(group):
     ball, launch, _ = fit.predict(group, "driver", theta, high_mm)
     published = fit.target(group, "driver")
     assert ball == pytest.approx(published[0], abs=2.0)
+    assert launch == pytest.approx(published[1], abs=1.2)
+
+
+@pytest.mark.parametrize("row", ["f_0", "f_1", "f_2", "f_3", "f_4"])
+def test_womens_6_irons_are_predicted(row):
+    """Holdout: R22-01 women, from measured delivery and strike spread. The two nuisance terms are
+    the ones fitted to the men's rows and printed by scripts/calibrate_physics.py."""
+    fit = ImpactFit()
+    theta = np.array([getattr(fit.base, name) for name in IMPACT])
+    origin_mm, loft_deg = 7.2, -2.5
+    ball, launch, _ = fit.predict_r22(row, theta, origin_mm, loft_deg)
+    published = fit.target_r22(row)
+    assert ball == pytest.approx(published[0], rel=0.05)
     assert launch == pytest.approx(published[1], abs=1.2)

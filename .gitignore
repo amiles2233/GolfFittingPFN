@@ -10,3 +10,6 @@ runs/
 
 # Real launch monitor exports stay out of version control
 data/
+
+# Third-party reports kept locally, not redistributed
+docs/*.pdf

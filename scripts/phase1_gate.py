@@ -8,7 +8,7 @@
 from collections import Counter
 
 import numpy as np
-from calibrate_physics import IMPACT, ImpactFit, launch_from_table
+from calibrate_physics import IMPACT, R22_HANDICAP, ImpactFit, launch_from_table
 
 from golfpfn.config import CONFIG_DIR, load_tables
 from golfpfn.provenance import assumption_rows
@@ -80,16 +80,31 @@ def main() -> None:
     scratch, ten = (combine["ball_speed"][f"m_{g}_driver"] / MPH for g in ("scratch", "10"))
     print(f"  published driver ball speed, men 0 / 10: {scratch:.0f} / {ten:.0f} mph")
 
-    yang, arccos = table("yang_2024_7iron"), table("arccos_2026_drives")
-    print("\n  7-iron ball speed over club speed, Yang et al. 2024 (never fitted)")
+    r22, yang = table("r22_01_6iron"), table("yang_2024_7iron")
+    arccos = table("arccos_2026_drives")
+    print("\n  6-iron ball speed over club speed, R22-01, every shot (simulated / published)")
+    for sex, label in (("m", "men"), ("f", "women")):
+        cells = []
+        for i, handicap in enumerate(R22_HANDICAP):
+            g = make_generator(1)
+            golfers = sim.population.sample(1000, g, handicap=handicap, female=sex == "f")
+            s = sim.swing(golfers, "6i", 10, g)
+            smash = (s.launch.ball_speed / s.delivery.club_speed).mean().item()
+            cells.append(f"{smash:.2f} / {r22['smash_factor'][f'{sex}_{i}']:.2f}")
+        print(f"    {label:6s}" + "   ".join(cells) + "   (tour, then handicap category 1-4)")
+    print("  7-iron, longest 2 of 5 shots, Yang et al. 2024 (never fitted)")
     for key, handicap in (("lh", 4.3), ("hh", 29.1)):
         g = make_generator(1)
-        s = sim.swing(sim.population.sample(1000, g, handicap=handicap, female=False), "7i", 15, g)
-        smash = (s.launch.ball_speed / s.delivery.club_speed).mean().item()
+        golfers = sim.population.sample(2000, g, handicap=handicap, female=False)
+        s = sim.swing(golfers, "7i", 5, g)
+        best = s.flight.carry.topk(2, dim=1).indices
+        parts = (s.delivery.club_speed, s.launch.ball_speed, s.launch.launch_angle, s.flight.carry)
+        club, ball, launch, carry = (x.gather(1, best).mean().item() for x in parts)
         print(
-            f"    handicap {handicap:4.1f}: smash {smash:.2f} / "
+            f"    handicap {handicap:4.1f}: smash {ball / club:.2f} / "
             f"{yang['ball_speed'][key] / yang['club_speed'][key]:.2f}, launch "
-            f"{s.launch.launch_angle.mean() / DEG:.1f} / {yang['launch_angle'][key] / DEG:.1f} deg"
+            f"{launch / DEG:.1f} / {yang['launch_angle'][key] / DEG:.1f} deg, carry "
+            f"{carry / YARD:.0f} / {yang['carry'][key] / YARD:.0f} yd"
         )
     print("  Driving distance, Arccos on-course totals (never fitted)")
     for key, value in arccos["total"].items():

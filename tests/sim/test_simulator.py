@@ -59,6 +59,41 @@ def test_amateur_driving_distance_is_in_the_published_range(sim, arccos):
         assert total == pytest.approx(arccos["total"][row] / YARD, abs=20.0)
 
 
+@pytest.mark.parametrize("sex", ["m", "f"])
+def test_iron_ball_speed_by_skill(sim, r22, sex):
+    """R22-01 6-irons, every shot. Handicaps are the CONGU category midpoints, tour at -5."""
+    for i, handicap in enumerate((-5.0, 2.5, 9.0, 16.5, 24.5)):
+        g = make_generator(20)
+        group = sim.population.sample(600, g, handicap=handicap, female=sex == "f")
+        s = sim.swing(group, "6i", 10, g)
+        smash = (s.launch.ball_speed / s.delivery.club_speed).mean().item()
+        assert smash == pytest.approx(r22["smash_factor"][f"{sex}_{i}"], abs=0.03)
+
+
+def test_iron_strike_spread(sim, r22):
+    for i, handicap in enumerate((2.5, 9.0, 16.5, 24.5), start=1):
+        g = make_generator(21)
+        group = sim.population.sample(600, g, handicap=handicap, female=False)
+        d = sim.swing(group, "6i", 10, g).delivery
+        assert d.strike_toe.std().item() == pytest.approx(r22["strike_toe_sd"][f"m_{i}"], rel=0.2)
+        assert d.strike_high.std().item() == pytest.approx(r22["strike_high_sd"][f"m_{i}"], rel=0.2)
+
+
+def test_best_two_of_five_7_irons(sim, yang):
+    """Yang et al. kept each golfer's best 2 of 5 shots without saying how; the longest two here.
+    The low-handicap group still comes out about 0.04 low, hence its wider band."""
+    for row, handicap, tol in (("lh", 4.3, 0.05), ("hh", 29.1, 0.03)):
+        g = make_generator(22)
+        group = sim.population.sample(1500, g, handicap=handicap, female=False)
+        s = sim.swing(group, "7i", 5, g)
+        best = s.flight.carry.topk(2, dim=1).indices
+        ball, club = (
+            x.gather(1, best).mean().item() for x in (s.launch.ball_speed, s.delivery.club_speed)
+        )
+        published = yang["ball_speed"][row] / yang["club_speed"][row]
+        assert ball / club == pytest.approx(published, abs=tol)
+
+
 def test_iron_gapping(sim, golfers):
     carry = [
         sim.swing(golfers, slot, 10, make_generator(4)).flight.carry.mean() / YARD

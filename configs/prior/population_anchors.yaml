@@ -28,7 +28,13 @@ driver_strike_high:
   source_id: trackman-parameter-pages
   confidence: guess
   note: Not measured. The strike height that reproduces each group's published spin rate, from scripts/calibrate_physics.py. A-026
-  values: {m_tour: 9.6, m_scratch: 5.9, m_5: 3.5, m_10: 1.8, m_14.5: 4.2, m_bogey: 3.9, f_tour: 3.3, f_scratch: 4.8, f_5: 2.6, f_10: -0.1, f_15: 1.6}
+  values: {m_tour: 6.6, m_scratch: 2.8, m_5: 0.4, m_10: -1.6, m_14.5: 0.4, m_bogey: 0.2, f_tour: 0.6, f_scratch: 1.4, f_5: -1.0, f_10: -3.9, f_15: -2.7}
+iron_strike_high:
+  unit: mm
+  source_id: usga-randa-r22-01
+  confidence: plausible
+  note: Relative to the sweet spot. Table 5 heights by handicap category, shifted by one offset fitted in scripts/calibrate_physics.py because the report does not state its origin. A-029
+  values: {m_tour: -4.1, m_scratch: -3.8, m_5: -4.2, m_10: -5.3, m_14.5: -6.4, m_bogey: -8.0, f_tour: -2.3, f_scratch: -3.0, f_5: -4.4, f_10: -6.6, f_15: -9.0}
 iron_speed_ratio:
   unit: "1"
   source_id: trackman-tour-averages

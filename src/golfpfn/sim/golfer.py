@@ -139,6 +139,7 @@ class Population:
             + fixed("iron_loft_per_attack") * iron_attack_dev
             + draw("iron_loft_between")
         )
+        iron_high = mean("iron_strike_high") + draw("iron_strike_high_between")
         strike_toe = draw("strike_toe_mean")
 
         scale = torch.exp(
@@ -163,7 +164,7 @@ class Population:
             face=face,
             loft=torch.stack([driver_loft, iron_loft], dim=-1),
             strike_toe=torch.stack([strike_toe, strike_toe], dim=-1),
-            strike_high=torch.stack([driver_high, draw("iron_strike_high_mean")], dim=-1),
+            strike_high=torch.stack([driver_high, iron_high], dim=-1),
             lie_error=draw("lie_error_mean"),
             shot_sd=scale[:, None] * base_sd,
             shot_corr=self._shot_correlation(n, generator),
