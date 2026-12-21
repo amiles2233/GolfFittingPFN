@@ -74,6 +74,11 @@ def mean_delivery(
     return delivery, log_spread
 
 
+def fat_loss(strike_high: torch.Tensor, fat_height: float, per_height: float) -> torch.Tensor:
+    """Log speed an iron loses to the turf, growing with how high on the face it meets the ball."""
+    return per_height * (strike_high - fat_height).clamp(min=0.0)
+
+
 def deliver(
     golfers: Golfers,
     club: ClubSpec,
@@ -92,6 +97,13 @@ def deliver(
     strike = strike[:, None]
 
     m = mean.map(lambda t: t.expand(golfers.n)[:, None])
+    strike_high = m.strike_high + strike * high
+    # An iron that arrives low meets the ball high on the face and the turf first: a fat shot.
+    # Drives are teed up, so they are spared.
+    on_turf = 1.0 - club.is_driver.expand(golfers.n)[:, None]
+    turf_loss = on_turf * fat_loss(
+        strike_high, golfers.fat_height, golfers.fat_speed_log_per_height
+    )
     return Delivery(
         club_speed=m.club_speed * torch.exp(speed),
         attack_angle=m.attack_angle + attack,
@@ -99,6 +111,7 @@ def deliver(
         dynamic_loft=m.dynamic_loft + loft,
         face_angle=m.face_angle + face,
         strike_toe=m.strike_toe + strike * toe,
-        strike_high=m.strike_high + strike * high,
+        strike_high=strike_high,
         lie_error=m.lie_error.expand(golfers.n, n_shots),
+        turf_loss=turf_loss,
     )

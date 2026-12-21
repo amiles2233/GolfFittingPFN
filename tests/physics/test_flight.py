@@ -103,9 +103,24 @@ def test_sidespin_curves_the_ball_and_is_mirror_symmetric(sim):
     assert f.carry[0].item() == pytest.approx(f.carry[1].item(), rel=1e-9)
 
 
-def test_topped_shot_has_zero_carry(sim):
+def test_topped_shot_only_rolls(sim):
     f = fly(straight_launch([80], [-5], [500]), sim.flight_params)
-    assert f.carry.item() == 0.0 and f.total.item() == 0.0
+    assert f.carry.item() == 0.0
+    assert 10.0 < f.total.item() / YARD < 80.0
+
+
+def test_topspin_runs_further_than_backspin(sim):
+    speed, angle = t(25, 25), t(30, 30) * DEG
+    top, back = bounce_and_roll(speed, angle, t(-3000, 3000) * RPM, sim.flight_params)
+    assert top > back
+
+
+@pytest.mark.parametrize("launch", [0.01, 0.1, 0.5])
+def test_skimmed_shots_are_finite(sim, launch):
+    """These come down within the first integration step."""
+    f = fly(straight_launch([80], [launch], [-500]), sim.flight_params)
+    assert f.landing_angle.item() >= 0.0
+    assert math.isfinite(f.total.item()) and f.total.item() > 0.0
 
 
 def test_run_is_longer_for_shallow_landings_and_less_spin(sim):

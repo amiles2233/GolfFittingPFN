@@ -82,7 +82,7 @@ def main() -> None:
     print("\n  R22-01, handicap categories 1-4, every shot (simulated / published)")
     print(
         f"  {'':14s}{'club mph':>11s}{'smash':>14s}{'carry yd':>12s}{'carry sd':>10s}"
-        f"{'lateral sd':>12s}"
+        f"{'lateral sd':>12s}{'run yd':>11s}{'<40 yd':>8s}"
     )
     for slot, published in r22.items():
         for sex in ("m", "f"):
@@ -102,6 +102,10 @@ def main() -> None:
                     f"{f'{x / u:.{d}f} / {published[c][row] / u:.{d}f}':>{w}s}"
                     for x, c, u, w, d in pairs
                 )
+                run = (s.flight.total - s.flight.carry).mean() / YARD
+                published_run = (published["total"][row] - published["carry"][row]) / YARD
+                short = 100 * (s.flight.carry < 40 * YARD).double().mean()
+                cells += f"{f'{run:.0f} / {published_run:.0f}':>11s}{short:>7.1f}%"
                 print(f"  {slot + ' ' + row:14s}{cells}")
 
     print("\n  Men with a 20 handicap, driver, thirds by club speed")

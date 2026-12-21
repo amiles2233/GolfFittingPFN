@@ -11,13 +11,16 @@ the +y side and faces -y, so the toe points toward -y. Angles in the public inte
 monitor convention: positive path, face and azimuth are right of target.
 """
 
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 import torch
 
 from golfpfn.config import CONFIG_DIR, load_fixed
 from golfpfn.sim.club import ClubSpec
+
+# Beyond this fraction of a ball radius past the edge, the shot counts as a full top or pop-up.
+MAX_EDGE_MISS = 0.95
 
 
 @dataclass(frozen=True)
@@ -32,6 +35,8 @@ class Delivery:
     strike_toe: torch.Tensor  # from the face centre
     strike_high: torch.Tensor
     lie_error: torch.Tensor  # positive = toe up at impact
+    # Log speed the head loses in the turf just before the ball, after monitors read club speed.
+    turf_loss: torch.Tensor = field(default_factory=lambda: torch.zeros((), dtype=torch.float64))
 
     def map(self, fn) -> "Delivery":
         return Delivery(**{f.name: fn(getattr(self, f.name)) for f in fields(self)})
@@ -126,11 +131,19 @@ def impact(delivery: Delivery, club: ClubSpec, params: ImpactParams) -> Launch:
     normal, toe = (_rotate_x(v, -d.lie_error) for v in (normal, toe))
     up = torch.linalg.cross(toe, normal)
 
+    # A strike off the bottom or top of the face meets the edge instead. The ball then touches the
+    # edge at an angle: with its centre a distance `miss` past the edge, measured along the face,
+    # the line from the edge to the ball's centre leans asin(miss / radius) away from the normal.
+    r = params.ball_radius
+    height = torch.minimum(torch.maximum(d.strike_high, club.edge_low), club.edge_high)
+    lean = ((d.strike_high - height) / r).clamp(-MAX_EDGE_MISS, MAX_EDGE_MISS)
+    contact = torch.sqrt(1.0 - lean**2)[..., None] * normal + lean[..., None] * up
+
     # Contact point relative to the head's centre of gravity.
     arm = (
         (club.cg_depth.expand(shape))[..., None] * normal
         + (d.strike_toe - club.cg_toe)[..., None] * toe
-        + (d.strike_high - club.cg_high)[..., None] * up
+        + (height - club.cg_high)[..., None] * up
     )
     axes = torch.stack([normal, toe, up], dim=-1)
     is_driver = club.is_driver.expand(shape)
@@ -149,10 +162,10 @@ def impact(delivery: Delivery, club: ClubSpec, params: ImpactParams) -> Launch:
     head_inverse_inertia = (axes * inverse_moi[..., None, :]) @ axes.mT
 
     # Compliance: change in relative contact velocity per unit impulse on the ball.
-    m, r = params.ball_mass, params.ball_radius
+    m = params.ball_mass
     ball_inertia = params.ball_inertia_factor * m * r**2
     eye = torch.eye(3, dtype=torch.float64)
-    projector = normal[..., :, None] * normal[..., None, :]
+    projector = contact[..., :, None] * contact[..., None, :]
     arm_x = _skew(arm)
     compliance = (
         (1.0 / m + 1.0 / club.head_mass).expand(shape)[..., None, None] * eye
@@ -161,8 +174,9 @@ def impact(delivery: Delivery, club: ClubSpec, params: ImpactParams) -> Launch:
     )
 
     # Relative velocity of the ball's contact point with respect to the club's, before impact.
-    before = -d.club_speed[..., None] * _direction(d.attack_angle, d.path)
-    before_n = (before * normal).sum(-1, keepdim=True) * normal
+    speed = d.club_speed * torch.exp(-d.turf_loss)
+    before = -speed[..., None] * _direction(d.attack_angle, d.path)
+    before_n = (before * contact).sum(-1, keepdim=True) * contact
     before_t = before - before_n
     cor = params.cor_iron + (params.cor_driver - params.cor_iron) * is_driver
     tangential = (
@@ -177,7 +191,7 @@ def impact(delivery: Delivery, club: ClubSpec, params: ImpactParams) -> Launch:
         ball_speed=speed,
         launch_angle=torch.asin(velocity[..., 2] / speed),
         azimuth=torch.atan2(-velocity[..., 1], velocity[..., 0]),
-        spin=torch.linalg.cross(-r * normal, impulse) / ball_inertia,
+        spin=torch.linalg.cross(-r * contact, impulse) / ball_inertia,
         contact_loft=torch.asin(normal[..., 2]),
         contact_face=torch.atan2(-normal[..., 1], normal[..., 0]),
     )

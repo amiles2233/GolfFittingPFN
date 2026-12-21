@@ -28,6 +28,8 @@ class ClubSpec:
     cg_depth: torch.Tensor
     cg_toe: torch.Tensor
     cg_high: torch.Tensor
+    edge_low: torch.Tensor  # bottom of the face relative to its centre; strikes below are topped
+    edge_high: torch.Tensor  # top of the face relative to its centre
     moi_vertical: torch.Tensor  # about the vertical axis; resists heel/toe strikes
     moi_heel_toe: torch.Tensor  # about the heel-toe axis; resists high/low strikes
     moi_normal: torch.Tensor  # about the face normal

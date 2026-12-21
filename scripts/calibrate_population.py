@@ -18,6 +18,7 @@ Run scripts/calibrate_physics.py afterwards, since impact is averaged over strik
 """
 
 import argparse
+import math
 import re
 from dataclasses import replace
 
@@ -186,7 +187,8 @@ class PopulationFit:
                     "face_angle": delivery.face_angle.std(),
                     "path": delivery.path.std(),
                     "azimuth": launch.azimuth.std(),
-                    "spin_axis": launch.spin_axis.std(),
+                    # A topped ball has topspin and no meaningful axis tilt.
+                    "spin_axis": launch.spin_axis[launch.spin_axis.abs() < math.pi / 2].std(),
                 }
                 for c, value in sd.items():
                     published = table.get(f"{c}_sd", {}).get(f"{sex}_{i}")

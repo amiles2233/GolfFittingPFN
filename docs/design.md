@@ -79,10 +79,17 @@ is fitted to R22-01; the second is a guess (A-081) and a target for the Phase 5 
 `scripts/calibrate_population.py` fits men's pooled spreads and holds out women's spreads and
 everyone's lateral spread in yards. Run it before `calibrate_physics.py`.
 
+**Mishits.** Not a separate mode: they are the tails of the strike distribution. Low on the face
+meets the leading edge (topped); high on an iron's face means the turf came first (fat), which
+costs speed after the monitor has read the club. R22-01 separates the two. Launch angle spreads by
+only 5 deg among its weakest golfers, so few shots are topped, while ball speed spreads by 19 mph,
+so most bad misses are slow, not low. `scripts/calibrate_outcomes.py` fits the cost of a fat shot
+and the turf, and holds out women. Run it last, and repeat all three until they settle.
+
 **Calibration** (`scripts/calibrate_physics.py`). Fitted: three aerodynamic extension terms (PGA
 trajectories); a normal and a tangential restitution per head type and a factor on iron head
 inertia (men's rows, including R22-01 6-irons); driver strike height per group (its own spin rate,
-women's groups included); turf tilt (one PGA run-out). Held out: LPGA trajectories, women's ball
+women's groups included). Held out: LPGA trajectories, women's ball
 speed and launch with driver and 6-iron, Yang 2024 7-irons, Arccos distances.
 `scripts/phase1_gate.py` prints the comparison.
 
@@ -92,11 +99,14 @@ on average only because the assumed strike scatter was too small: with the measu
 0.03 to 0.12 low in smash factor for men and up to 0.18 low for women.
 
 **Known gaps after Phase 1**
-- Drives run out two to three times too far against R22-01: 47 vs 19 yd (men, category 1) up to
-  73 vs 22 (category 4), and 63-82 vs 28-37 for women. Carry is close, so this is the turf model,
-  which was set from one tour-level number. It also explains totals beyond Arccos.
-- No topped or fat shots. For category 4 men with a 6-iron, carry sd is 26 vs 48 yd and lateral sd
-  13 vs 18. Recorded as an expected failure in `tests/sim/test_simulator.py`.
+- Weakest men's 6-irons still vary too little: carry sd 36 vs 48 yd, lateral sd 12 vs 18. The
+  lateral gap is an expected failure in `tests/sim/test_simulator.py`.
+- Weakest women's 6-irons, given their measured delivery, launch at 11.5 deg vs 14.3: we top more of
+  their low strikes than were seen.
+- Good players' 6-iron smash is about 0.03 high.
+- Men's drives run 26 vs 19 yd in category 1 and 31 vs 22 in category 4. Other groups are within 8.
+- Women's drives are 30-45 yd shorter than Arccos. Arccos and R22-01 disagree by about 40 yd at the
+  same handicap, and we follow R22-01.
 - Carry varies too much among category 1 men with driver: sd 36 vs 23 yd. One spread of club speed
   and loft serves all handicaps, and it is too wide for good players.
 - Driver spin axis varies too much for men (about 1.4 times) and too little for women (0.6).

@@ -27,6 +27,7 @@ from scipy.optimize import brentq, least_squares
 from golfpfn.config import CONFIG_DIR, load_fixed, load_params, load_tables
 from golfpfn.rng import make_generator
 from golfpfn.sim.club import load_catalogue
+from golfpfn.sim.delivery import fat_loss
 from golfpfn.sim.flight import FlightParams, fly
 from golfpfn.sim.golfer import Population
 from golfpfn.sim.impact import Delivery, ImpactParams, Launch, impact
@@ -180,6 +181,7 @@ class ImpactFit:
             return mean + shift + sd * self.z_r22[:, i]
 
         zero = torch.zeros(len(self.z_r22), dtype=torch.float64)
+        high = col("strike_high", 4, origin_mm * 1e-3)
         delivery = Delivery(
             club_speed=col("club_speed", 0),
             attack_angle=col("attack_angle", 1),
@@ -187,8 +189,11 @@ class ImpactFit:
             dynamic_loft=col("dynamic_loft", 2, loft_deg * DEG),
             face_angle=zero,
             strike_toe=col("strike_toe", 3),
-            strike_high=col("strike_high", 4, origin_mm * 1e-3),
+            strike_high=high,
             lie_error=zero,
+            turf_loss=fat_loss(
+                high, self.pop["fat_height"].si, self.pop["fat_speed_log_per_height"].si
+            ),
         )
         params = replace(self.base, **dict(zip(IMPACT, map(float, theta), strict=True)))
         out = impact(delivery, self.clubs["6i"], params)
@@ -213,7 +218,7 @@ class ImpactFit:
         def gap(h: float) -> float:
             return self.predict(group, slot, theta, h)[2] - spin
 
-        return brentq(gap, -25.0, 25.0, xtol=0.01)
+        return brentq(gap, -15.0, 25.0, xtol=0.01)
 
     def run(self) -> tuple[dict[str, float], dict[str, float], dict[str, float]]:
         scale = np.array([1.5, 0.5, 150.0])

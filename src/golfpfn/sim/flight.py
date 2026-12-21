@@ -24,7 +24,7 @@ class Flight:
     apex: torch.Tensor
     landing_angle: torch.Tensor  # below horizontal
     landing_speed: torch.Tensor
-    landing_spin: torch.Tensor  # rad/s
+    landing_spin: torch.Tensor  # rad/s, backspin only; negative is topspin
     flight_time: torch.Tensor
     total: torch.Tensor  # downrange distance after bounce and roll
     total_lateral: torch.Tensor
@@ -96,7 +96,7 @@ def fly(launch: Launch, params: FlightParams, dt: float = 0.02, max_time: float 
     state[:, 5] = speed * torch.sin(elevation)
     state[:, 6] = omega
 
-    landed = state.clone()  # a shot launched downward never leaves the ground: carry 0
+    landed = state.clone()  # a shot launched downward has carry 0 and only runs
     apex = torch.zeros_like(speed)
     time = torch.zeros_like(speed)
     airborne = state[:, 5] > 0
@@ -124,10 +124,13 @@ def fly(launch: Launch, params: FlightParams, dt: float = 0.02, max_time: float 
 
     horizontal = landed[:, 3:5].norm(dim=-1)
     landing_speed = landed[:, 3:6].norm(dim=-1)
-    landing_angle = torch.atan2(-landed[:, 5], horizontal)
-    run = bounce_and_roll(landing_speed, landing_angle, landed[:, 6], params)
-    run = torch.where(time > 0, run, torch.zeros_like(run))
+    # A ball that skims off the clubface can come down within the first step, still "rising".
+    landing_angle = torch.atan2(-landed[:, 5], horizontal).clamp(min=0.0)
     heading = landed[:, 3:5] / horizontal.clamp(min=1e-9)[:, None]
+    # Backspin about the axis across the direction of travel; negative is topspin.
+    across = axis[:, 0] * heading[:, 1] - axis[:, 1] * heading[:, 0]
+    landing_spin = landed[:, 6] * across
+    run = bounce_and_roll(landing_speed, landing_angle, landing_spin, params)
     end = landed[:, 0:2] + run[:, None] * heading
 
     return Flight(
@@ -136,7 +139,7 @@ def fly(launch: Launch, params: FlightParams, dt: float = 0.02, max_time: float 
         apex=apex.reshape(shape),
         landing_angle=landing_angle.reshape(shape),
         landing_speed=landing_speed.reshape(shape),
-        landing_spin=landed[:, 6].reshape(shape),
+        landing_spin=landing_spin.reshape(shape),
         flight_time=time.reshape(shape),
         total=end[:, 0].reshape(shape),
         total_lateral=-end[:, 1].reshape(shape),
@@ -162,7 +165,8 @@ def bounce_and_roll(
     for _ in range(max_bounces):
         v = torch.sqrt(vx**2 + vz**2)
         approach = torch.atan2(-vz, vx.abs().clamp(min=1e-9))
-        tilt = ground["crater_angle"] * (v / 18.6) * (approach / math.radians(44.4))
+        steepness = (approach / math.radians(44.4)) ** ground["crater_exponent"]
+        tilt = ground["crater_angle"] * (v / 18.6) * steepness
         tilt = tilt * torch.sign(vx)
         c, s = torch.cos(tilt), torch.sin(tilt)
         # Components along and perpendicular to the tilted surface (normal leans back by `tilt`).

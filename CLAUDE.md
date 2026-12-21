@@ -57,5 +57,6 @@ rigorous about assumptions.
 ## Status
 
 Phase 1 (simulator) is complete. Next: Phase 2, after go-ahead. See the phase table and "Known
-gaps after Phase 1" in `docs/design.md`. `scripts/calibrate_population.py --write`, then
-`scripts/calibrate_physics.py --write`, refit the calibrated constants; `scripts/phase1_gate.py` prints the gate table.
+gaps after Phase 1" in `docs/design.md`. `scripts/calibrate_population.py --write`,
+`scripts/calibrate_physics.py --write`, then `scripts/calibrate_outcomes.py --write`, repeated until
+they settle, refit the calibrated constants; `scripts/phase1_gate.py` prints the gate table.

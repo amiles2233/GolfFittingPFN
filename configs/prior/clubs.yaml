@@ -92,3 +92,15 @@ shaft_flex:
   confidence: guess
   note: Ordinal steps, R = 0, S = 1, X = 2. There is no industry standard for flex.
   values: {driver: 1, 4i: 1, 5i: 1, 6i: 1, 7i: 1, 8i: 1, 9i: 1}
+edge_low:
+  unit: mm
+  source_id: own-judgment
+  confidence: guess
+  note: Bottom of the playable face relative to the sweet spot. Strikes below it catch the leading edge. For irons, 24 is chosen by hand so topped shots widen the launch angle of weak golfers as much as in usga-randa-r22-01 and no more. It trades off against the unstated origin of that report's strike heights.
+  values: {driver: -27, 4i: -24, 5i: -24, 6i: -24, 7i: -24, 8i: -24, 9i: -24}
+edge_high:
+  unit: mm
+  source_id: own-judgment
+  confidence: guess
+  note: Top of the face relative to the sweet spot.
+  values: {driver: 27, 4i: 25, 5i: 26, 6i: 27, 7i: 28, 8i: 30, 9i: 32}

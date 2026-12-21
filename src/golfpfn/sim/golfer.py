@@ -36,6 +36,8 @@ class Golfers:
     shot_sd: torch.Tensor  # (n, 7), driver; speed is a log sd
     shot_corr: torch.Tensor  # (n, 7, 7)
     iron_strike_scale: float
+    fat_height: float  # iron strikes above this met the turf before the ball
+    fat_speed_log_per_height: float  # log club speed lost per metre above it
     iron_speed_log_per_length: float
     iron_attack_per_length: float
     iron_loft_per_static_loft: float
@@ -198,6 +200,8 @@ class Population:
             shot_sd=scale * base_sd,
             shot_corr=self._shot_correlation(n, generator),
             iron_strike_scale=fixed("iron_strike_scale"),
+            fat_height=fixed("fat_height"),
+            fat_speed_log_per_height=fixed("fat_speed_log_per_height"),
             iron_speed_log_per_length=fixed("iron_speed_log_per_length"),
             iron_attack_per_length=fixed("iron_attack_per_length"),
             iron_loft_per_static_loft=fixed("iron_loft_per_static_loft"),
