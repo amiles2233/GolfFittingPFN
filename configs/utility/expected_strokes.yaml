@@ -1,0 +1,42 @@
+# Expected strokes to hole out, PGA TOUR 2003-2010, from broadie-2012-interfaces Table B.1 (page 164).
+# Keys are the distance to the hole in yards; values are average strokes. Transcribed by script from the
+# PDF text and checked against the printed row count (35 rows, tee from 100 yd). A-087.
+
+tee:
+  unit: "1"
+  source_id: broadie-2012-interfaces
+  confidence: well-established
+  values: {"100": 2.92, "120": 2.99, "140": 2.97, "160": 2.99, "180": 3.05, "200": 3.12, "220": 3.17, "240": 3.25, "260": 3.45, "280": 3.65, "300": 3.71, "320": 3.79, "340": 3.86, "360": 3.92, "380": 3.96, "400": 3.99, "420": 4.02, "440": 4.08, "460": 4.17, "480": 4.28, "500": 4.41, "520": 4.54, "540": 4.65, "560": 4.74, "580": 4.79, "600": 4.82}
+fairway:
+  unit: "1"
+  source_id: broadie-2012-interfaces
+  confidence: well-established
+  values: {"10": 2.18, "20": 2.4, "30": 2.52, "40": 2.6, "50": 2.66, "60": 2.7, "70": 2.72, "80": 2.75, "90": 2.77, "100": 2.8, "120": 2.85, "140": 2.91, "160": 2.98, "180": 3.08, "200": 3.19, "220": 3.32, "240": 3.45, "260": 3.58, "280": 3.69, "300": 3.78, "320": 3.84, "340": 3.88, "360": 3.95, "380": 4.03, "400": 4.11, "420": 4.19, "440": 4.27, "460": 4.34, "480": 4.42, "500": 4.5, "520": 4.58, "540": 4.66, "560": 4.74, "580": 4.82, "600": 4.89}
+rough:
+  unit: "1"
+  source_id: broadie-2012-interfaces
+  confidence: well-established
+  values: {"10": 2.34, "20": 2.59, "30": 2.7, "40": 2.78, "50": 2.87, "60": 2.91, "70": 2.93, "80": 2.96, "90": 2.99, "100": 3.02, "120": 3.08, "140": 3.15, "160": 3.23, "180": 3.31, "200": 3.42, "220": 3.53, "240": 3.64, "260": 3.74, "280": 3.83, "300": 3.9, "320": 3.95, "340": 4.02, "360": 4.11, "380": 4.21, "400": 4.3, "420": 4.4, "440": 4.49, "460": 4.58, "480": 4.68, "500": 4.77, "520": 4.87, "540": 4.96, "560": 5.06, "580": 5.15, "600": 5.25}
+sand:
+  unit: "1"
+  source_id: broadie-2012-interfaces
+  confidence: well-established
+  values: {"10": 2.43, "20": 2.53, "30": 2.66, "40": 2.82, "50": 2.92, "60": 3.15, "70": 3.21, "80": 3.24, "90": 3.24, "100": 3.23, "120": 3.21, "140": 3.22, "160": 3.28, "180": 3.4, "200": 3.55, "220": 3.7, "240": 3.84, "260": 3.93, "280": 4.0, "300": 4.04, "320": 4.12, "340": 4.26, "360": 4.41, "380": 4.55, "400": 4.69, "420": 4.83, "440": 4.97, "460": 5.11, "480": 5.25, "500": 5.4, "520": 5.54, "540": 5.68, "560": 5.82, "580": 5.96, "600": 6.1}
+recovery:
+  unit: "1"
+  source_id: broadie-2012-interfaces
+  confidence: well-established
+  values: {"10": 3.45, "20": 3.51, "30": 3.57, "40": 3.71, "50": 3.79, "60": 3.83, "70": 3.84, "80": 3.84, "90": 3.82, "100": 3.8, "120": 3.78, "140": 3.8, "160": 3.81, "180": 3.82, "200": 3.87, "220": 3.92, "240": 3.97, "260": 4.03, "280": 4.1, "300": 4.2, "320": 4.31, "340": 4.44, "360": 4.56, "380": 4.66, "400": 4.75, "420": 4.84, "440": 4.94, "460": 5.03, "480": 5.13, "500": 5.22, "520": 5.32, "540": 5.41, "560": 5.51, "580": 5.6, "600": 5.7}
+
+# Putting: Broadie's model (Appendix A, page 163-164). A putt holes if its direction error is within the
+# hole's angular half-width and it rolls between the hole and `capture_length` past it. Expected putts
+# = 2 - P(one putt) + P(three putts). A-088.
+putt_direction_sd: {dist: fixed, value: 1.46, unit: deg, source_id: broadie-2012-interfaces, confidence: plausible, note: "Printed as '1046' in the PDF's text layer, which drops decimal points (the tee regression 2.38 + 0.0041d reads '2038 + 000041d'). This reading reproduces the stated one-putt rates: 50% from 8 ft (page 152) and 20% from 16 ft (page 148)"}
+putt_distance_sd: {dist: fixed, value: 0.057, unit: "1", source_id: broadie-2012-interfaces, confidence: plausible, note: "Roll-distance sd per unit of intended distance. Printed as '00057'; read as above"}
+putt_target_beyond: {dist: fixed, value: 0.5, unit: yd, source_id: broadie-2012-interfaces, confidence: well-established, note: "t = 1/2, page 164"}
+putt_capture_length: {dist: fixed, value: 0.6667, unit: yd, source_id: broadie-2012-interfaces, confidence: well-established, note: "h = 2/3, page 164"}
+hole_radius: {dist: fixed, value: 2.125, unit: in, source_id: broadie-2012-interfaces, confidence: well-established}
+# The paper's three-putt constants are not printed. A logistic in distance is fitted to two statements:
+# three-putts reach 10% at 40 ft, and at 33 ft they equal one-putts, so the average is two putts.
+three_putt_at_40ft: {dist: fixed, value: 0.10, unit: "1", source_id: broadie-2012-interfaces, confidence: plausible, note: "'does not exceed 10 percent until 40 feet', page 153"}
+two_putt_average_at: {dist: fixed, value: 33.0, unit: ft, source_id: broadie-2012-interfaces, confidence: well-established, note: "page 153"}

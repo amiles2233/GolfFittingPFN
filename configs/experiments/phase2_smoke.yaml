@@ -1,0 +1,11 @@
+# A small run to check the generator end to end.
+tier: tier_f
+seed: 20261221
+tasks_per_shard: 512
+shards: 16
+slots: {driver: 0.4, 4i: 0.1, 5i: 0.1, 6i: 0.1, 7i: 0.1, 8i: 0.1, 9i: 0.1}
+context_shots: [10, 25]   # inclusive range, uniform
+p_two_clubs: 0.2          # context split between club A and a second club
+candidates: 4             # query clubs per task; the first is club A itself
+query_shots: 16           # true outcomes per query club
+reference_shots: 64       # shots per club to estimate a golfer's averages for hole layout

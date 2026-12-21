@@ -4,6 +4,7 @@ Three device classes share one interface. Each reports a subset of `CHANNELS`; t
 with `mask` False. Error on a channel is a per-session offset plus independent per-shot noise.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -11,8 +12,8 @@ import torch
 
 from golfpfn.config import CONFIG_DIR, Param, load_yaml
 from golfpfn.sim.club import ClubSpec
-from golfpfn.sim.flight import Flight, FlightParams, fly
-from golfpfn.sim.impact import Delivery, Launch
+from golfpfn.sim.flight import Flight
+from golfpfn.sim.impact import Delivery, Launch, spin_vector
 
 CHANNELS = (
     "ball_speed",
@@ -81,10 +82,13 @@ class Monitor:
         launch: Launch,
         flight: Flight,
         club: ClubSpec,
-        flight_params: FlightParams,
+        model: Callable[[Launch], Flight],
         generator: torch.Generator,
     ) -> Readings:
-        """Readings for shots of shape (sessions, shots). Offsets are drawn once per session."""
+        """Readings for shots of shape (sessions, shots). Offsets are drawn once per session.
+
+        `model` is the monitor's own flight model, used when carry is modelled, not measured.
+        """
         shape = launch.ball_speed.shape
         truth = {
             "ball_speed": launch.ball_speed,
@@ -115,7 +119,7 @@ class Monitor:
         reported["spin_rate"] = reported["spin_rate"].clamp(min=0.0)
 
         if self.carry_is_modelled:
-            modelled = fly(_launch_from_readings(reported, launch), flight_params)
+            modelled = model(_launch_from_readings(reported, launch))
             reported["carry"], reported["lateral"] = modelled.carry, modelled.lateral
         if self.assumed_smash is not None:
             driver, iron = self.assumed_smash
@@ -130,11 +134,7 @@ class Monitor:
 
 def _launch_from_readings(r: dict[str, torch.Tensor], template: Launch) -> Launch:
     """Rebuild a launch from measured ball data, as a monitor's own flight model would."""
-    back = r["spin_rate"] * torch.cos(r["spin_axis"])
-    side = r["spin_rate"] * torch.sin(r["spin_axis"])
-    spin = torch.stack(
-        [-back * torch.sin(r["azimuth"]), -back * torch.cos(r["azimuth"]), -side], dim=-1
-    )
+    spin = spin_vector(r["spin_rate"], r["spin_axis"], r["launch_angle"], r["azimuth"])
     return replace(
         template,
         ball_speed=r["ball_speed"],

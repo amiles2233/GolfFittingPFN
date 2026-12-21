@@ -210,6 +210,17 @@ def load_tables(path: Path | str) -> dict[str, Table]:
     return _TABLES.validate_python(load_yaml(path))
 
 
+def load_mixed(path: Path | str) -> tuple[dict[str, Param], dict[str, Table]]:
+    """Load a YAML file whose entries are Params (with `dist`) and Tables (with `values`)."""
+    raw = load_yaml(path)
+    params = {k: v for k, v in raw.items() if isinstance(v, dict) and "dist" in v}
+    tables = {k: v for k, v in raw.items() if isinstance(v, dict) and "values" in v}
+    other = raw.keys() - params.keys() - tables.keys()
+    if other:
+        raise ValueError(f"{path}: entries that are neither params nor tables: {sorted(other)}")
+    return _PARAMS.validate_python(params), _TABLES.validate_python(tables)
+
+
 def load_fixed(path: Path | str) -> dict[str, float]:
     """Load a YAML file of `fixed` params as SI floats."""
     return {name: p.si for name, p in load_params(path).items()}

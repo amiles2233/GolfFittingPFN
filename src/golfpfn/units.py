@@ -7,6 +7,7 @@ The length and speed factors are exact by definition.
 import math
 
 INCH = 0.0254  # m
+FOOT = 0.3048  # m
 YARD = 0.9144  # m
 MILE = 1609.344  # m
 MPH = MILE / 3600.0  # m/s
@@ -21,6 +22,7 @@ _SI = {
     "m": 1.0,
     "mm": 1e-3,
     "in": INCH,
+    "ft": FOOT,
     "yd": YARD,
     "kg": 1.0,
     "g": GRAM,

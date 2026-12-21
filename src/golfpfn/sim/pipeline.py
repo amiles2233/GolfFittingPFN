@@ -12,6 +12,7 @@ from golfpfn.sim.flight import Flight, FlightParams, fly
 from golfpfn.sim.golfer import Golfers, Population
 from golfpfn.sim.impact import Delivery, ImpactParams, Launch, impact
 from golfpfn.sim.measurement import MONITORS, Monitor, Readings
+from golfpfn.sim.surrogate import FlightSurrogate, fly_fast
 
 
 @dataclass(frozen=True)
@@ -30,16 +31,32 @@ class Simulator:
     impact_params: ImpactParams
     flight_params: FlightParams
     monitors: dict[str, Monitor]
+    # With an emulator, flights carry only positions (Flight.positions); without, the full ODE.
+    surrogate: FlightSurrogate | None = None
+    emulator_only: bool = False  # clamp to the emulator's domain instead of using the ODE outside
 
     @classmethod
-    def load(cls, config_dir: Path = CONFIG_DIR) -> "Simulator":
+    def load(
+        cls, config_dir: Path = CONFIG_DIR, fast: bool = False, emulator_only: bool = False
+    ) -> "Simulator":
+        """`fast` uses the flight emulator, falling back to the ODE outside its domain.
+        `emulator_only` uses it everywhere, clamped to its domain (Tier S)."""
         return cls(
             population=Population.load(config_dir / "prior"),
             catalogue=load_catalogue(config_dir / "prior" / "clubs.yaml"),
             impact_params=ImpactParams.load(config_dir / "physics"),
             flight_params=FlightParams.load(config_dir / "physics"),
             monitors={m: Monitor.load(m, config_dir / "monitors") for m in MONITORS},
+            surrogate=FlightSurrogate.load() if fast or emulator_only else None,
+            emulator_only=emulator_only,
         )
+
+    def fly(self, launch: Launch) -> Flight:
+        if self.surrogate is None:
+            return fly(launch, self.flight_params)
+        if self.emulator_only:
+            return Flight.positions(**self.surrogate.predict(launch, clamp=True))
+        return Flight.positions(**fly_fast(launch, self.flight_params, self.surrogate))
 
     def swing(
         self,
@@ -57,7 +74,7 @@ class Simulator:
         club = reference if club is None else club
         delivery = deliver(golfers, club, reference, self.catalogue["7i"], n_shots, generator)
         launch = impact(delivery, _per_shot(club, golfers.n), self.impact_params)
-        return Shots(delivery, launch, fly(launch, self.flight_params))
+        return Shots(delivery, launch, self.fly(launch))
 
     def measure(
         self,
@@ -67,7 +84,7 @@ class Simulator:
         club: ClubSpec,
     ) -> Readings:
         return self.monitors[monitor].measure(
-            shots.delivery, shots.launch, shots.flight, club, self.flight_params, generator
+            shots.delivery, shots.launch, shots.flight, club, self.fly, generator
         )
 
 

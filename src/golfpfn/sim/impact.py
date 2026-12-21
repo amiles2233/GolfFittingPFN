@@ -57,14 +57,32 @@ class Launch:
 
     @property
     def spin_axis(self) -> torch.Tensor:
-        """Tilt of the spin axis; positive curves the ball right."""
-        side = -self.spin[..., 2]
-        # Backspin component: along the horizontal axis perpendicular to the launch direction.
-        back = -(
-            self.spin[..., 1] * torch.cos(self.azimuth)
-            + self.spin[..., 0] * torch.sin(self.azimuth)
-        )
+        """Tilt of the spin axis about the direction of travel; positive curves the ball right."""
+        back_axis, up_axis = spin_frame(self.launch_angle, self.azimuth)
+        back = (self.spin * back_axis).sum(-1)
+        side = -(self.spin * up_axis).sum(-1)
         return torch.atan2(side, back)
+
+
+def spin_frame(launch_angle: torch.Tensor, azimuth: torch.Tensor) -> tuple[torch.Tensor, ...]:
+    """Two unit vectors perpendicular to the direction of travel: the horizontal axis that pure
+    backspin turns about, and the one above it. Spin tilted toward minus the second curves right."""
+    zero = torch.zeros_like(azimuth)
+    # Horizontal direction of travel, crossed with vertical.
+    back_axis = torch.stack([-torch.sin(azimuth), -torch.cos(azimuth), zero], dim=-1)
+    c, s = torch.cos(launch_angle), torch.sin(launch_angle)
+    up_axis = torch.stack([-s * torch.cos(azimuth), s * torch.sin(azimuth), c], dim=-1)
+    return back_axis, up_axis
+
+
+def spin_vector(
+    rate: torch.Tensor, tilt: torch.Tensor, launch_angle: torch.Tensor, azimuth: torch.Tensor
+) -> torch.Tensor:
+    """Spin with no component along the direction of travel, from rate and tilt."""
+    back_axis, up_axis = spin_frame(launch_angle, azimuth)
+    return rate[..., None] * (
+        torch.cos(tilt)[..., None] * back_axis - torch.sin(tilt)[..., None] * up_axis
+    )
 
 
 @dataclass(frozen=True)

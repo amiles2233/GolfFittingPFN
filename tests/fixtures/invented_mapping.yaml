@@ -1,0 +1,16 @@
+# Invented for tests. Not any vendor's export format.
+monitor: ball_only
+handedness: L
+club_column: Club Name
+golfer_column: Player
+columns:
+  Ball MPH: {field: ball_speed, unit: mph}
+  Launch Deg: {field: launch_angle, unit: deg}
+  Spin RPM: {field: spin_rate, unit: rpm}
+  Axis: {field: spin_axis, unit: deg, sign: -1}
+  Carry Yds: {field: carry, unit: yd}
+  Offline: {field: lateral, unit: yd, direction: {right: R, left: L}}
+  HLA: {field: azimuth, unit: deg, direction: {right: R, left: L}}
+clubs:
+  Big Stick: {slot: driver, loft: 0.1745}
+  Seven: {slot: 7i}

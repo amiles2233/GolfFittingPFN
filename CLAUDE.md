@@ -56,7 +56,11 @@ rigorous about assumptions.
 
 ## Status
 
-Phase 1 (simulator) is complete. Next: Phase 2, after go-ahead. See the phase table and "Known
-gaps after Phase 1" in `docs/design.md`. `scripts/calibrate_population.py --write`,
-`scripts/calibrate_physics.py --write`, then `scripts/calibrate_outcomes.py --write`, repeated until
-they settle, refit the calibrated constants; `scripts/phase1_gate.py` prints the gate table.
+Phases 1 (simulator) and 2 (strokes gained, flight emulator, task generator, ingestion schema) are
+complete. Next: Phase 3, after go-ahead. See the phase table and "Known gaps" in `docs/design.md`.
+`scripts/calibrate_population.py --write`, `scripts/calibrate_physics.py --write`, then
+`scripts/calibrate_outcomes.py --write`, repeated until they settle, refit the calibrated
+constants. After any change to `configs/physics/{aero,ball,environment,ground}.yaml`, rerun
+`scripts/fit_surrogate.py` (the emulator refuses to load otherwise). `scripts/generate_tasks.py`
+writes task shards to `runs/`; `scripts/phase1_gate.py` and `scripts/phase2_gate.py` print the
+gate tables.

@@ -37,8 +37,9 @@ These are choices about the inference problem, not physical claims.
 
 ## Prior tiers
 
-**Tier S (simplified).** Surrogate flight, smooth impact model, Gaussian shot-to-shot variation,
-linear adaptation, one monitor class with known noise. NUTS-tractable. PyMC and one PFN share
+**Tier S (simplified).** Surrogate flight, smooth impact model (no mishits), Gaussian
+shot-to-shot variation, linear adaptation, one monitor class with known noise (as built in Phase
+2: see below). NUTS-tractable. PyMC and one PFN share
 exactly this generative model, so their predictive distributions are directly comparable. The
 forward functions are written once, backend-agnostic (torch and PyTensor), with an equivalence
 test.
@@ -112,12 +113,61 @@ on average only because the assumed strike scatter was too small: with the measu
 - Driver spin axis varies too much for men (about 1.4 times) and too little for women (0.6).
 - Low-handicap 7-irons: smash 1.40 vs 1.44 in Yang 2024 (n = 10), like for like. R22-01 does not
   show this gap. Those golfers also swing faster than ours, so carry is 30-40 yd short of theirs.
+- Iron loft moves carry too little (found at the Phase 2 gate). With the reference clubs, carry
+  steps 5-7 yd per iron for a scratch man and 3-5 yd at handicap 25 (tour gaps are about 11), and
+  2 deg more 7-iron loft costs a scratch man 1.9 yd. In the task prior an added degree of iron
+  loft gains 0.4 yd on average. Loft is the main iron fitting lever, so this matters for Phase 4.
 - High-handicap iron launch sits between two sources that disagree: 6-iron 15 deg vs 12 in R22-01,
   7-iron 17.5 vs 18.7 in Yang 2024.
 
 ## Utility, surrogate, task layout (Phase 2)
 
-To be written.
+**Strokes gained.** A shot's value is E(start) - E(finish) - 1, with E the PGA TOUR expected
+strokes by distance and lie (Broadie 2012, Table B.1; A-087) and, on the green, his putting model
+(A-088). Off the green E is linear between the table's rows and held flat outside 10-600 yd.
+Lies are fairway, rough or recovery by distance from the line or the pin; sand never occurs.
+- Driver (A-089): a straight hole of length m x (the golfer's average total with club A), m drawn
+  per task from {1.45, 1.65, 2.05}. Every candidate plays the same hole, so extra length counts.
+- Irons (A-090): an approach from the fairway to a pin at the golfer's average total with the
+  club being scored. The start value is taken at club A's average, so length earns nothing;
+  `iron_distance_credit: 1` changes that. Only dispersion and the lies it causes count.
+- Aim (A-091): the golfer aims so that the scored club's average finish lands on the line.
+The averages behind the layout come from `reference_shots` extra true shots per club, which also
+give `expected_sg` (Monte Carlo standard error about 0.5/sqrt(64) = 0.06 strokes). Evaluation in
+Phase 5 will need many more shots per golfer to rank candidates whose difference is smaller than
+that.
+
+**Flight emulator.** `sim/surrogate.py`: an MLP (4 hidden layers of 128, SiLU) from ball speed,
+launch angle, spin rate and |spin-axis tilt| to carry, total and their offlines in the launch
+direction's frame. Offlines take the sign of the tilt, and azimuth is a rotation, so the network
+needs neither. Domain: 15-85 m/s, 1-40 deg, 500-11000 rpm, tilt within 45 deg; about 98% of the
+prior's shots fall inside it. The weights in `artifacts/flight_surrogate.pt` record a hash of the
+flight physics configs and refuse to load if those change; `scripts/fit_surrogate.py` refits
+them in about two minutes. Tilt is now measured about the direction of travel (the monitor
+convention), not about the horizontal.
+
+**Tiers.** `configs/tasks/tier_*.yaml`. Tier F: the full simulator, flight by the emulator inside
+its domain and the ODE outside it, three monitor classes. Tier S: no mishits (no edge contact, no
+fat strikes), the emulator everywhere with its inputs clamped to the domain, the camera monitor
+only. Delivery and impact are shared with Tier F. Whether the impact solve and the delivery model
+port cleanly to PyTensor is a Phase 3 question; if not, Tier S gets simpler there.
+
+**Tasks.** `tasks/generator.py`, one golfer per task, shards seeded by `make_generator(seed,
+shard)`. Club A is the reference for the slot with each spec field perturbed with probability
+0.3; candidates are perturbations of club A with probability 0.4 per field (A-092), and the first
+query is club A itself. Context: 10-25 measured shots on one monitor; in a fifth of tasks the
+last third are with a second club. Rows are spec (7), monitor one-hot (3), readings (14) and
+their mask (14), in SI, unstandardized (`tasks/encoding.py`). Queries: each candidate's spec, with
+true carry, total, offline, total offline and strokes gained for 16 fresh shots. Runs go to
+`runs/<experiment>-seed<seed>/` with a copy of `configs/`, the git SHA and the physics and
+emulator hashes.
+
+**Real data.** `ingest/schema.py` defines a Session: one golfer, one monitor, any number of clubs
+with partial specs (the rest from the catalogue), shots in SI, mirrored to right-handed. It
+encodes to exactly the generator's rows (tested by a round trip). `ingest/csv_mapping.py` reads
+any CSV through a mapping file of columns, units, signs and L/R markers; there is no SkyTrak
+mapping until a real export exists. `ingest/crossover.py` turns many-golfer, many-club data into
+(context club, query club) pairs whose targets are measured rather than true.
 
 ## Token layout and heads (Phase 4)
 

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from golfpfn.config import CONFIG_DIR, load_tables
@@ -37,3 +39,10 @@ def yang():
 @pytest.fixture(scope="session")
 def arccos():
     return benchmark("arccos_2026_drives")
+
+
+@pytest.fixture(scope="session")
+def task_generator():
+    from golfpfn.tasks.generator import Generator
+
+    return Generator.load(Path(__file__).parent / "fixtures" / "experiment_f.yaml")

@@ -1,0 +1,25 @@
+# How a shot is scored: strokes gained against the PGA TOUR baseline (expected_strokes.yaml) on a
+# template hole. Holes are scaled to the golfer, so a strokes-gained difference between two clubs
+# reflects the golfer's own game. All values are judgment calls. A-089 to A-091.
+
+# Driver: a straight hole whose length is a multiple of the golfer's average drive with club A,
+# the club they arrived with. Each task draws one of these.
+driver_hole_multiple:
+  unit: "1"
+  source_id: own-judgment
+  confidence: guess
+  note: Hole length over the golfer's average total drive with club A. Two par 4s and a par 5.
+  values: {short_par4: 1.45, long_par4: 1.65, par5: 2.05}
+fairway_half_width: {dist: fixed, value: 16.0, unit: yd, source_id: own-judgment, confidence: guess, note: "A 32-yard fairway"}
+rough_width: {dist: fixed, value: 15.0, unit: yd, source_id: own-judgment, confidence: guess, note: "Rough on each side beyond the fairway; beyond it the shot needs a recovery"}
+
+# Irons: an approach from the fairway to a pin at the golfer's average total with the club being
+# scored. Without distance credit, the starting value is taken at the average with club A, so a
+# longer club earns nothing for its length (design.md, modelling assumption 4).
+green_radius: {dist: fixed, value: 14.0, unit: yd, source_id: own-judgment, confidence: guess, note: "A round green about 28 yards across, pin in the middle"}
+iron_rough_width: {dist: fixed, value: 15.0, unit: yd, source_id: own-judgment, confidence: guess, note: "Rough around the green; beyond it a recovery"}
+iron_distance_credit: {dist: fixed, value: 0.0, unit: "1", source_id: own-judgment, confidence: guess, note: "1 scores iron approaches from the candidate's own average distance, crediting length"}
+
+# Both: golfers aim off to allow for their usual left-right miss with the club being scored, as
+# they would once used to it. Pins are set the same way, at that club's own average distance.
+aim_allows_for_curve: {dist: fixed, value: 1.0, unit: "1", source_id: own-judgment, confidence: guess, note: "1 aims so the scored club's average finish is on the line, 0 aims at the centre line"}

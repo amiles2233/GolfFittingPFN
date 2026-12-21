@@ -1,0 +1,15 @@
+# How clubs in a fitting differ. Club A, the club the golfer brings, differs from the catalogue
+# reference for its slot; each candidate differs from club A. Each spec field changes with
+# probability p_change, independently, by a normal amount; flex moves one step. A-092.
+
+p_change:
+  unit: "1"
+  source_id: own-judgment
+  confidence: guess
+  note: Chance that a given spec field differs, for club A against the reference and for a candidate against club A.
+  values: {club_a: 0.3, candidate: 0.4}
+loft_change_sd: {unit: deg, source_id: own-judgment, confidence: guess, note: "Adjustable drivers move loft 1-2 deg; irons are bent a degree or two", values: {driver: 1.0, iron: 1.5}}
+lie_change_sd: {unit: deg, source_id: own-judgment, confidence: guess, values: {driver: 1.0, iron: 1.5}}
+length_change_sd: {unit: in, source_id: own-judgment, confidence: guess, values: {driver: 0.75, iron: 0.5}}
+head_mass_change_sd: {unit: g, source_id: own-judgment, confidence: guess, note: "Weight ports and swingweight changes", values: {driver: 5.0, iron: 4.0}}
+shaft_mass_change_sd: {unit: g, source_id: own-judgment, confidence: guess, note: "Iron shafts run from about 60 g graphite to 130 g steel", values: {driver: 10.0, iron: 20.0}}

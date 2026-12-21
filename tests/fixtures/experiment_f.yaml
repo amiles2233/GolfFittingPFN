@@ -1,0 +1,11 @@
+# Small Tier F experiment for tests.
+tier: tier_f
+seed: 7
+tasks_per_shard: 160
+shards: 2
+slots: {driver: 0.5, 7i: 0.5}
+context_shots: [10, 25]
+p_two_clubs: 0.3
+candidates: 4
+query_shots: 8
+reference_shots: 32

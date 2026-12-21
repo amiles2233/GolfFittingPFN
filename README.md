@@ -28,10 +28,24 @@ uv run pytest
 
 ## Status
 
-Phase 1 (simulator) done. Next is Phase 2: strokes-gained utility, flight surrogate, task generator.
+Phases 1 (simulator) and 2 (strokes gained, flight emulator, task generator, ingestion schema)
+done. Next is Phase 3: the PyMC reference model on Tier S.
 
 ```bash
 uv run python scripts/phase1_gate.py
 ```
 
 prints simulated against published launch numbers, and the assumptions rated `guess`.
+
+```bash
+uv run python scripts/phase2_gate.py
+```
+
+prints the flight emulator's error bound and task throughput, and writes prior predictive plots
+to `runs/phase2_gate/plots/`.
+
+```bash
+uv run python scripts/generate_tasks.py configs/experiments/phase2_smoke.yaml --workers 8
+```
+
+writes task shards for an experiment to `runs/`.

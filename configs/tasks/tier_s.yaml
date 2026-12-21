@@ -1,0 +1,5 @@
+# Tier S: the simplified prior that a PyMC model can share exactly (design.md). Options, not priors.
+name: S
+flight: emulator_only   # the emulator everywhere, inputs clamped to its domain, as PyMC will see it
+mishits: false     # no leading-edge or fat strikes: delivery is Gaussian and impact smooth
+monitors: {camera: 1.0}

@@ -29,6 +29,12 @@ class Flight:
     total: torch.Tensor  # downrange distance after bounce and roll
     total_lateral: torch.Tensor
 
+    @classmethod
+    def positions(cls, carry, lateral, total, total_lateral) -> "Flight":
+        """Where the ball lands and stops; trajectory fields are NaN. The emulator gives these."""
+        nan = torch.full_like(carry, torch.nan)
+        return cls(carry, lateral, nan, nan, nan, nan, nan, total, total_lateral)
+
 
 @dataclass(frozen=True)
 class FlightParams:

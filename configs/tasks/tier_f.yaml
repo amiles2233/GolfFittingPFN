@@ -1,0 +1,5 @@
+# Tier F: the full simulator.
+name: F
+flight: emulator   # emulator inside its domain, the ODE outside it
+mishits: true
+monitors: {camera: 0.4, radar: 0.3, ball_only: 0.3}

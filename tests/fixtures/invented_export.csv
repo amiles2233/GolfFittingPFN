@@ -1,0 +1,4 @@
+Player,Club Name,Ball MPH,Launch Deg,Spin RPM,Axis,Carry Yds,Offline,HLA
+alice,Big Stick,150.0,12.0,2500,3.0,240.0,12.5 R,1.0 L
+alice,Big Stick,148.0,11.0,2700,-2.0,235.0,8.0 L,-
+bob,Seven,120.0,17.0,6500,,165.0,0.0,0.5 R
