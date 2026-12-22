@@ -84,6 +84,7 @@ def fit_task(i: int) -> dict:
         "predictive_s": predictive_s,
         **diagnostics(trace),
         "latent_rank": (thin < batch.latent[i]).sum(0),
+        "latent_thin": thin,  # for predictive comparisons later (phase4_gate.py)
         "latent_mean": latent.mean(0),
         "latent_sd": latent.std(0),
         "mean_rank": (pred["reference_mean"] < batch.reference_mean[i]).sum(0),

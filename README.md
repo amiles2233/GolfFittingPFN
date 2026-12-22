@@ -28,8 +28,8 @@ uv run pytest
 
 ## Status
 
-Phases 1 (simulator), 2 (strokes gained, flight emulator, task generator, ingestion schema) and 3
-(PyMC reference posterior on Tier S) done. Next is Phase 4: the PFN.
+Phases 1 (simulator), 2 (strokes gained, flight emulator, task generator, ingestion schema), 3
+(PyMC reference posterior on Tier S) and 4 (the PFN) done. Next is Phase 5: evaluation.
 
 ```bash
 uv run python scripts/phase1_gate.py
@@ -57,3 +57,15 @@ uv run python scripts/phase3_gate.py runs/phase3_sbc-seed20261222
 
 fit the Tier S reference posterior to 256 tasks (about 15 minutes) and print its runtime,
 convergence, simulation-based calibration and recovery, with plots in the run's `plots/`.
+
+```bash
+uv run python scripts/train_pfn.py configs/experiments/phase4_tier_s.yaml
+uv run python scripts/train_pfn.py configs/experiments/phase4_tier_s.yaml --no-context --steps 10000
+uv run python scripts/train_pfn.py configs/experiments/phase4_tier_f.yaml
+uv run python scripts/train_pfn.py configs/experiments/phase4_tier_f.yaml --no-context --steps 10000
+uv run python scripts/phase4_gate.py
+```
+
+train the PFN and its no-context baseline on each tier (Tier S about 15 minutes on MPS, Tier F
+about an hour) and compare them with the club-A-unchanged baseline and, on Tier S, the Phase 3
+reference posterior. Results go to `runs/phase4_gate/`.

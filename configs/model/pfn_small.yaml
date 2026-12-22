@@ -1,0 +1,7 @@
+# The PFN (models/pfn/transformer.py): about 4.8M parameters. Architecture choices, not priors.
+d_model: 256
+layers: 6
+heads: 8
+ff: 1024
+targets: 5   # carry, total, lateral, total_lateral, sg (tasks/schema.TARGETS)
+bins: 128    # per target, borders at quantiles of a prior sample (models/pfn/bars.py)

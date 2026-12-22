@@ -223,11 +223,54 @@ of 4 chains; runs/phase3_sbc-seed20261222/gate.txt and plots/):
   the true gain (which includes reference-shot noise), correlation 0.20. Most of what separates
   candidates is the adaptation coefficients, which the context does not identify.
 
-## Token layout and heads (Phase 4)
+## The PFN (Phase 4)
 
-Tokens are shots. Context token: club spec, monitor class, observed channels, missingness mask.
-Query token: candidate club spec. Queries attend to context only. One binned head per target, bin
-borders from prior quantiles, trained by NLL. Details when implemented.
+**Tokens and attention** (`models/pfn/transformer.py`, `configs/model/pfn_small.yaml`). One token
+per context shot (club spec, monitor one-hot, readings, missingness mask) and one per candidate club
+(its spec, and its spec minus club A's). Context tokens attend to the real context; a candidate
+attends to the context and itself, never to other candidates, so its prediction does not depend on
+which others are asked about. No positional encoding: the context is a set. Padded rows are
+invisible. Inputs are standardized inside the model with means and sds from a prior sample, so a
+checkpoint takes raw SI task tensors. 6 pre-norm layers, d = 256, 8 heads, 4.8M parameters. Tests:
+context order and padding do not change the output; candidates are independent.
+
+**Heads** (`models/pfn/bars.py`). One binned distribution per target over a fresh shot with the
+candidate: 128 logits, borders at quantiles of 16,384 prior tasks' targets, uniform inner bins and
+half-normal outer tails so the support is the whole line. A value the prior puts mass on exactly
+(Tier F's topped shots: carry and lateral exactly 0, 1.2% of shots) gets its own logit; densities
+are then with respect to Lebesgue measure plus a point mass, the same for every method scored, and
+PIT is randomized at the atom. Loss: mean NLL of every query shot's true outcomes.
+
+**Training** (`models/pfn/train.py`, `scripts/train_pfn.py`). Tasks are drawn fresh from the tier's
+prior in worker processes, one shard of 64 tasks per step; validation (4,096 tasks) and the prior
+sample are separate seeded streams. AdamW 3e-4, 1,000 warm-up steps, cosine to 10%, 30,000 steps.
+Tier S trains in 14 min (28 ms per step); Tier F in 60 min, limited by task simulation (9 workers).
+
+**Baselines.** No context: the same network trained with every shot hidden, so it predicts from
+the candidate's and club A's specs alone. Club A unchanged: the PFN's own prediction for club A
+used for every candidate, which isolates what the network does with a change of club.
+
+**Gate** (`scripts/phase4_gate.py`; runs/phase4_gate/gate.txt and plots). NLL per query shot per
+target, held-out tasks, candidates other than club A:
+
+| | Tier S | Tier F |
+|---|---|---|
+| PFN | 2.857 | 2.921 |
+| club A unchanged | 2.886 | 2.946 |
+| no context | 3.664 | 3.683 |
+
+- Both curves still fall at 30,000 steps (Tier F's best is its last), so both are undertrained.
+- Context is worth about 0.8 nats per target. The gain over club A unchanged is 0.025-0.03 nats,
+  most of it in carry and total (0.04-0.05); lateral gains about 0.02 and SG 0.006.
+- A two-club context does not help predict other candidates more than a one-club context.
+- PIT of query shots is within 0.007 of 0.10 per tenth for every target on both tiers, except
+  Tier F carry's and total's top tenth (0.093, 0.094: the predicted upper tail is a little wide).
+- Against the exact reference on the 256 Phase 3 tasks: NLL 2.854 (PFN) vs 2.858 (reference, binned
+  on the same bins from 99 draws x 64 shots per candidate, which costs it a little). Predicted mean
+  carry differs by sd 1.85 yd (mean -0.02), against a posterior sd of the mean carry of about 3 yd.
+  Expected SG differs by sd 0.022 per shot, mostly a per-task offset shared by all candidates: the
+  gain over club A correlates 0.85 with the reference's. The best candidate agrees in 65% of tasks,
+  many of them near ties.
 
 ## Evaluation (Phase 5)
 

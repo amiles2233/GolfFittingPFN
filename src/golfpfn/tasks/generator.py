@@ -71,6 +71,8 @@ class Experiment:
     reference_shots: int
     # Settings for fitting the Tier S reference model to these tasks (models/bayes/run.py).
     reference: dict[str, int | str] | None = None
+    # Settings for training a PFN on these tasks (models/pfn/train.py).
+    training: dict[str, int | float | str | bool] | None = None
 
     @classmethod
     def load(cls, path: Path) -> "Experiment":

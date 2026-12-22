@@ -56,12 +56,14 @@ rigorous about assumptions.
 
 ## Status
 
-Phases 1 (simulator), 2 (strokes gained, flight emulator, task generator, ingestion schema) and 3
-(PyMC reference posterior on Tier S) are complete. Next: Phase 4, after go-ahead. See the phase table and "Known gaps" in `docs/design.md`.
+Phases 1 (simulator), 2 (strokes gained, flight emulator, task generator, ingestion schema), 3
+(PyMC reference posterior on Tier S) and 4 (the PFN on Tier S and Tier F) are complete. Next:
+Phase 5, after go-ahead. See the phase table and "Known gaps" in `docs/design.md`.
 `scripts/calibrate_population.py --write`, `scripts/calibrate_physics.py --write`, then
 `scripts/calibrate_outcomes.py --write`, repeated until they settle, refit the calibrated
 constants. After any change to `configs/physics/{aero,ball,environment,ground}.yaml`, rerun
 `scripts/fit_surrogate.py` (the emulator refuses to load otherwise). `scripts/generate_tasks.py`
-writes task shards to `runs/`; `scripts/fit_reference.py` fits the Tier S reference to an experiment's tasks;
-`scripts/phase1_gate.py`, `scripts/phase2_gate.py` and `scripts/phase3_gate.py` print the
+writes task shards to `runs/`; `scripts/fit_reference.py` fits the Tier S reference to an
+experiment's tasks; `scripts/train_pfn.py` trains a PFN from an experiment's `training` section
+(`--no-context` for the baseline); `scripts/phase1_gate.py` to `scripts/phase4_gate.py` print the
 gate tables.

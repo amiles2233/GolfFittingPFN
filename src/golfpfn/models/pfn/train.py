@@ -1,0 +1,198 @@
+"""Train a PFN on tasks drawn fresh from a tier's prior.
+
+Three independent task streams come from one experiment config: training shards (seed), validation
+tasks (seed + 1) and a prior sample (seed + 2) that fixes the bin borders of each target and the
+input standardization. Training shards are generated in worker processes, one shard (one batch) at
+a time, worker w taking shards w, w + workers, ...; the DataLoader returns them in that order, so
+the data a run sees is determined by the config. MPS arithmetic is not bit-reproducible.
+
+Loss: mean negative log density of the true outcomes of every query shot under the predicted
+distribution for its candidate (`Bars`), averaged over targets.
+
+`no_context: true` trains the no-context baseline: the same network with the shots hidden, so it
+predicts from the candidate's and club A's specs alone, a prior predictive given the clubs.
+"""
+
+import dataclasses
+import json
+import math
+import time
+from pathlib import Path
+
+import torch
+from torch.utils.data import DataLoader, IterableDataset, get_worker_info
+
+from golfpfn.config import CONFIG_DIR, load_yaml
+from golfpfn.models.pfn.bars import Bars
+from golfpfn.models.pfn.transformer import PFN, PFNConfig
+from golfpfn.runs import start_run
+from golfpfn.tasks.generator import Experiment, Generator, Tier
+from golfpfn.tasks.schema import TARGETS, TaskBatch
+
+FIELDS = ("context", "context_mask", "query", "targets")
+
+
+def _generator(experiment: Path, seed: int) -> Generator:
+    exp = dataclasses.replace(Experiment.load(experiment), seed=seed)
+    return Generator.build(exp, Tier.load(exp.tier))
+
+
+def tasks(experiment: Path, seed: int, n: int) -> TaskBatch:
+    """At least n tasks from shards 0, 1, ... of the stream `seed`."""
+    gen = _generator(experiment, seed)
+    per = gen.experiment.tasks_per_shard
+    return TaskBatch.cat([gen.shard(s) for s in range(math.ceil(n / per))])
+
+
+class TaskStream(IterableDataset):
+    def __init__(self, experiment: Path, seed: int) -> None:
+        self.experiment, self.seed = experiment, seed
+
+    def __iter__(self):
+        info = get_worker_info()
+        w, n = (info.id, info.num_workers) if info is not None else (0, 1)
+        torch.set_num_threads(1)
+        gen = _generator(self.experiment, self.seed)
+        shard = w
+        while True:
+            b = gen.shard(shard)
+            yield {f: getattr(b, f) for f in FIELDS}
+            shard += n
+
+
+@dataclasses.dataclass(frozen=True)
+class Trained:
+    model: PFN
+    bars: list[Bars]  # one per target, on the model's device
+
+    def logits(self, batch: dict | TaskBatch, chunk: int = 512) -> torch.Tensor:
+        """Logits (n, c, targets, bins) for a batch, evaluated in chunks."""
+        get = (lambda f: batch[f]) if isinstance(batch, dict) else (lambda f: getattr(batch, f))
+        device = next(self.model.parameters()).device
+        out = []
+        with torch.no_grad():
+            for i in range(0, get("context").shape[0], chunk):
+                part = [get(f)[i : i + chunk] for f in FIELDS[:3]]
+                part = [part[0].float(), part[1], part[2].float()]
+                part = [x.to(device) for x in part]
+                out.append(self.model(*part).cpu())
+        return torch.cat(out)
+
+    def nll(self, logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
+        """Negative log density (n, c, q, targets) of each query shot's outcomes."""
+        cols = []
+        for t, bars in enumerate(self.bars):
+            b = bars.to("cpu", torch.float64)
+            cols.append(-b.log_prob(logits[:, :, None, t].double(), targets[..., t].double()))
+        return torch.stack(cols, -1)
+
+    def save(self, path: Path, extra: dict) -> None:
+        torch.save({"state": self.model.state_dict(), "config": self.model.config(),
+                    "borders": [b.borders.cpu() for b in self.bars],
+                    "atoms": [b.atom for b in self.bars], **extra}, path)  # fmt: skip
+
+    @classmethod
+    def load(cls, path: Path, device: str = "cpu") -> "Trained":
+        saved = torch.load(path, map_location="cpu", weights_only=False)
+        model = PFN(PFNConfig(**saved["config"]))
+        model.load_state_dict(saved["state"])
+        model.to(device).eval()
+        atoms = saved.get("atoms", [None] * len(saved["borders"]))
+        bars = [Bars(b, a).to(device) for b, a in zip(saved["borders"], atoms, strict=True)]
+        return cls(model, bars)
+
+
+def loss_fn(logits: torch.Tensor, targets: torch.Tensor, bars: list[Bars]) -> torch.Tensor:
+    total = 0.0
+    for t, b in enumerate(bars):
+        total = total - b.log_prob(logits[:, :, None, t], targets[..., t]).mean()
+    return total / len(bars)
+
+
+def train(experiment: Path, name: str | None = None, overwrite: bool = False) -> Path:
+    exp = Experiment.load(experiment)
+    settings = dict(exp.training or {})
+    model_cfg = PFNConfig(**load_yaml(CONFIG_DIR / "model" / f"{settings['model']}.yaml"))
+    device = torch.device(settings.get("device", "mps"))
+    no_context = bool(settings.get("no_context", False))
+    run = start_run(name or experiment.stem, {"kind": "pfn", "experiment": str(experiment),
+                    "seed": exp.seed, "training": settings}, overwrite)  # fmt: skip
+
+    t0 = time.perf_counter()
+    sample = tasks(experiment, exp.seed + 2, int(settings["prior_sample_tasks"]))
+    bars_cpu = [
+        Bars.from_samples(sample.targets[..., t], model_cfg.bins) for t in range(len(TARGETS))
+    ]
+    valid = tasks(experiment, exp.seed + 1, int(settings["validation_tasks"]))
+    valid.save(run / "validation.pt")
+    with torch.random.fork_rng():  # weight init uses torch's default generator; seed it here
+        torch.manual_seed(int(settings.get("init_seed", 0)))
+        model = PFN(model_cfg)
+    model.featurizer.fit(sample.context, sample.context_mask, sample.query)
+    model.float().to(device)
+    bars = [b.to(device) for b in bars_cpu]
+    trained = Trained(model, bars)
+    print(f"prior sample and validation set: {time.perf_counter() - t0:.0f} s")
+
+    steps, warmup = int(settings["steps"]), int(settings["warmup"])
+    opt = torch.optim.AdamW(model.parameters(), lr=float(settings["lr"]),
+                            weight_decay=float(settings.get("weight_decay", 0.01)))  # fmt: skip
+
+    def lr_at(step: int) -> float:
+        if step < warmup:
+            return (step + 1) / warmup
+        progress = (step - warmup) / max(1, steps - warmup)
+        return 0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * progress))
+
+    sched = torch.optim.lr_scheduler.LambdaLR(opt, lr_at)
+    loader = DataLoader(TaskStream(experiment, exp.seed), batch_size=None,
+                        num_workers=int(settings["workers"]), prefetch_factor=4,
+                        persistent_workers=True, multiprocessing_context="spawn")  # fmt: skip
+    log = (run / "metrics.jsonl").open("w")
+    running, best = None, float("inf")
+    t_start = time.perf_counter()
+    model.train()
+    for step, batch in enumerate(loader):
+        if step >= steps:
+            break
+        context = batch["context"].float().to(device)
+        mask = batch["context_mask"].to(device)
+        if no_context:
+            mask = torch.zeros_like(mask)
+        logits = model(context, mask, batch["query"].float().to(device))
+        loss = loss_fn(logits, batch["targets"].float().to(device), bars)
+        opt.zero_grad(set_to_none=True)
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), float(settings.get("clip", 1.0)))
+        opt.step()
+        sched.step()
+        running = loss.item() if running is None else 0.98 * running + 0.02 * loss.item()
+        if (step + 1) % int(settings["eval_every"]) == 0 or step + 1 == steps:
+            model.eval()
+            v = {f: getattr(valid, f) for f in FIELDS}
+            if no_context:
+                v["context_mask"] = torch.zeros_like(v["context_mask"])
+            logits_v = trained.logits(v)
+            per_target = trained.nll(logits_v, valid.targets).mean((0, 1, 2))
+            unchanged = trained.nll(logits_v[:, :1].expand_as(logits_v), valid.targets)
+            record = {
+                "step": step + 1,
+                "seconds": round(time.perf_counter() - t_start, 1),
+                "lr": sched.get_last_lr()[0],
+                "train_loss": running,
+                "valid_nll": per_target.mean().item(),
+                "valid_nll_by_target": dict(zip(TARGETS, per_target.tolist(), strict=True)),
+                "valid_club_a_unchanged_candidates": unchanged[:, 1:].mean().item(),
+                "valid_nll_candidates": trained.nll(logits_v, valid.targets)[:, 1:].mean().item(),
+            }
+            log.write(json.dumps(record) + "\n")
+            log.flush()
+            print(f"step {step + 1:6d}  train {running:.4f}  valid {record['valid_nll']:.4f}  "
+                  f"{record['seconds']:.0f} s", flush=True)  # fmt: skip
+            if record["valid_nll"] < best:
+                best = record["valid_nll"]
+                trained.save(run / "best.pt", {"step": step + 1, "valid_nll": best})
+            model.train()
+    trained.save(run / "last.pt", {"step": steps})
+    log.close()
+    return run
