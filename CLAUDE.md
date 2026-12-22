@@ -43,7 +43,7 @@ rigorous about assumptions.
 - All golfers are normalized to right-handed. Positive lateral is right of target.
 - Config: plain YAML validated by pydantic. No Hydra.
 - Simulator stages are pure functions of tensors, one module per stage in `src/golfpfn/sim/`.
-- Local git only, one commit per phase gate, no remote.
+- One commit per phase gate. Remote: github.com/amiles2233/GolfFittingPFN (public), origin over SSH.
 - TabPFN is an optional comparison arm. Core code never imports it. Read
   `docs/tabpfn_license.md` before adding it as a dependency.
 

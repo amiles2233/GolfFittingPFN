@@ -13,3 +13,10 @@ data/
 
 # Third-party reports kept locally, not redistributed
 docs/*.pdf
+
+# Secrets and local settings never go to the public repository
+.env
+.env.*
+*.pem
+*.key
+.claude/settings.local.json
