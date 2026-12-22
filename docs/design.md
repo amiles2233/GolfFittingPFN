@@ -343,6 +343,86 @@ Tier S's shifts move the same way (runs/phase5_gate/gate.txt).
 - The predicted gain over club A is shrunk: sd 0.021-0.024 against a true 0.037-0.048, correlation
   0.49-0.52. That is what a posterior mean should do when most of the gain is unidentified.
 
+## TabPFN comparison (Phase 6)
+
+**Question.** Given the same simulator, does the purpose-built PFN do better than a general tabular
+foundation model, TabPFN, that learns from the simulator's sessions in context? Licenses:
+`docs/tabpfn_license.md`. TabPFN is optional (`tabpfn` and `tabpfn-client` dependency groups, which
+conflict and use separate environments); `tests/test_optional_deps.py` checks golfpfn never imports
+it.
+
+**Encoding** (`scripts/phase6_tabpfn.py`). TabPFN predicts one target from a row of features, so a
+session is summarized by hand: club A's spec; the mean and sd of each monitor channel over the club
+A shots; the shot count; the monitor; the second club's spec change and channel means when there is
+one; and the candidate's spec change against club A (68 columns, NaN where absent). A single
+session gives TabPFN nothing to learn from (its rows share one spec), so its training table is
+simulated sessions from the tier's prior, one row per session (a random candidate and one of its
+query shots as the target), from `configs/experiments/phase6_tabpfn_{s,f}.yaml` (300,032 sessions
+per tier; a run with n rows uses the first n). One regressor per target, 8 estimators. Its full
+output (bin borders and logits) converts exactly into `Bars` (mean within 2e-5, NLL within 2e-6 for
+v2; mean within 1 mm and matching medians for the API's v4), so it is scored exactly as the PFN is,
+on the same held-out Phase 5 tasks: CRPS, NLL, coverage, and regret of the candidate with the
+highest predicted mean SG. NLL is comparable on Tier S only (Tier F's topped shots are a point mass
+the PFN models and TabPFN does not).
+
+**Models.** TabPFN-v2 and TabPFN-3.5 locally on MPS (weights in the user's cache, never in the
+repository); TabPFN-4 through Prior Labs' API (API-only at release, 2026-12-02), which uploads the
+tables and charges tokens per prediction (free server quotes, checked before every run; 10,000
+sessions cost about 14,000-18,000 tokens per target, 100,000 about 71,000-84,000, 300,000 about
+424,000-456,000). TabPFN-3.5 at 100,000 sessions ran out of GPU memory and was dropped once TabPFN-4
+was available.
+
+**Gate** (`scripts/phase6_gate.py`, runs/phase6_gate/gate.txt). Share of the best gain over club A;
+gap = regret minus the PFN's, strokes per shot, paired SE. TabPFN-4 on all 4096 Phase 5 tasks per
+tier (where the PFN's regret, 0.0125 and 0.0150, reproduces Phase 5); the screening runs of v2 and
+3.5 on the first 1024 (PFN 44% / 46% there).
+
+| Model | Sessions | Tasks | Share S / F | Gap S | Gap F | CRPS carry S / F (yd) |
+|---|---|---|---|---|---|---|
+| PFN (Phase 4, 100k steps) | ~2M in training | 4096 | 47% / 47% | | | 6.78 / 8.82 |
+| TabPFN-4 | 100,000 | 4096 | 43% / 41% | +0.0009 (0.0003) | +0.0018 (0.0005) | 6.76 / 8.79 |
+| TabPFN-4 | 10,000 | 4096 | 31% / 36% | +0.0039 (0.0005) | +0.0031 (0.0005) | 6.80 / 8.85 |
+| TabPFN-3.5 | 10,000 | 1024 | 24% / 26% | +0.0046 (0.0009) | +0.0053 (0.0013) | 6.92 / 8.91 |
+| TabPFN-v2 | 10,000 | 1024 | 18% / 19% | +0.0060 (0.0010) | +0.0073 (0.0014) | 6.95 / 9.06 |
+| Specs only (no-context network) | | 4096 | 35% / 34% | +0.0029 (0.0004) | +0.0037 (0.0005) | 25.26 / 25.11 |
+
+- Shot predictions are a tie: TabPFN-4 is within 0.5% of the PFN's CRPS (slightly better with
+  100,000 sessions) and its coverage is nominal. Earlier versions are within 2-3%; v2 is slightly
+  overconfident (80% coverage 0.77).
+- Club choice separates them. TabPFN improves with each version and with more sessions, and with
+  100,000 sessions TabPFN-4 passes the specs-only rule, but the PFN still leads by 0.0009 (S, 3 SE)
+  and 0.0018 (F, 3.6 SE) strokes per shot. Whether more sessions would close it is open: the
+  300,000-session rung (4.6M tokens) was not run.
+- The deficit is mostly data, not generality: ten times the sessions took TabPFN-4 from 31-36% to
+  41-43%. The encoding also handicaps it: one candidate and one shot per session, where the PFN
+  trains on all four candidates with 16 shots each, and hand-picked summaries where the PFN reads
+  every swing. Tokens spent on Phase 6: about 1.9M, all simulated data.
+
+**Decision.** Go as a comparison arm: TabPFN is a strong, independent check that the PFN's
+inference is sound, on Tier F too, where no exact reference exists. No-go as a replacement. Even
+at equal accuracy the PFN has learned the simulator once, in its weights, and answers from a
+golfer's swings alone in one local forward pass; TabPFN has to be sent a 100,000-session table with
+every request (tokens, uploads, API terms and a hosted model that can change), and TabPFN-3.5's
+license is non-commercial and forbids using its outputs to train a competing model. The value is in
+the simulator, the framing and the evaluation; the custom network is how that value is delivered
+cheaply.
+
+## Future work
+
+**How much session does a fitting need?** Phase 5 measures what a 10-25 shot session can show:
+even exact inference captures under half of the available gain, because one club's shots say
+little about how the golfer adapts to another. The open question is how that share grows with the
+session, and which session design buys it fastest:
+- more shots with club A (10 to a few hundred);
+- a second club in the context that differs deliberately from club A, rather than a candidate-sized
+  change (Phase 3 found the prior's second clubs too close to tell);
+- a few shots with each candidate, as a fitter would ask for.
+The measure is regret, or the share of the best gain over club A, against shots, with the truth
+and paired differences of Phase 5. Tier S's exact posterior can answer it without retraining; the
+PFN needs training on the larger contexts first (it has only seen 10-25 shots). The result would
+be a session size per question ("how many swings to tell a 0.5 deg loft change apart"), which is
+useful without real data, and real crossover data would check it.
+
 ## Phases
 
 | Phase | Scope | Gate |

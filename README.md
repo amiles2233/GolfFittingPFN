@@ -29,8 +29,8 @@ uv run pytest
 ## Status
 
 Phases 1 (simulator), 2 (strokes gained, flight emulator, task generator, ingestion schema), 3
-(PyMC reference posterior on Tier S), 4 (the PFN) and 5 (evaluation) done. Next is Phase 6: the
-TabPFN license read and a feasibility spike.
+(PyMC reference posterior on Tier S), 4 (the PFN), 5 (evaluation) and 6 (comparison with TabPFN,
+an optional dependency) done. Results and open questions are in `docs/design.md`.
 
 ```bash
 uv run python scripts/phase1_gate.py
