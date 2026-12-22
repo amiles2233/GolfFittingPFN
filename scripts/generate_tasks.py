@@ -15,9 +15,12 @@ def main() -> None:
     parser.add_argument("experiment", type=Path)
     parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 4))
     parser.add_argument("--shards", type=int, help="override the experiment's shard count")
+    parser.add_argument("--shift", help="a prior shift from configs/shifts/")
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
-    run, rate = generate(args.experiment, args.workers, args.shards, overwrite=args.overwrite)
+    run, rate = generate(
+        args.experiment, args.workers, args.shards, overwrite=args.overwrite, shift=args.shift
+    )
     print(f"{rate:.0f} tasks/s with {args.workers} workers; written to {run}")
 
 

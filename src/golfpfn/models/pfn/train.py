@@ -189,6 +189,9 @@ def train(experiment: Path, name: str | None = None, overwrite: bool = False) ->
             log.flush()
             print(f"step {step + 1:6d}  train {running:.4f}  valid {record['valid_nll']:.4f}  "
                   f"{record['seconds']:.0f} s", flush=True)  # fmt: skip
+            every = int(settings.get("checkpoint_every", 0))
+            if every and (step + 1) % every == 0:
+                trained.save(run / f"step{step + 1:06d}.pt", {"step": step + 1})
             if record["valid_nll"] < best:
                 best = record["valid_nll"]
                 trained.save(run / "best.pt", {"step": step + 1, "valid_nll": best})

@@ -106,8 +106,8 @@ class Bars:
         b, width, left, right = self._parts()
         shape = torch.broadcast_shapes(logits.shape[:-1], y.shape)
         p, p_atom = self._split(logits, log=False)
-        p = p.expand(*shape, self.n_bins)
         below = torch.cumsum(p, -1) - p  # mass of bins below each bin
+        p, below = p.expand(*shape, self.n_bins), below.expand(*shape, self.n_bins)  # views
         y, i = self._bins(y, shape)
         p_i, below_i = p.gather(-1, i[..., None])[..., 0], below.gather(-1, i[..., None])[..., 0]
         frac = ((y - b[i]) / width[i]).clamp(0, 1)

@@ -1,0 +1,6 @@
+# Prior shift: golfers differ twice as much in how they adapt to a new club as the prior assumes.
+description: Adaptation coefficients twice as spread out
+source_id: own-judgment
+confidence: guess
+edits:
+  - {file: prior/adaptation.yaml, path: "*", op: mul_sd, value: 2.0}

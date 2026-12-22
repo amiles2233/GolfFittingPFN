@@ -29,7 +29,8 @@ uv run pytest
 ## Status
 
 Phases 1 (simulator), 2 (strokes gained, flight emulator, task generator, ingestion schema), 3
-(PyMC reference posterior on Tier S) and 4 (the PFN) done. Next is Phase 5: evaluation.
+(PyMC reference posterior on Tier S), 4 (the PFN) and 5 (evaluation) done. Next is Phase 6: the
+TabPFN license read and a feasibility spike.
 
 ```bash
 uv run python scripts/phase1_gate.py
@@ -69,3 +70,17 @@ uv run python scripts/phase4_gate.py
 train the PFN and its no-context baseline on each tier (Tier S about 15 minutes on MPS, Tier F
 about an hour) and compare them with the club-A-unchanged baseline and, on Tier S, the Phase 3
 reference posterior. Results go to `runs/phase4_gate/`.
+
+```bash
+uv run python scripts/train_pfn.py configs/experiments/phase4_tier_s.yaml --steps 100000 --checkpoint-every 10000 --name phase4_tier_s-long
+uv run python scripts/train_pfn.py configs/experiments/phase4_tier_f.yaml --steps 100000 --checkpoint-every 10000 --name phase4_tier_f-long
+uv run python scripts/generate_tasks.py configs/experiments/phase5_reference.yaml
+uv run python scripts/generate_tasks.py configs/experiments/phase5_tier_s.yaml
+uv run python scripts/generate_tasks.py configs/experiments/phase5_tier_s.yaml --shift adaptation_wide
+uv run python scripts/phase5_gate.py
+```
+
+train the longer PFNs Phase 5 evaluates (about 50 minutes and 3.3 hours), generate the evaluation
+sets (each with every candidate's true expected strokes gained; repeat for Tier F and for each
+shift in `configs/shifts/`) and write one report per set, with calibration, CRPS, recommendation
+regret and, on Tier S, the comparison with the exact reference posterior, to `runs/phase5_gate/`.

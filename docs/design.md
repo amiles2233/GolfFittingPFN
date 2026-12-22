@@ -221,7 +221,10 @@ of 4 chains; runs/phase3_sbc-seed20261222/gate.txt and plots/):
   all (single club contexts, and second clubs too close to tell).
 - Candidate gains: the posterior mean expected-SG gain over club A has sd 0.022 against 0.066 for
   the true gain (which includes reference-shot noise), correlation 0.20. Most of what separates
-  candidates is the adaptation coefficients, which the context does not identify.
+  candidates is the adaptation coefficients, which the context does not identify. Superseded in
+  Phase 5: the 64-shot `expected_sg` used here as the truth is off from each candidate's true value
+  by sd 0.05-0.08 strokes, larger than the real differences between candidates, so this
+  correlation mostly measures noise. See "Evaluation (Phase 5)".
 
 ## The PFN (Phase 4)
 
@@ -274,14 +277,71 @@ target, held-out tasks, candidates other than club A:
 
 ## Evaluation (Phase 5)
 
-- Calibration: PIT histograms and central-interval coverage against simulated truth, per target.
-- CRPS: PFN and PyMC each against truth, plus the Cramér distance between the two predictive
-  CDFs per task on Tier S.
-- Regret: K candidate specs per test golfer; true E[SG] by large-N Monte Carlo from true latents
-  with its standard error, so near-ties are not counted as errors. Baselines: keep club A,
-  population-optimal spec, PyMC pick (Tier S), oracle.
-- Shift: train on the base prior; test on shifted population, shifted adaptation coefficients,
-  shifted physics, and an unseen noise level.
+**Truth** (`tasks/generator.py`, `Experiment.truth_shots`). Evaluation sets carry each candidate's
+expected strokes gained for the golfer, from 4096 shots per candidate drawn from a second generator
+seeded from the shard generator's state, so the rest of the task is bitwise the same as without
+them. The shots reuse the same random draws for every candidate (common random numbers): each
+average is still unbiased, and the standard error of a difference between two candidates drops to
+about 0.001 strokes, against a true spread of candidate gains of 0.037 (Tier S) and 0.048 (Tier F).
+The truth lays the hole out from these shots' own averages (A-096): the 64 reference shots the
+training targets use put each candidate's pin and aim off by its own sampling noise, which moved a
+candidate's 64-shot `expected_sg` from its true value by sd 0.05-0.08 strokes.
+
+**Scores** (`eval/scores.py`). CRPS of the binned predictive, exact on a grid where its CDF is
+linear (refined in the half-normal tails), and of a sample by sorting. The Cramér distance between
+the PFN's predictive and the reference posterior's sample is mean CRPS over the sample minus the
+sample's spread; the sample's own noise inflates it by the integrated variance of its ECDF, which
+two halves of the posterior draws estimate and which is subtracted. PIT is randomized at an atom.
+Tests check each against brute-force integration and a closed-form Gaussian.
+
+**Regret** (`eval/regret.py`). Per task, true expected SG of the best of the four candidates minus
+that of the pick. Rules: the PFN (highest predicted mean SG), keep club A, the no-context network
+(the best club for the population given only the specs), a random candidate and, on the 256 Phase 3
+tasks, the exact reference posterior, with its expected SG from its predictive (the training
+targets' 64-shot layout) and from the ideal layout. Differences between rules are paired over
+tasks. A task is clear when its best candidate leads the next by more than 2 Monte Carlo SE (82-89%
+of tasks).
+
+**Prior shift** (`eval/shift.py`, `configs/shifts/`). The simulator is run on a temporary copy of
+the configs with a few edits; the PFN is not retrained. Shifts: golfers 8 handicap strokes weaker;
+every adaptation coefficient's mean up one prior sd; every adaptation sd doubled; face restitution
+0.02 lower; every monitor error doubled. The sizes are judgment calls.
+
+**Gate** (`scripts/phase5_gate.py`; one report per set in runs/phase5_gate/<set>/report.md, summary
+in runs/phase5_gate/gate.txt). The 100,000-step checkpoints (`phase4_tier_*-long`), 4096 held-out
+tasks per set. Regret in strokes per shot (SE about 0.0005); "captured" is the PFN's share of the
+best available gain over club A.
+
+| Set | Regret PFN | keep club A | best for population | captured | 80% coverage carry / SG |
+|---|---|---|---|---|---|
+| S base | 0.0125 | 0.0237 | 0.0154 | 47% | 0.801 / 0.804 |
+| F base | 0.0150 | 0.0283 | 0.0187 | 47% | 0.807 / 0.800 |
+| F weaker golfers | 0.0166 | 0.0312 | 0.0203 | 47% | 0.801 / 0.798 |
+| F adaptation offset | 0.0167 | 0.0399 | 0.0239 | 58% | 0.792 / 0.798 |
+| F adaptation wide | 0.0373 | 0.0476 | 0.0420 | 21% | 0.771 / 0.794 |
+| F lower restitution | 0.0149 | 0.0280 | 0.0185 | 47% | 0.816 / 0.802 |
+| F noisy monitors | 0.0149 | 0.0283 | 0.0187 | 47% | 0.844 / 0.806 |
+
+Tier S's shifts move the same way (runs/phase5_gate/gate.txt).
+
+- Calibration holds on the base prior: 50/80/95% coverage within 0.008 of nominal for every target,
+  and 80% coverage within 0.015 in every stratum (club kind, context size, one or two clubs,
+  monitor, sex), except Tier F golfers under handicap 5 (0.81-0.83: intervals a little wide) and
+  over 25 (lateral 0.79).
+- The PFN beats the best-for-population pick by 0.0029 (S) and 0.0037 (F) strokes per shot, paired
+  SE 0.0005. For drivers the specs alone gain nothing over keeping club A; the session gives the
+  PFN 34% of the available gain. For irons the specs give 41-45% and the session adds 5-9 points.
+- Against the exact posterior (256 tasks): regret 0.0138 (PFN), 0.0127 (reference posterior),
+  0.0121 (reference, ideal layout); the reference is ahead by 0.0011 (paired SE 0.0009). Even exact
+  inference captures under half the available gain: the session does not identify how the golfer
+  adapts to a new club. Cramér distance to the reference predictive, noise-corrected: carry 0.05 yd
+  for the PFN, 0.23 for club A unchanged, 16.9 for no context.
+- Shifts: wider adaptation than the prior allows is the one that hurts, doubling regret and
+  dropping carry coverage to 0.77, because the gains it creates are in the part the session cannot
+  see. Noisier monitors widen the PFN's intervals (it reads monitor error as shot scatter) without
+  changing its picks. Weaker golfers and lower restitution leave calibration and regret near base.
+- The predicted gain over club A is shrunk: sd 0.021-0.024 against a true 0.037-0.048, correlation
+  0.49-0.52. That is what a posterior mean should do when most of the gain is unidentified.
 
 ## Phases
 

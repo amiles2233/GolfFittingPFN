@@ -1,3 +1,4 @@
+import dataclasses
 from dataclasses import fields
 from pathlib import Path
 
@@ -39,6 +40,7 @@ def identical(a: TaskBatch, b: TaskBatch) -> bool:
         if x.is_floating_point()
         else torch.equal(x, y)
         for x, y in ((getattr(a, f.name), getattr(b, f.name)) for f in fields(TaskBatch))
+        if x is not None or y is not None
     )
 
 
@@ -123,3 +125,35 @@ def test_save_and_load_round_trip(batch, tmp_path):
     batch.save(tmp_path / "b.pt")
     again = TaskBatch.load(tmp_path / "b.pt")
     assert identical(batch, again)
+
+
+def test_truth_shots_leave_the_task_unchanged_and_tie_identical_clubs(task_generator, batch):
+    """Evaluation truth comes from its own generator, so the rest of the task is the same; and
+    the truth shots are paired across candidates, so a candidate identical to club A ties it."""
+    exp = dataclasses.replace(task_generator.experiment, truth_shots=512)
+    with_truth = dataclasses.replace(task_generator, experiment=exp).shard(0)
+    stripped = dataclasses.replace(with_truth, true_sg=None, true_sg_diff_se=None)
+    assert identical(stripped, batch)
+    assert with_truth.true_sg.shape == batch.expected_sg.shape
+    se = with_truth.true_sg_diff_se
+    assert se.shape == (batch.n, exp.candidates, exp.candidates)
+    assert torch.equal(se, se.transpose(1, 2)) and (se.diagonal(dim1=1, dim2=2) == 0).all()
+    same = (batch.query == batch.query[:, :1]).all(-1)[:, 1:]
+    assert same.any()
+    gap = with_truth.true_sg[:, 1:] - with_truth.true_sg[:, :1]
+    # Exact up to rounding: Tier F's ODE fallback integrates the whole batch together.
+    assert gap[same].abs().max() < 1e-8 and se[:, 0, 1:][same].max() < 1e-8
+    # Paired shots make a difference precise: at 512 unpaired shots per club its SE would be
+    # about 0.03 strokes, as large as the spread of the true gains themselves.
+    assert se[:, 0, 1:][~same].median() < 0.15 * gap[~same].std()
+
+
+def test_every_shift_applies_and_changes_the_simulator():
+    from golfpfn.eval.shift import load_shift, shift_names, shifted_configs
+
+    names = shift_names()
+    assert {"adaptation_offset", "adaptation_wide", "noisy_monitors"} <= set(names)
+    for name in names:
+        assert load_shift(name)["description"]
+        with shifted_configs(name) as configs:
+            assert (configs / "physics" / "aero.yaml").exists()

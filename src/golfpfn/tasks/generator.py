@@ -8,9 +8,16 @@ strokes gained on a template hole laid out from the golfer's own averages.
 
 Every random draw in a shard comes from one generator, make_generator(seed, shard), so a shard is
 determined by the experiment config, the tier, the configs it loads and (seed, shard).
+
+Evaluation sets (truth_shots > 0) also get each candidate's expected strokes gained from many
+more shots, drawn from a second generator seeded from the first one's state, so the rest of the
+task is the same as without them. The truth shots reuse the same random draws for every candidate
+(common random numbers): each candidate's average is still unbiased, and the difference between
+two candidates, which is what a recommendation turns on, is far less noisy.
 """
 
 import dataclasses
+import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -73,6 +80,8 @@ class Experiment:
     reference: dict[str, int | str] | None = None
     # Settings for training a PFN on these tasks (models/pfn/train.py).
     training: dict[str, int | float | str | bool] | None = None
+    # Evaluation sets: shots per candidate behind true_sg (0 for none).
+    truth_shots: int = 0
 
     @classmethod
     def load(cls, path: Path) -> "Experiment":
@@ -144,9 +153,17 @@ class Generator:
     gaussian: GaussianPopulation | None = None  # Tier S golfers
 
     @classmethod
-    def load(cls, experiment: Path, config_dir: Path = CONFIG_DIR) -> "Generator":
+    def load(
+        cls, experiment: Path, config_dir: Path = CONFIG_DIR, shift: str | None = None
+    ) -> "Generator":
+        """With `shift`, the configs are first changed by configs/shifts/<shift>.yaml."""
         exp = Experiment.load(experiment)
-        return cls.build(exp, Tier.load(exp.tier, config_dir / "tasks"), config_dir)
+        if shift is None:
+            return cls.build(exp, Tier.load(exp.tier, config_dir / "tasks"), config_dir)
+        from golfpfn.eval.shift import shifted_configs
+
+        with shifted_configs(shift, config_dir) as shifted:
+            return cls.build(exp, Tier.load(exp.tier, shifted / "tasks"), shifted)
 
     @classmethod
     def build(cls, exp: Experiment, tier: Tier, config_dir: Path = CONFIG_DIR) -> "Generator":
@@ -199,21 +216,73 @@ class Generator:
             outcome.append(torch.stack([f.carry, f.total, f.lateral, f.total_lateral], dim=-1))
         outcome = torch.stack(outcome, dim=1)  # (m, c, q + n_ref, 4)
         mean = outcome[:, :, q:].mean(2)  # the golfer's averages with each club
-        total, total_lateral = outcome[..., 1], outcome[..., 3]
-        across = total_lateral + self.holes.aim(mean[..., 3])[..., None]
         if slot == "driver":
             pick = torch.randint(len(self.holes.driver_multiple), (m,), generator=g)
             hole = self.holes.driver_multiple[pick] * mean[:, 0, 1]
-            sg = self.holes.tee_shot(hole[:, None, None], total, across)
             pin = torch.full((m, len(candidates)), torch.nan, dtype=torch.float64)
         else:
             hole = torch.full((m,), torch.nan, dtype=torch.float64)
             pin = mean[..., 1]
-            start = pin if self.holes.iron_distance_credit else pin[:, :1].expand_as(pin)
-            sg = self.holes.approach(start[..., None], pin[..., None], total, across)
+        sg = self.score(slot, outcome[..., 1], outcome[..., 3], mean, hole, pin)
         targets = torch.cat([outcome, sg[..., None]], dim=-1)
         assert targets.shape[-1] == len(TARGETS)
         return targets, sg, mean, hole, pin
+
+    def score(
+        self,
+        slot: str,
+        total: torch.Tensor,
+        total_lateral: torch.Tensor,
+        mean: torch.Tensor,
+        hole: torch.Tensor,
+        pin: torch.Tensor,
+    ) -> torch.Tensor:
+        """Strokes gained of shots (m, c, s) on the task's layout: the hole (m,) for drivers, the
+        pins (m, c) for irons, and the aim from the golfer's averages (m, c, 4)."""
+        across = total_lateral + self.holes.aim(mean[..., 3])[..., None]
+        if slot == "driver":
+            return self.holes.tee_shot(hole[:, None, None], total, across)
+        start = pin if self.holes.iron_distance_credit else pin[:, :1].expand_as(pin)
+        return self.holes.approach(start[..., None], pin[..., None], total, across)
+
+    def truth(
+        self,
+        golfers: Golfers,
+        slot: str,
+        candidates: list[ClubSpec],
+        layout: tuple[torch.Tensor, torch.Tensor, torch.Tensor],
+        g: torch.Generator,
+        chunk: int = 1024,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Expected strokes gained (m, c) over truth_shots shots per candidate, and the standard
+        error of each pairwise difference (m, c, c).
+
+        Every candidate gets the same random draws, and the layout (the aim with each club, the
+        iron pins, the driver hole's length) is taken from these shots' own averages instead of
+        the 64 reference shots', so the truth does not carry their noise: a candidate identical
+        to club A ties with it exactly. `layout` is the task's (mean, hole, pin)."""
+        n = self.experiment.truth_shots
+        parts = []
+        done = 0
+        while done < n:
+            size = min(chunk, n - done)
+            state = g.get_state()
+            outcome = []
+            for club in candidates:
+                g.set_state(state)
+                f = self.sim.swing(golfers, slot, size, g, club).flight
+                outcome.append(torch.stack([f.total, f.total_lateral], dim=-1))
+            parts.append(torch.stack(outcome, dim=1))  # (m, c, size, 2)
+            done += size
+        shots = torch.cat(parts, dim=2)
+        ref_mean, hole, _ = layout
+        mean = torch.zeros_like(ref_mean)
+        mean[..., 1], mean[..., 3] = shots[..., 0].mean(-1), shots[..., 1].mean(-1)
+        hole = hole * mean[:, 0, 1] / ref_mean[:, 0, 1]  # the same multiple of club A's average
+        pin = mean[..., 1] if slot != "driver" else torch.full_like(mean[..., 1], torch.nan)
+        sg = self.score(slot, shots[..., 0], shots[..., 1], mean, hole, pin)  # (m, c, n)
+        diff = sg[:, :, None] - sg[:, None, :]
+        return sg.mean(-1), diff.std(-1) / n**0.5
 
     def _slot(self, slot: str, m: int, g: torch.Generator) -> TaskBatch:
         exp, sim = self.experiment, self.sim
@@ -274,6 +343,13 @@ class Generator:
         # Queries: true outcomes of fresh shots with each candidate, and their strokes gained.
         targets, sg, mean, hole, pin = self.queries(golfers, slot, candidates, g)
         q = exp.query_shots
+        true_sg = true_sg_diff_se = None
+        if exp.truth_shots:
+            digest = hashlib.sha256(g.get_state().numpy().tobytes()).digest()
+            g_truth = torch.Generator().manual_seed(int.from_bytes(digest[:8], "little") >> 1)
+            true_sg, true_sg_diff_se = self.truth(
+                golfers, slot, candidates, (mean, hole, pin), g_truth
+            )
 
         return TaskBatch(
             context=context,
@@ -290,4 +366,6 @@ class Generator:
             hole_length=hole,
             pin=pin,
             latent=latents(golfers, sim.population.base_shot_sd(), kind),
+            true_sg=true_sg,
+            true_sg_diff_se=true_sg_diff_se,
         )

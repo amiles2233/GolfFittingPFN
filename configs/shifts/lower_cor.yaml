@@ -1,0 +1,8 @@
+# Prior shift in the physics: face restitution 0.02 lower for drivers and irons, about 1-2% less
+# ball speed at the same club speed. Impact only, so the flight emulator still applies.
+description: Coefficient of restitution 0.02 lower
+source_id: own-judgment
+confidence: guess
+edits:
+  - {file: physics/impact.yaml, path: cor_driver.value, op: add, value: -0.02}
+  - {file: physics/impact.yaml, path: cor_iron.value, op: add, value: -0.02}

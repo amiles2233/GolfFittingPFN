@@ -460,6 +460,16 @@ def query_clubs(query: torch.Tensor, catalogue: dict[str, ClubSpec]) -> tuple[st
     return slot, clubs
 
 
+def golfers_from_latent(generator: Any, latent: torch.Tensor):
+    """Tier S golfers (one per row of latent draws), as the generator simulates them."""
+    gaussian = generator.gaussian
+    n_golfer = len(GOLFER)
+    names = tuple(gaussian.full.adaptation)
+    adaptation = {name: latent[:, n_golfer + 1 + j] for j, name in enumerate(names)}
+    golfers = gaussian.golfers(latent[:, :n_golfer], latent[:, n_golfer], adaptation)
+    return dataclasses.replace(golfers, fat_speed_log_per_height=0.0)
+
+
 def predictive(
     generator: Any, latent: torch.Tensor, query: torch.Tensor, g: torch.Generator
 ) -> dict[str, torch.Tensor]:
@@ -469,12 +479,7 @@ def predictive(
     Returns per draw: `targets` (n, c, query_shots, TARGETS) for fresh shots, `reference_mean`
     (n, c, 4) and `expected_sg` (n, c) over the reference shots, as the generator defines them.
     """
-    gaussian = generator.gaussian
-    n_golfer = len(GOLFER)
-    names = tuple(gaussian.full.adaptation)
-    adaptation = {name: latent[:, n_golfer + 1 + j] for j, name in enumerate(names)}
-    golfers = gaussian.golfers(latent[:, :n_golfer], latent[:, n_golfer], adaptation)
-    golfers = dataclasses.replace(golfers, fat_speed_log_per_height=0.0)
+    golfers = golfers_from_latent(generator, latent)
     slot, clubs = query_clubs(query, generator.sim.catalogue)
     targets, sg, mean, _, _ = generator.queries(golfers, slot, clubs, g)
     q = generator.experiment.query_shots

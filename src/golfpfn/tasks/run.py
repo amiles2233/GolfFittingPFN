@@ -13,10 +13,10 @@ from golfpfn.tasks.generator import Generator
 _GENERATOR: Generator | None = None
 
 
-def _init(experiment: str) -> None:
+def _init(experiment: str, shift: str | None) -> None:
     global _GENERATOR
     torch.set_num_threads(1)
-    _GENERATOR = Generator.load(Path(experiment))
+    _GENERATOR = Generator.load(Path(experiment), shift=shift)
 
 
 def _shard(args: tuple[int, str]) -> tuple[int, float]:
@@ -33,11 +33,13 @@ def generate(
     shards: int | None = None,
     name: str | None = None,
     overwrite: bool = False,
+    shift: str | None = None,
 ) -> tuple[Path, float]:
     """Write every shard; return the run directory and tasks per second of wall time.
 
     Each worker runs one thread. Shards are independent, so the output does not depend on the
-    number of workers.
+    number of workers. With `shift`, the simulator runs on configs changed by
+    configs/shifts/<shift>.yaml (eval/shift.py).
     """
     exp = Generator.load(experiment).experiment
     shards = shards or exp.shards
@@ -47,15 +49,17 @@ def generate(
         "seed": exp.seed,
         "shards": shards,
         "tasks_per_shard": exp.tasks_per_shard,
+        "shift": shift,
         "physics_hash": physics_hash(),
         "surrogate_hash": file_hash(WEIGHTS) if WEIGHTS.exists() else None,
     }
-    run = start_run(name or f"{experiment.stem}-seed{exp.seed}", info, overwrite=overwrite)
+    default = f"{experiment.stem}-seed{exp.seed}" + (f"-{shift}" if shift else "")
+    run = start_run(name or default, info, overwrite=overwrite)
     out = run / "tasks"
     out.mkdir()
     t0 = time.perf_counter()
     context = mp.get_context("spawn")
-    with context.Pool(workers, initializer=_init, initargs=(str(experiment),)) as pool:
+    with context.Pool(workers, initializer=_init, initargs=(str(experiment), shift)) as pool:
         list(pool.imap_unordered(_shard, [(s, str(out)) for s in range(shards)]))
     return run, shards * exp.tasks_per_shard / (time.perf_counter() - t0)
 

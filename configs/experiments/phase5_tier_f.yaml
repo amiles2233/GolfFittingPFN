@@ -1,0 +1,14 @@
+# Phase 5: held-out evaluation tasks for the Tier F PFN, with each candidate's true expected
+# strokes gained from 4096 shots (common random numbers across candidates). Task settings as
+# phase4_tier_f; a new seed. Prior shifts: scripts/generate_tasks.py --shift <name>.
+tier: tier_f
+seed: 20261226
+tasks_per_shard: 64
+shards: 64
+slots: {driver: 0.4, 4i: 0.1, 5i: 0.1, 6i: 0.1, 7i: 0.1, 8i: 0.1, 9i: 0.1}
+context_shots: [10, 25]
+p_two_clubs: 0.2
+candidates: 4
+query_shots: 16
+reference_shots: 64
+truth_shots: 4096

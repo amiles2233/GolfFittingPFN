@@ -1,0 +1,14 @@
+# Phase 5: the Phase 3 reference tasks again (phase3_sbc, same seed, so the same tasks), now with
+# each candidate's true expected strokes gained from 4096 shots, to score the reference posterior's
+# recommendations against the PFN's.
+tier: tier_s
+seed: 20261222
+tasks_per_shard: 32
+shards: 8
+slots: {driver: 0.4, 4i: 0.1, 5i: 0.1, 6i: 0.1, 7i: 0.1, 8i: 0.1, 9i: 0.1}
+context_shots: [10, 25]
+p_two_clubs: 0.2
+candidates: 4
+query_shots: 16
+reference_shots: 64
+truth_shots: 4096

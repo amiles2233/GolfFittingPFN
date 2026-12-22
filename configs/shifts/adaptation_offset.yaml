@@ -1,0 +1,7 @@
+# Prior shift on the part a one-club session cannot identify: every adaptation coefficient's mean
+# moves by one prior sd (in the positive direction, whatever that means for each).
+description: Adaptation coefficients' means one prior sd higher
+source_id: own-judgment
+confidence: guess
+edits:
+  - {file: prior/adaptation.yaml, path: "*", op: add_sd, value: 1.0}

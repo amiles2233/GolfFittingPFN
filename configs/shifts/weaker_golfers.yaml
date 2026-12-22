@@ -1,0 +1,7 @@
+# Prior shift: the fitting population is weaker than the prior assumes. Average handicap 8 strokes
+# higher for men and women; everything that depends on handicap follows. src/golfpfn/eval/shift.py.
+description: Weaker golfers, average handicap 8 strokes higher
+source_id: own-judgment
+confidence: guess
+edits:
+  - {file: prior/skills.yaml, path: handicap_mean.values.*, op: add, value: 8}

@@ -1,0 +1,8 @@
+# Prior shift: every monitor's per-shot and per-session errors twice what the prior assumes.
+description: Monitor errors doubled
+source_id: own-judgment
+confidence: guess
+edits:
+  - {file: monitors/camera.yaml, path: "channels.*.*.value", op: mul, value: 2.0}
+  - {file: monitors/radar.yaml, path: "channels.*.*.value", op: mul, value: 2.0}
+  - {file: monitors/ball_only.yaml, path: "channels.*.*.value", op: mul, value: 2.0}

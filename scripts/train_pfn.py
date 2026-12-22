@@ -17,15 +17,18 @@ def main() -> None:
     parser.add_argument("experiment", type=Path)
     parser.add_argument("--no-context", action="store_true", help="the no-context baseline")
     parser.add_argument("--steps", type=int, help="override the number of steps")
+    parser.add_argument("--checkpoint-every", type=int, help="also save every this many steps")
     parser.add_argument("--name", help="run name; default the experiment's stem")
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
     experiment = args.experiment
     raw = yaml.safe_load(experiment.read_text())
-    if args.no_context or args.steps:
+    if args.no_context or args.steps or args.checkpoint_every:
         raw["training"]["no_context"] = args.no_context
         if args.steps:
             raw["training"]["steps"] = args.steps
+        if args.checkpoint_every:
+            raw["training"]["checkpoint_every"] = args.checkpoint_every
         name = args.name or experiment.stem + ("-nocontext" if args.no_context else "")
         experiment = Path("runs") / f".{name}.yaml"
         experiment.parent.mkdir(exist_ok=True)
