@@ -375,11 +375,13 @@ was available.
 **Gate** (`scripts/phase6_gate.py`, runs/phase6_gate/gate.txt). Share of the best gain over club A;
 gap = regret minus the PFN's, strokes per shot, paired SE. TabPFN-4 on all 4096 Phase 5 tasks per
 tier (where the PFN's regret, 0.0125 and 0.0150, reproduces Phase 5); the screening runs of v2 and
-3.5 on the first 1024 (PFN 44% / 46% there).
+3.5 on the first 1024 (PFN 44% / 46% there). The PFN's checkpoints are `best.pt` of the 100,000-step
+runs, saved at step 97,000 (S) and 96,000 (F); every step is a new shard of 64 simulated sessions, so
+the PFN had seen 6.21M (S) and 6.14M (F) sessions, 62 times TabPFN-4's largest table.
 
 | Model | Sessions | Tasks | Share S / F | Gap S | Gap F | CRPS carry S / F (yd) |
 |---|---|---|---|---|---|---|
-| PFN (Phase 4, 100k steps) | ~2M in training | 4096 | 47% / 47% | | | 6.78 / 8.82 |
+| PFN (`phase4_tier_*-long/best.pt`) | 6.2M / 6.1M in training | 4096 | 47% / 47% | | | 6.78 / 8.82 |
 | TabPFN-4 | 100,000 | 4096 | 43% / 41% | +0.0009 (0.0003) | +0.0018 (0.0005) | 6.76 / 8.79 |
 | TabPFN-4 | 10,000 | 4096 | 31% / 36% | +0.0039 (0.0005) | +0.0031 (0.0005) | 6.80 / 8.85 |
 | TabPFN-3.5 | 10,000 | 1024 | 24% / 26% | +0.0046 (0.0009) | +0.0053 (0.0013) | 6.92 / 8.91 |

@@ -6,6 +6,67 @@ Given 10–25 swings with one club, predict the same golfer's shot distribution 
 club spec. The model is a transformer trained on synthetic fitting sessions drawn from a causal
 simulator of golfer, club, impact, ball flight and launch-monitor noise.
 
+## Results
+
+**Every result here is on simulated golfers.** Sessions and their true outcomes come from this
+repository's own simulator; no real golfer's data has been used. The results show that the network
+does Bayesian inference correctly under that simulator, not that its recommendations are right for
+real players. Details and every number's source: `docs/design.md`, sections Phase 3 to Phase 6.
+
+**Setup of the test.** Each held-out session is 10–25 shots with club A and four candidate clubs
+(one of them club A). The truth for each candidate is the golfer's expected strokes gained over
+4,096 simulated shots. Two priors: Tier S, simple enough for an exact posterior, and Tier F, the full
+simulator. 4,096 held-out sessions per tier.
+
+**Calibration.** The predicted distributions are honest: 50%, 80% and 95% intervals contain the
+true outcome within 0.008 of those rates, for carry, total, lateral, total lateral and per-shot
+strokes gained, on both tiers. In every subgroup (driver or irons, context size, one or two clubs,
+monitor type, sex) 80% coverage is within 0.015, except Tier F golfers under handicap 5 (0.81–0.83)
+and lateral for handicaps over 25 (0.79).
+
+**Against the exact posterior** (Tier S, 256 sessions; PyMC/NUTS, itself checked by
+simulation-based calibration). The network is close to exact inference: the Cramér distance between
+its carry prediction and the exact posterior's is 0.05 yd, and its club picks cost 0.0011 strokes per
+shot more than the exact posterior's (SE 0.0009). Exact inference itself captures under half of the
+available gain, because a session with one club says little about how the golfer adapts to another.
+
+**Picking a club.** Share of the best available gain over keeping club A, and regret in strokes per
+shot (SE about 0.0005):
+
+| Rule | Tier S | Tier F |
+|---|---|---|
+| PFN | 47% (0.0125) | 47% (0.0150) |
+| Best club for the population, from the specs alone | 35% (0.0154) | 34% (0.0187) |
+| Keep club A | 0% (0.0237) | 0% (0.0283) |
+
+**Against TabPFN** (a general tabular foundation model given the same simulator's sessions as a
+table; `docs/design.md`, Phase 6). Share of the best gain; gap = TabPFN's regret minus the PFN's,
+strokes per shot, paired over sessions (SE). The PFN learned from 6.2M (Tier S) and 6.1M (Tier F)
+simulated sessions in training; TabPFN is given its sessions at prediction time.
+
+| Model | Sessions given | Sessions scored | Share S / F | Gap S | Gap F |
+|---|---|---|---|---|---|
+| PFN | (6.2M / 6.1M in training) | 4,096 | 47% / 47% | | |
+| TabPFN-4 (API) | 100,000 | 4,096 | 43% / 41% | 0.0009 (0.0003) | 0.0018 (0.0005) |
+| TabPFN-4 (API) | 10,000 | 4,096 | 31% / 36% | 0.0039 (0.0005) | 0.0031 (0.0005) |
+| TabPFN-3.5 | 10,000 | 1,024 | 24% / 26% | 0.0046 (0.0009) | 0.0053 (0.0013) |
+| TabPFN-v2 | 10,000 | 1,024 | 18% / 19% | 0.0060 (0.0010) | 0.0073 (0.0014) |
+
+On predicting the shots themselves the two tie (CRPS within 0.5% for TabPFN-4). On picking the club
+the PFN leads; TabPFN closes most of the gap as it is given more sessions.
+
+**Limits.**
+- No real data. The simulator's assumptions (`docs/assumptions.md`) are sourced where possible, but
+  many are judgment calls, and how golfers adapt to a new club has almost no published data.
+- Recommendations are sensitive to that adaptation prior: if golfers adapt twice as variably as
+  assumed (Tier F), the PFN's share of the best gain falls from 47% to 21%.
+- The stakes are small: candidates differ from club A by a degree or two of loft and a few grams,
+  and the best available gain over club A averages 0.024 (Tier S) and 0.028 (Tier F) strokes per
+  shot.
+- Known physics gaps against published data, among them long irons carrying 4–5 yd short of tour
+  numbers and drives rolling too far (`docs/design.md`, "Known gaps").
+- Scope: driver and irons only; one ball, no wind, sea level; right-handed (left-handers mirrored).
+
 ## Setup
 
 ```bash
@@ -84,3 +145,25 @@ train the longer PFNs Phase 5 evaluates (about 50 minutes and 3.3 hours), genera
 sets (each with every candidate's true expected strokes gained; repeat for Tier F and for each
 shift in `configs/shifts/`) and write one report per set, with calibration, CRPS, recommendation
 regret and, on Tier S, the comparison with the exact reference posterior, to `runs/phase5_gate/`.
+
+```bash
+uv run python scripts/generate_tasks.py configs/experiments/phase6_tabpfn_s.yaml
+uv run --group tabpfn python scripts/phase6_tabpfn.py --weights v2
+UV_PROJECT_ENVIRONMENT=.venv-tabpfn-client uv run --group tabpfn-client python scripts/phase6_tabpfn.py --weights v4 --train-rows 100000 --test-tasks 4096
+uv run python scripts/phase6_gate.py
+```
+
+simulate TabPFN's training sessions (repeat for Tier F), run TabPFN locally or through Prior Labs'
+API (which uploads the tables and spends tokens; it needs a Prior Labs API key as `TABPFN_TOKEN` in
+a git-ignored `.env`, and quotes the cost before starting) and tabulate the comparison.
+
+## TabPFN notice
+
+Built with PriorLabs-TabPFN.
+
+The Phase 6 comparison uses TabPFN by Prior Labs GmbH: the `tabpfn` package (Apache-2.0) with the
+TabPFN-v2 and TabPFN-3.5 weights, and TabPFN-4 through Prior Labs' API with `tabpfn-client`
+(Apache-2.0). TabPFN is an optional dependency, and this repository contains no TabPFN weights or
+code. The weights are under their own licenses (TabPFN-v2: Prior Labs License v1.1; TabPFN-3.5:
+TABPFN-3.5 License v1.0, non-commercial) and API use under Prior Labs' terms. See
+`docs/tabpfn_license.md`.
