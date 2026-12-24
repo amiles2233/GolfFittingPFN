@@ -1,0 +1,11 @@
+# Same-club predictions on real practice sessions (src/golfpfn/eval/real.py): shots with a club
+# predicted from other shots of the same session with it. Settings of the check, not priors.
+model: phase7_tier_f_train/best.pt    # under runs/
+notes: data/golftec/sessions.yaml     # not in git
+mapping: configs/ingest/shots_history.yaml
+seed: 20261224
+min_shots: 5            # clubs hit less often in a session are left out
+few: 5                  # context size of the "few swings" protocol; the least the PFN trained on
+subsets: 20             # random contexts of that size per club and session
+prior_golfers: 8000     # simulated golfers behind the no-swings prediction, per club
+simulated_golfers: 200  # golfers from the prior put through the same check, for comparison

@@ -64,15 +64,26 @@ def test_partial_swings_are_flagged_and_left_out_of_the_context(mapping):
     assert not d["mask"][:, CHANNELS.index("path")].any()
 
 
+def test_unsure_swings_are_flagged_only_on_request(mapping):
+    notes = SessionNotes(partial={"8 IRON": [2]}, maybe_partial={"8 IRON": [3]})
+    kept = read_shots_history(EXPORT, mapping, "g", notes)
+    left_out = read_shots_history(EXPORT, mapping, "g", notes, maybe_partial=True)
+    assert [s.partial for s in kept.shots] == [False, True, False, False]
+    assert [s.partial for s in left_out.shots] == [False, True, True, False]
+    with pytest.raises(ValueError, match="no 8 IRON shots numbered"):
+        read_shots_history(EXPORT, mapping, "g", SessionNotes(maybe_partial={"8 IRON": [9]}))
+
+
 def test_notes_file_names_sessions_and_clubs(mapping, tmp_path):
     (tmp_path / "x.csv").write_bytes(EXPORT.read_bytes())
     (tmp_path / "sessions.yaml").write_text(
         "golfer_id: g\n"
+        "handicap: 12\n"
         "clubs: {8 IRON: {slot: 8i, loft: 0.6}}\n"
         "sessions: {x.csv: {monitor: camera, partial: {8 IRON: [2]}}}\n"
     )
     (session,) = read_sessions(tmp_path / "sessions.yaml", mapping)
-    assert session.session_id == "x"
+    assert session.session_id == "x" and session.handicap == 12
     assert session.monitor == "camera"  # the notes win over the mapping's ball_only
     assert session.clubs["8 IRON"].loft == 0.6
     assert len(session.full_swings().shots) == 3

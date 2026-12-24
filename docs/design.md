@@ -595,6 +595,96 @@ irons; the PFN captures 41% (Tier S) and 42% (Tier F) of it.
 would test them. Four Phase 5 shifts (adaptation offset, lower restitution, noisier monitors,
 weaker golfers) were not rerun.
 
+## Same-club check on real sessions (after Phase 7)
+
+**Question.** Does the PFN predict a real golfer's held-out shots better than that golfer's own
+average, and are its intervals honest? `scripts/real_same_club.py` with
+`configs/experiments/real_same_club.yaml` (`eval/real.py`; A-101). Data: one golfer's three practice
+sessions, 64 full shots in six club-sessions (driver, 5-, 6- and 8-iron; 5 to 20 shots each), on
+unknown monitors read as `ball_only`. Irons have their approximate loft, lie and length (published
+chart seen only in a search summary, plus the golfer's adjustments); the driver is the catalogue's. Network: `phase7_tier_f_train`.
+Each shot is predicted from the others with that club that day, and from random sets of five.
+Baselines: a Student t from the context shots' mean and sd ("own average"), and the simulator's prior
+for the club ("no swings"). The same check on 200 simulated golfers says what to expect.
+
+**Results** (each shot from all the others; CRPS in yards; gain is the baseline's CRPS minus the
+PFN's, with a paired SE over shots).
+
+| | Carry | Lateral |
+|---|---|---|
+| CRPS: PFN / own average / no swings | 13.8 / 14.8 / 17.2 | 11.3 / 11.1 / 16.6 |
+| Gain on own average | +1.0 (0.5) | -0.2 (0.5) |
+| Gain on no swings | +3.4 (1.4) | +5.3 (1.3) |
+| 80% coverage, PFN (simulated golfers, 5th to 95th percentile) | 0.70 (0.72 to 0.88) | 0.69 (0.69 to 0.86) |
+| Bias, PFN (simulated) | -3.7 yd (-2.1 to 6.6) | -0.5 yd |
+
+1. *The network uses the swings:* clearly better than the prior on both outcomes.
+2. *Against the golfer's own average it is slightly better on carry (under 2 SE) and level on
+   lateral.* Little more was possible: on simulated golfers, where its prior is right, the gain
+   averages 0.8 yd on carry and 0.1 on lateral. Same-club prediction barely needs a prior; the
+   network's case rests on changing the club, which this cannot test.
+3. *Its intervals are too narrow on these exports, and it predicts carry short.* Most of that is
+   the flight model. With carry and lateral recomputed by our flight from each shot's measured
+   launch, the bias goes (+0.1 yd) and coverage is 0.77 / 0.77, inside the simulated range. The
+   export's carry is longer than ours, most with the driver (12 yd) and long irons (5-iron 9 yd,
+   6-iron 6, 8-iron 2), the direction of A-014. The export's carry is probably modelled too, so this
+   shows a disagreement, not which side is right.
+4. Catalogue iron specs in place of the approximate ones, predicting from five swings, leaving out two swings that may have been partial, or rebuilding
+   club speed from the assumed smash factor does not change the reading.
+
+**Limits.** One golfer, 64 shots, and SEs that treat shots as independent. Practice, not a fitting.
+The driver's specs, the iron shafts and the source of the iron chart are still to be confirmed.
+
+## Advice: expected gain, chance of helping, or keep the club (after Phase 7)
+
+**Why.** Naming a best club every time hides that most changes barely matter and some hurt. On the
+Phase 7 Tier F set, taking the highest prediction changes 78% of golfers' clubs, and 27% of those
+changes make them worse.
+
+**What.** `recommend.py` turns the PFN's difference in mean strokes gained between a candidate and
+the current club into a distribution of the true gain: a Student t centred on a multiple of the
+prediction, with a scale that depends on the kind of club, the candidate's distance from the current
+club, whether it was hit, and the prediction's size. No retraining. Advice is to change only if the
+expected gain is at least 0.01 strokes a shot and the chance of any gain at least 65%
+(`configs/utility/recommendation.yaml`, A-102). The thresholds were chosen by judgment, but after
+seeing gains by predicted size on all 4,096 golfers, so the first test below is not fully blind to
+them; the fresh golfers in finding 4 are.
+`scripts/fit_advice.py` fits it on 2,048 simulated golfers and tests on the other 2,048
+(`artifacts/advice.json`, tied to the network by hash); `scripts/recommend.py` runs it on a real
+session.
+
+**Results** on the held-out golfers (base prior; in brackets the same golfers with adaptation twice as
+variable, which the calibration never saw).
+
+| Rule | Advises a change | Share of best gain | Gain per change | Changes that hurt |
+|---|---|---|---|---|
+| Highest prediction (before) | 78% (78%) | 52% (34%) | 0.019 (0.021) | 27% (32%) |
+| Advice | 36% (37%) | 45% (31%) | 0.035 (0.040) | 20% (25%) |
+
+1. *Fewer changes, most of the gain.* Half as many changes keep 45 of the 52 points, and each is
+   worth nearly twice as much. Of all golfers, 7% are advised into a worse club, against 21%.
+2. *The chances are honest under the prior.* Stated 57%, 72%, 84% and 93% came true 60%, 75%, 86% and
+   90% of the time. Where 65% or more was stated, the two agree within 4 points for drivers, irons,
+   hit and unhit candidates and every handicap band.
+3. *They depend on the adaptation prior.* With adaptation twice as variable, stated 72%, 85% and 94%
+   came true 68%, 80% and 90% of the time, and the 80% ranges held 59% of true gains, not 80%: the
+   chances degrade a little, the ranges a lot. Only real club changes can settle which prior is right.
+4. *It holds on fresh golfers and most shifts.* The saved calibration and rule, unchanged, on 2,048 new
+   golfers per row (`configs/experiments/advice_fresh.yaml`); "stated / helped" is over candidates given
+   a chance of 65% or more:
+
+| Golfers | Stated / helped | Inside the 80% range | Share of best gain: before / advice | Changes that hurt: before / advice |
+|---|---|---|---|---|
+| Base prior | 76% / 78% | 78% | 50% / 42% | 27% / 18% |
+| Handicaps 8 strokes higher | 77% / 77% | 75% | 49% / 43% | 30% / 20% |
+| Monitor errors doubled | 77% / 77% | 78% | 49% / 43% | 28% / 20% |
+| Less ball speed (restitution -0.02) | 76% / 77% | 78% | 50% / 41% | 27% / 19% |
+| Adaptation means one sd higher | 77% / 82% | 68% | 59% / 48% | 26% / 18% |
+| Adaptation twice as variable | 78% / 72% | 58% | 31% / 29% | 33% / 26% |
+
+No real shot was used to train the network or to fit the calibration. All of these golfers come from
+the same simulator, so none of this tests whether the simulator is right.
+
 ## Future work
 
 **How much session does a fitting need: what is left.** "Session size" answers it for the exact

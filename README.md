@@ -8,8 +8,8 @@ simulator of golfer, club, impact, ball flight and launch-monitor noise.
 
 ## Results
 
-**Every result here is on simulated golfers.** Sessions and their true outcomes come from this
-repository's own simulator; no real golfer's data has been used. The results show that the network
+**Every result here is on simulated golfers,** except the small check under "One real golfer".
+Sessions and their true outcomes come from this repository's own simulator. The results show that the network
 does Bayesian inference correctly under that simulator, not that its recommendations are right for
 real players. Details and every number's source: `docs/design.md`, sections Phase 3 to Phase 7.
 
@@ -62,8 +62,22 @@ the exact posterior on those sessions (71% against 70%). If golfers adapt twice 
 assumed, its overall share is 46% (Tier S) and 33% (Tier F), up from 25% and 21%. Driver candidates
 can now differ in face angle at address and CG heel-toe position (draw bias).
 
+**Advice** (`docs/design.md`, "Advice"). Instead of always naming a best club, `scripts/recommend.py`
+gives each candidate's expected gain and its chance of helping, and says to keep the current club
+unless a change is worth making. On held-out simulated golfers (Tier F) it advises a change for 36%
+instead of 78% and keeps 45% of the best gain instead of 52%; 20% of its changes hurt instead of
+27%. Its stated chances come true within a few points, as long as golfers adapt to new clubs as the
+simulator assumes.
+
+**One real golfer** (`docs/design.md`, "Same-club check on real sessions"). On 64 practice shots by one
+golfer, each predicted from the others with the same club that day, the PFN is slightly better than
+the golfer's own average and spread on carry (CRPS 13.8 against 14.8 yd; paired SE 0.5) and level on
+lateral. Its 80% intervals held 69-70% of shots. Most of that shortfall comes from the launch monitors'
+carry being longer than our flight model's: with carry recomputed by our flight, they hold 77%.
+This says nothing about choosing between clubs, since no club was hit in two versions.
+
 **Limits.**
-- No real data. The simulator's assumptions (`docs/assumptions.md`) are sourced where possible, but
+- Almost no real data, and none on changing clubs. The simulator's assumptions (`docs/assumptions.md`) are sourced where possible, but
   many are judgment calls, and how golfers adapt to a new club has almost no published data.
 - Recommendations are sensitive to that adaptation prior: if golfers adapt twice as variably as
   assumed (Tier F), the PFN's share of the best gain falls from 47% to 21%.

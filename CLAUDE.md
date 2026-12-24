@@ -72,7 +72,10 @@ experiment's tasks; `scripts/train_pfn.py` trains a PFN from an experiment's `tr
 `configs/shifts/`; `scripts/phase1_gate.py` to `scripts/phase6_gate.py` print the gate tables (`phase5_gate.py --prefix phase7` for Phase 7)
 (Phase 5 writes one report per evaluation set to `runs/phase5_gate/`). `scripts/session_size.py` runs the session-size study
 (the exact Tier S posterior on each session design; about 6 h with 3 workers; see "Session size" in
-`docs/design.md`). `scripts/phase6_tabpfn.py`
+`docs/design.md`). `scripts/real_same_club.py` checks the PFN on the real practice sessions in
+git-ignored `data/` (see "Same-club check" in `docs/design.md`). `scripts/fit_advice.py --write`
+refits the advice calibration (`artifacts/advice.json`; needed after changing the network);
+`scripts/recommend.py` gives advice on a real session. `scripts/phase6_tabpfn.py`
 runs TabPFN locally (`uv run --group tabpfn`) or through Prior Labs' API
 (`UV_PROJECT_ENVIRONMENT=.venv-tabpfn-client uv run --group tabpfn-client`; spends tokens, uploads
 the tables, quotes first); its Prior Labs API key is read from a git-ignored `.env`.
