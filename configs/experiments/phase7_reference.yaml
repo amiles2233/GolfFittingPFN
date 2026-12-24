@@ -1,0 +1,24 @@
+# Phase 7: 256 Tier S tasks with the Phase 7 sessions, for the exact reference posterior and the
+# Phase 7 PFN, with each candidate's true expected strokes gained from 4096 shots.
+tier: tier_s
+seed: 20261231
+tasks_per_shard: 32
+shards: 8
+slots: {driver: 0.4, 4i: 0.1, 5i: 0.1, 6i: 0.1, 7i: 0.1, 8i: 0.1, 9i: 0.1}
+context_shots: [10, 25]   # unused: see sessions
+p_two_clubs: 0.0          # unused: see sessions
+candidates: 4
+query_shots: 16
+reference_shots: 64
+truth_shots: 4096
+sessions:
+  single: {weight: 0.3, a: [10, 25]}
+  second: {weight: 0.1, a: [10, 25]}
+  probe: {weight: 0.2, a: [10, 25], probe: [5, 15], multiple: 2.0}
+  candidates: {weight: 0.4, a: [5, 15], each: [3, 10]}
+reference:
+  chains: 4
+  tune: 1500           # 500 mixed badly past 25 shots; 1500 fixed 70-shot sessions (R-hat 1.01-1.02)
+  draws: 500           # per chain
+  adaptation: low_rank # nutpie mass matrix
+  rank_draws: 99       # thinned posterior draws per task

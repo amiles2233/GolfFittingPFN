@@ -35,6 +35,7 @@ from golfpfn.eval.scores import (  # noqa: E402
 from golfpfn.models.pfn.train import Trained  # noqa: E402
 from golfpfn.rng import make_generator  # noqa: E402
 from golfpfn.sim.measurement import MONITORS  # noqa: E402
+from golfpfn.tasks.generator import SESSIONS  # noqa: E402
 from golfpfn.tasks.schema import TARGETS, TaskBatch  # noqa: E402
 from golfpfn.units import YARD  # noqa: E402
 
@@ -67,6 +68,9 @@ def strata(batch: TaskBatch, slot_names: list[str]) -> dict[str, torch.Tensor]:
     }
     for m in sorted(set(batch.monitor.tolist())):
         per_task[f"monitor {MONITORS[m]}"] = batch.monitor == m
+    if batch.session is not None:
+        for d in sorted(set(batch.session.tolist())):
+            per_task[f"session: {SESSIONS[d]}"] = batch.session == d
     h = batch.handicap
     if torch.isfinite(h).any():
         bands = {"handicap < 5": (-99, 5), "handicap 5-15": (5, 15),
@@ -147,6 +151,7 @@ def evaluate(
     picks["random candidate"] = torch.randint(c, (n,), generator=g)
     kinds = {"all": torch.ones(n, dtype=torch.bool), "driver": masks["driver"][:, 0],
              "irons": masks["irons"][:, 0]}  # fmt: skip
+    kinds |= {k: v[:, 0] for k, v in masks.items() if k.startswith("session: ")}
     for kind, sel in kinds.items():
         if sel.any():
             out["regret"][kind] = {
@@ -256,6 +261,15 @@ def against_reference(
     out["pfn_agrees_with_reference"] = float(
         (picks["PFN"] == picks["reference posterior"]).double().mean()
     )
+    if batch.session is not None:
+        out["regret_by_session"] = {
+            SESSIONS[d]: {
+                rule: regret(batch.true_sg[sel], batch.true_sg_diff_se[sel], p[sel]).as_dict()
+                for rule, p in picks.items()
+            }
+            for d in sorted(set(batch.session.tolist()))
+            if (sel := batch.session == d).any()
+        }
     pfn_esg = expected_sg(pfn, logits)
     gain = lambda e: (e[:, 1:] - e[:, :1]).flatten()  # noqa: E731
     out["esg_gain_corr_pfn_reference"] = float(
@@ -390,6 +404,8 @@ def write_report(metrics: dict, out: Path, title: str, notes: list[str]) -> None
             f"correlate {ref['esg_gain_corr_pfn_reference']:+.2f}.",
             "",
         ]
+        for design, rows in ref.get("regret_by_session", {}).items():
+            lines += [f"### Session: {design}", "", *_regret_table(rows), ""]
     (out / "report.md").write_text("\n".join(lines) + "\n")
 
     if pits is not None:

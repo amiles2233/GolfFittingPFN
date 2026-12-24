@@ -20,6 +20,8 @@ SPEC_FIELDS = (
     "head_mass",
     "shaft_mass",
     "shaft_flex",
+    "face_address",
+    "cg_toe",
 )
 CONTEXT_FEATURES = (
     *(f"spec_{f}" for f in SPEC_FIELDS),
@@ -45,7 +47,8 @@ def spec_features(club: ClubSpec, n: int, slot: str) -> torch.Tensor:
 def encode_context(
     spec: torch.Tensor, monitor: torch.Tensor, values: torch.Tensor, mask: torch.Tensor
 ) -> torch.Tensor:
-    """Context rows: spec (..., k, 7), monitor index (...,), readings and mask (..., k, 14)."""
+    """Context rows: spec (..., k, len(SPEC_FIELDS)), monitor index (...,), readings and mask
+    (..., k, len(CHANNELS))."""
     one_hot = torch.nn.functional.one_hot(monitor.long(), len(MONITORS)).double()
     one_hot = one_hot[..., None, :].expand(*values.shape[:-1], len(MONITORS))
     clean = torch.where(mask, values, torch.zeros_like(values))

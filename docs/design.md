@@ -169,9 +169,19 @@ emulator hashes.
 **Real data.** `ingest/schema.py` defines a Session: one golfer, one monitor, any number of clubs
 with partial specs (the rest from the catalogue), shots in SI, mirrored to right-handed. It
 encodes to exactly the generator's rows (tested by a round trip). `ingest/csv_mapping.py` reads
-any CSV through a mapping file of columns, units, signs and L/R markers; there is no SkyTrak
-mapping until a real export exists. `ingest/crossover.py` turns many-golfer, many-club data into
-(context club, query club) pairs whose targets are measured rather than true.
+any one-header CSV through a mapping file of columns, units, signs and L/R markers.
+`ingest/crossover.py` turns many-golfer, many-club data into (context club, query club) pairs whose
+targets are measured rather than true.
+
+`ingest/shots_history.py` (added 2026-12-24) reads the "ShotsHistory" practice export, one section
+per club, through `configs/ingest/shots_history.yaml`, written from four real exports (A-100). It
+skips wedges, hybrids and fairway woods and stops on a label it does not know. A notes file beside
+the exports, in git-ignored `data/`, holds what the export cannot say: the monitor class (bays have
+different devices; `ball_only` if unknown), club specs, channels not to trust, and partial swings by
+shot number. Partial swings stay in the Session, flagged, but `encode`
+and `fitting_pairs` leave them out, since the simulator has none; mishits stay in. These are
+one golfer's practice sessions with one version of each club, so they can test ingestion, the
+monitor model and same-club predictions, not the choice of a club.
 
 ## Reference posterior (Phase 3)
 
@@ -478,13 +488,210 @@ latents before the longer rows count as exact.
 to tell a 0.5 deg loft change apart"): the candidates are those of the prior, mostly one or two
 fields changed at once. All results are on simulated golfers.
 
+## Multi-club sessions and driver options (Phase 7)
+
+**Why.** The session-size study found that the gain comes from swings with clubs other than club
+A, but the Phase 4 PFN had only seen 10-25 shots with club A and, in a fifth of sessions, a second
+club about one candidate change away. Phase 7 retrains it on the session designs that work, adds
+the two driver adjustments fitters actually make, and fixes the reference sampler for longer
+sessions. The aero gaps from the flight cross-check (long-iron carry A-014, iron descent angle
+A-016; report on branch `flight-crosscheck`, not merged) are left as known limits until real data
+says whether they move a pick: a smooth carry bias mostly cancels in the differences between nearly
+identical clubs, and fixing descent would put the roll calibration at risk.
+
+**Driver options (A-098).** Two new club-spec fields, perturbed for driver candidates only:
+- `face_address`: the face angle at address as soled (hosel setting, closed-faced head), sd 1.5
+  deg. It reaches impact by a per-golfer share `face_passthrough` ~ N(0.5, 0.3): 0 re-squares
+  the face, 1 swings as before.
+- `cg_toe`: the CG's heel-toe position (draw-biased heads, sliding weights), sd 4 mm. It acts
+  through the existing gear effect (strike minus CG) and a per-golfer face rotation
+  `face_per_cg_toe` ~ N(0.05, 0.1) deg/mm.
+Both priors are own-judgment guesses. They run through the club spec, delivery, the encoding (now
+10 spec fields), ingestion (`ClubRecord`) and the Tier S model. Tests: on a flat face a 4 mm heel
+CG gives exactly the impact of a 4 mm toe strike; with bulge, heel CG draws and toe CG fades,
+symmetrically.
+
+**Session designs (A-099).** An experiment's `sessions` mix draws one design per task:
+
+| Design | Weight | Shots |
+|---|---|---|
+| `single`: club A only | 0.3 | A 10-25 |
+| `second`: a candidate-sized second club (the Phase 4 kind) | 0.1 | A 10-25, a third of them with the second club |
+| `probe`: a club far from A in every field (each moved by twice its candidate sd, random sign; flex one step) | 0.2 | A 10-25, probe 5-15 |
+| `candidates`: a few swings with each candidate | 0.4 | A 5-15, each candidate 3-10 |
+
+Sessions run to 45 shots. Experiments without `sessions` keep the old mix. Tasks record their
+design (`TaskBatch.session`), and reports give calibration and regret by design.
+
+**Sampler.** With 500 warm-up steps, sessions past about 25 shots mixed badly. On 8 long tasks
+(70-shot candidate sessions and 90-100 shots with club A), a warm-up of 1,500 fixed every 70-shot
+session (R-hat 1.01-1.02, from up to 1.57 with a stuck chain); a tighter low-rank eigenvalue cutoff
+helped less. Sessions of 90+ shots with one club can still mix badly; Phase 7 has none. On the 256
+Phase 7 reference tasks (14-44 shots): no divergences, R-hat below 1.05 on every task. Configs pass
+nutpie options through `reference: sampler:`.
+
+**Runs.** One overnight run from commit `9b45bde`: evaluation sets
+(`configs/experiments/phase7_tier_{s,f}.yaml`, 4,096 tasks each, plus the `adaptation_wide` shift),
+PFNs trained for 100,000 steps (`phase7_tier_{s,f}_train.yaml`; best checkpoints at steps 99,000
+and 97,000, validation NLL 2.8407 and 2.9002; Tier S 1.2 h, Tier F 4.4 h), a Tier S no-context
+baseline (30,000 steps), the exact posterior on 256 Tier S tasks (`phase7_reference.yaml`, 1.1 h with
+3 workers) and the gate: `scripts/phase5_gate.py --prefix phase7 --pfn "phase7_tier_{tier}_train"
+--baseline "phase7_tier_{tier}_train-nocontext" --reference runs/phase7_reference-seed20261231
+--reference-tasks runs/phase7_reference-seed20261231`, reports in `runs/phase7_gate/`. Only the
+`adaptation_wide` shift was generated.
+
+**Results.** Share of the best available gain (changed candidates; regret SE about 0.0003-0.0005
+on the 4,096-task sets):
+
+| | Phase 5 PFN | Phase 7 PFN |
+|---|---|---|
+| Tier S | 47% | 59% |
+| Tier F | 47% | 52% |
+| Tier S, adaptation twice as variable | 25% | 46% |
+| Tier F, adaptation twice as variable | 21% | 33% |
+
+The Phase 7 sets mix in multi-club sessions, so these rows differ in session as well as network.
+Like for like, club A only:
+
+| Design | Tier S | Tier F |
+|---|---|---|
+| Club A only | 49% | 44% |
+| Second club | 54% | 39% |
+| Probe | 60% | 50% |
+| Each candidate | 67% | 61% |
+
+Against the exact posterior (256 Tier S tasks):
+
+| Design (tasks) | PFN | Exact posterior |
+|---|---|---|
+| All (256) | 65% | 67% |
+| Club A only (71) | 42% | 41% |
+| Second club (25) | 78% | 79% |
+| Probe (60) | 71% | 81% |
+| Each candidate (100) | 71% | 70% |
+
+Paired, the reference's regret minus the PFN's is -0.0005 (0.0008); they pick the same candidate in
+66% of tasks. Cramér distance to the reference (noise-corrected): carry 0.09 yd, SG 0.0004 strokes.
+Calibration is unchanged: 80% intervals hold 0.79-0.81 of shots in every design on both tiers.
+Drivers stay the smaller prize: best available gain 0.012 strokes per shot against 0.033 for
+irons; the PFN captures 41% (Tier S) and 42% (Tier F) of it.
+
+**Findings.**
+1. *The PFN uses the other clubs.* Each-candidate sessions capture 67% (Tier S) and 61% (Tier F)
+   against 49% and 44% from club A alone, in the order the session-size study predicts. The levels
+   sit below that study's 70-77% because these sessions are shorter (3-10 per candidate, probe
+   5-15).
+2. *It does so as well as exact inference,* overall and on multi-club sessions. The one possible
+   gap is the probe, 10 points on 60 tasks, within noise but worth watching: the probe is the most
+   unusual input the network sees.
+3. *Multi-club training makes it more robust to the adaptation prior.* Under twice-as-variable
+   adaptation the share almost doubles on Tier S (25% to 46%) and rises from 21% to 33% on Tier F:
+   swings with other clubs show how this golfer adapts instead of leaving it to the prior.
+4. *Single-club sessions did not suffer.* Club A only gives 49% (Tier S) and 44% (Tier F), against
+   47% for the Phase 4 network on 10-25 shot sessions.
+
+**Limits.** All on simulated golfers. The second-club design adds little: on Tier F its regret
+(0.0157) matches club A alone (0.0151), since its second club is barely different from club A. The driver adjustments are wide guesses; real crossover sessions at two hosel settings
+would test them. Four Phase 5 shifts (adaptation offset, lower restitution, noisier monitors,
+weaker golfers) were not rerun.
+
+## Same-club check on real sessions (after Phase 7)
+
+**Question.** Does the PFN predict a real golfer's held-out shots better than that golfer's own
+average, and are its intervals honest? `scripts/real_same_club.py` with
+`configs/experiments/real_same_club.yaml` (`eval/real.py`; A-101). Data: one golfer's three practice
+sessions, 64 full shots in six club-sessions (driver, 5-, 6- and 8-iron; 5 to 20 shots each), on
+unknown monitors read as `ball_only`. Irons have their approximate loft, lie and length (published
+chart seen only in a search summary, plus the golfer's adjustments); the driver is the catalogue's. Network: `phase7_tier_f_train`.
+Each shot is predicted from the others with that club that day, and from random sets of five.
+Baselines: a Student t from the context shots' mean and sd ("own average"), and the simulator's prior
+for the club ("no swings"). The same check on 200 simulated golfers says what to expect.
+
+**Results** (each shot from all the others; CRPS in yards; gain is the baseline's CRPS minus the
+PFN's, with a paired SE over shots).
+
+| | Carry | Lateral |
+|---|---|---|
+| CRPS: PFN / own average / no swings | 13.8 / 14.8 / 17.2 | 11.3 / 11.1 / 16.6 |
+| Gain on own average | +1.0 (0.5) | -0.2 (0.5) |
+| Gain on no swings | +3.4 (1.4) | +5.3 (1.3) |
+| 80% coverage, PFN (simulated golfers, 5th to 95th percentile) | 0.70 (0.72 to 0.88) | 0.69 (0.69 to 0.86) |
+| Bias, PFN (simulated) | -3.7 yd (-2.1 to 6.6) | -0.5 yd |
+
+1. *The network uses the swings:* clearly better than the prior on both outcomes.
+2. *Against the golfer's own average it is slightly better on carry (under 2 SE) and level on
+   lateral.* Little more was possible: on simulated golfers, where its prior is right, the gain
+   averages 0.8 yd on carry and 0.1 on lateral. Same-club prediction barely needs a prior; the
+   network's case rests on changing the club, which this cannot test.
+3. *Its intervals are too narrow on these exports, and it predicts carry short.* Most of that is
+   the flight model. With carry and lateral recomputed by our flight from each shot's measured
+   launch, the bias goes (+0.1 yd) and coverage is 0.77 / 0.77, inside the simulated range. The
+   export's carry is longer than ours, most with the driver (12 yd) and long irons (5-iron 9 yd,
+   6-iron 6, 8-iron 2), the direction of A-014. The export's carry is probably modelled too, so this
+   shows a disagreement, not which side is right.
+4. Catalogue iron specs in place of the approximate ones, predicting from five swings, leaving out two swings that may have been partial, or rebuilding
+   club speed from the assumed smash factor does not change the reading.
+
+**Limits.** One golfer, 64 shots, and SEs that treat shots as independent. Practice, not a fitting.
+The driver's specs, the iron shafts and the source of the iron chart are still to be confirmed.
+
+## Advice: expected gain, chance of helping, or keep the club (after Phase 7)
+
+**Why.** Naming a best club every time hides that most changes barely matter and some hurt. On the
+Phase 7 Tier F set, taking the highest prediction changes 78% of golfers' clubs, and 27% of those
+changes make them worse.
+
+**What.** `recommend.py` turns the PFN's difference in mean strokes gained between a candidate and
+the current club into a distribution of the true gain: a Student t centred on a multiple of the
+prediction, with a scale that depends on the kind of club, the candidate's distance from the current
+club, whether it was hit, and the prediction's size. No retraining. Advice is to change only if the
+expected gain is at least 0.01 strokes a shot and the chance of any gain at least 65%
+(`configs/utility/recommendation.yaml`, A-102). The thresholds were chosen by judgment, but after
+seeing gains by predicted size on all 4,096 golfers, so the first test below is not fully blind to
+them; the fresh golfers in finding 4 are.
+`scripts/fit_advice.py` fits it on 2,048 simulated golfers and tests on the other 2,048
+(`artifacts/advice.json`, tied to the network by hash); `scripts/recommend.py` runs it on a real
+session.
+
+**Results** on the held-out golfers (base prior; in brackets the same golfers with adaptation twice as
+variable, which the calibration never saw).
+
+| Rule | Advises a change | Share of best gain | Gain per change | Changes that hurt |
+|---|---|---|---|---|
+| Highest prediction (before) | 78% (78%) | 52% (34%) | 0.019 (0.021) | 27% (32%) |
+| Advice | 36% (37%) | 45% (31%) | 0.035 (0.040) | 20% (25%) |
+
+1. *Fewer changes, most of the gain.* Half as many changes keep 45 of the 52 points, and each is
+   worth nearly twice as much. Of all golfers, 7% are advised into a worse club, against 21%.
+2. *The chances are honest under the prior.* Stated 57%, 72%, 84% and 93% came true 60%, 75%, 86% and
+   90% of the time. Where 65% or more was stated, the two agree within 4 points for drivers, irons,
+   hit and unhit candidates and every handicap band.
+3. *They depend on the adaptation prior.* With adaptation twice as variable, stated 72%, 85% and 94%
+   came true 68%, 80% and 90% of the time, and the 80% ranges held 59% of true gains, not 80%: the
+   chances degrade a little, the ranges a lot. Only real club changes can settle which prior is right.
+4. *It holds on fresh golfers and most shifts.* The saved calibration and rule, unchanged, on 2,048 new
+   golfers per row (`configs/experiments/advice_fresh.yaml`); "stated / helped" is over candidates given
+   a chance of 65% or more:
+
+| Golfers | Stated / helped | Inside the 80% range | Share of best gain: before / advice | Changes that hurt: before / advice |
+|---|---|---|---|---|
+| Base prior | 76% / 78% | 78% | 50% / 42% | 27% / 18% |
+| Handicaps 8 strokes higher | 77% / 77% | 75% | 49% / 43% | 30% / 20% |
+| Monitor errors doubled | 77% / 77% | 78% | 49% / 43% | 28% / 20% |
+| Less ball speed (restitution -0.02) | 76% / 77% | 78% | 50% / 41% | 27% / 19% |
+| Adaptation means one sd higher | 77% / 82% | 68% | 59% / 48% | 26% / 18% |
+| Adaptation twice as variable | 78% / 72% | 58% | 31% / 29% | 33% / 26% |
+
+No real shot was used to train the network or to fit the calibration. All of these golfers come from
+the same simulator, so none of this tests whether the simulator is right.
+
 ## Future work
 
-**How much session does a fitting need: what is left.** "Session size" above answers it for
-the exact Tier S posterior. Still open: train the PFN on longer and multi-club sessions and check
-it reaches the same shares; probes that change one field; a swing count per spec change (0.5 deg
-of loft, one flex step); a sampler fix for sessions over 25 shots; and a check on real crossover
-data.
+**How much session does a fitting need: what is left.** "Session size" answers it for the exact
+Tier S posterior, and Phase 7 shows the PFN reaches the same shares on multi-club sessions. Still
+open: the PFN on the session-size study's longer designs; probes that change one field; a swing
+count per spec change (0.5 deg of loft, one flex step); sessions of 90+ shots with one club for the
+sampler; and a check on real crossover data.
 
 **Can a language model pick the club?** (logged 2026-12-23, not run.) Give a general LLM the same
 held-out Phase 5 sessions as text (context shots, club specs, candidates) and score its picks as
@@ -511,3 +718,4 @@ batch totals (`tabpfn_seconds` in each run's `metrics.json`), which do not give 
 | 4 | PFN on Tier S, then Tier F | Learning curves; NLL vs. no-context and club-A-unchanged baselines |
 | 5 | Evaluation suite | One generated report per run |
 | 6 | TabPFN license read, feasibility spike | Go or no-go |
+| 7 | Multi-club sessions, driver face angle and CG options, retrain | Phase 5 gate by session design; PFN against the exact posterior |

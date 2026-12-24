@@ -38,6 +38,12 @@ cg_toe:
   confidence: guess
   note: Sweet spot taken to be at the face centre.
   values: {driver: 0, 4i: 0, 5i: 0, 6i: 0, 7i: 0, 8i: 0, 9i: 0}
+face_address:
+  unit: deg
+  source_id: own-judgment
+  confidence: guess
+  note: Reference heads sit square when soled. An adjustable hosel or a closed-faced head moves this (A-098).
+  values: {driver: 0, 4i: 0, 5i: 0, 6i: 0, 7i: 0, 8i: 0, 9i: 0}
 cg_high:
   unit: mm
   source_id: own-judgment

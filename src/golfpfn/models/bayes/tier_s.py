@@ -39,7 +39,9 @@ from golfpfn.tasks.encoding import SPEC_FIELDS, decode_context
 # Camera channels in the likelihood: all but carry and lateral, which it computes itself.
 OBSERVED = tuple(c for c in CHANNELS if c not in ("carry", "lateral"))
 CLUB_FIELDS = tuple(f.name for f in fields(ClubSpec))
-SHOT_SPEC = ("loft", "lie", "length", "head_mass", "shaft_mass", "shaft_flex")
+SHOT_SPEC = (
+    "loft", "lie", "length", "head_mass", "shaft_mass", "shaft_flex", "face_address", "cg_toe",
+)  # fmt: skip
 EDGE = 1.0  # m: Tier S faces have no edges a strike can reach (tasks/generator.py)
 
 
@@ -148,7 +150,9 @@ def shot_means(
             v["face"]
             + a["face_per_length"] * dl
             + a["face_per_head_mass"] * dh
-            + a["face_per_flex"] * df,
+            + a["face_per_flex"] * df
+            + a["face_passthrough"] * d["face_address"]
+            + a["face_per_cg_toe"] * d["cg_toe"],
             loft
             + a["loft_passthrough"] * d["loft"]
             + a["loft_per_head_mass"] * dh
@@ -194,7 +198,10 @@ def readings_truth(
         lie_error=lie,
         turf_loss=ops.zeros_like(shots[..., 0]),
     )
-    club = ClubSpec(**{f: reference[f] for f in CLUB_FIELDS} | {"head_mass": spec["head_mass"]})
+    club = ClubSpec(
+        **{f: reference[f] for f in CLUB_FIELDS}
+        | {"head_mass": spec["head_mass"], "cg_toe": spec["cg_toe"]}
+    )
     launch = impact(delivery, club, c.impact, ops)
     truth = {
         "ball_speed": launch.ball_speed,
@@ -403,16 +410,18 @@ class ReferenceModel:
         tune: int = 500,
         chains: int = 4,
         adaptation: str = "low_rank",
+        **options: Any,
     ):
         """NUTS with nutpie. The low-rank mass matrix matters: lie error tilts every shot's face,
-        so it is correlated with all of them, and a diagonal one mixes it over ten times slower."""
+        so it is correlated with all of them, and a diagonal one mixes it over ten times slower.
+        `options` go to nutpie.sample (e.g. mass_matrix_eigval_cutoff, target_accept)."""
         import nutpie
 
         compiled = self.compiled(task.k).with_data(**self.data(task))
         compiled = dataclasses.replace(compiled, initial_point_func=self._start(compiled, task))
         return nutpie.sample(
             compiled, draws=draws, tune=tune, chains=chains, cores=chains, seed=seed,
-            progress_bar=False, adaptation=adaptation,
+            progress_bar=False, adaptation=adaptation, **options,
         )  # fmt: skip
 
 

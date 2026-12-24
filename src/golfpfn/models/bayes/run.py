@@ -63,6 +63,7 @@ def fit_task(i: int) -> dict:
         tune=settings.get("tune", 500),
         chains=settings.get("chains", 4),
         adaptation=settings.get("adaptation", "low_rank"),
+        **settings.get("sampler", {}),
     )
     sample_s = time.perf_counter() - t0
     latent = latent_draws(trace)

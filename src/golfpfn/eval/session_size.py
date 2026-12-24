@@ -250,7 +250,7 @@ def fit(job: tuple[int, int]) -> dict:
     ref = st.reference
     trace = model.sample(
         task, seed=seed, draws=ref["draws"], tune=ref["tune"], chains=ref["chains"],
-        adaptation=ref["adaptation"],
+        adaptation=ref["adaptation"], **ref.get("sampler", {}),
     )  # fmt: skip
     sample_s = time.perf_counter() - t0
     latent = latent_draws(trace)

@@ -219,6 +219,22 @@ def test_adaptation_varies_by_golfer(sim, golfers):
     assert (gain < 0).any()
 
 
+def test_address_face_and_cg_reach_the_delivered_face(sim, golfers):
+    """A face set 2 deg open at address reaches impact by each golfer's passthrough share; a CG
+    moved toward the toe opens the face by face_per_cg_toe. No other channel moves (A-098)."""
+    ref = sim.catalogue["driver"]
+    a = golfers.adaptation
+    base = mean_delivery(golfers, ref, ref, sim.catalogue["7i"])[0]
+    for club, expected in (
+        (ref.with_(face_address=ref.face_address + 2 * DEG), a["face_passthrough"] * 2 * DEG),
+        (ref.with_(cg_toe=ref.cg_toe + 0.004), a["face_per_cg_toe"] * 0.004),
+    ):
+        moved = mean_delivery(golfers, club, ref, sim.catalogue["7i"])[0]
+        torch.testing.assert_close(moved.face_angle - base.face_angle, expected)
+        for name in ("club_speed", "attack_angle", "path", "dynamic_loft", "lie_error"):
+            assert torch.equal(getattr(moved, name), getattr(base, name)), name
+
+
 def test_club_can_differ_per_golfer(sim, golfers):
     ref = sim.catalogue["driver"]
     lofts = ref.loft + torch.linspace(-2, 2, golfers.n, dtype=torch.float64) * DEG
@@ -276,11 +292,12 @@ def test_swingweight_responds_to_mass_and_length(sim):
 @pytest.mark.parametrize("sex,tol", [("m", 0.15), ("f", 0.25)])
 def test_iron_ball_speed_and_launch_vary_as_published(sim, r22, sex, tol):
     """Fat shots were fitted to men's ball speed spread; women are a holdout, hence their wider
-    band. Launch angle limits how many shots can be topped."""
+    band. Launch angle limits how many shots can be topped. 4000 golfers per group: with 1000, the
+    weakest women's launch-angle ratio moved between 1.38 and 1.55 with the seed alone."""
     ratios = {"ball_speed": [], "launch_angle": []}
     for i, handicap in CATEGORIES:
         g = make_generator(28)
-        group = sim.population.sample(1000, g, handicap=handicap, female=sex == "f")
+        group = sim.population.sample(4000, g, handicap=handicap, female=sex == "f")
         launch = sim.swing(group, "6i", 8, g).launch
         for name, r in ratios.items():
             r.append(getattr(launch, name).std().item() / r22[f"{name}_sd"][f"{sex}_{i}"])
