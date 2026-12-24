@@ -169,9 +169,19 @@ emulator hashes.
 **Real data.** `ingest/schema.py` defines a Session: one golfer, one monitor, any number of clubs
 with partial specs (the rest from the catalogue), shots in SI, mirrored to right-handed. It
 encodes to exactly the generator's rows (tested by a round trip). `ingest/csv_mapping.py` reads
-any CSV through a mapping file of columns, units, signs and L/R markers; there is no SkyTrak
-mapping until a real export exists. `ingest/crossover.py` turns many-golfer, many-club data into
-(context club, query club) pairs whose targets are measured rather than true.
+any one-header CSV through a mapping file of columns, units, signs and L/R markers.
+`ingest/crossover.py` turns many-golfer, many-club data into (context club, query club) pairs whose
+targets are measured rather than true.
+
+`ingest/shots_history.py` (added 2026-12-24) reads the "ShotsHistory" practice export, one section
+per club, through `configs/ingest/shots_history.yaml`, written from four real exports (A-100). It
+skips wedges, hybrids and fairway woods and stops on a label it does not know. A notes file beside
+the exports, in git-ignored `data/`, holds what the export cannot say: the monitor class (bays have
+different devices; `ball_only` if unknown), club specs, channels not to trust, and partial swings by
+shot number. Partial swings stay in the Session, flagged, but `encode`
+and `fitting_pairs` leave them out, since the simulator has none; mishits stay in. These are
+one golfer's practice sessions with one version of each club, so they can test ingestion, the
+monitor model and same-club predictions, not the choice of a club.
 
 ## Reference posterior (Phase 3)
 

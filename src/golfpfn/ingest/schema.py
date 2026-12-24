@@ -62,6 +62,7 @@ class Shot(_Strict):
     strike_high: float | None = None
     total: float | None = None
     total_lateral: float | None = None
+    partial: bool = False  # a deliberate half or three-quarter swing, not a mishit
 
 
 class Session(_Strict):
@@ -93,6 +94,10 @@ class Session(_Strict):
     def only(self, clubs: list[str]) -> "Session":
         return self.model_copy(update={"shots": [s for s in self.shots if s.club in clubs]})
 
+    def full_swings(self) -> "Session":
+        """Without partial swings, which the simulator does not produce."""
+        return self.model_copy(update={"shots": [s for s in self.shots if not s.partial]})
+
     def values(self, fields: tuple[str, ...] = CHANNELS) -> tuple[torch.Tensor, torch.Tensor]:
         """(shots, fields) values, zero where missing, and the mask of what is present."""
         raw = [[getattr(s, f) for f in fields] for s in self.right_handed().shots]
@@ -117,11 +122,12 @@ class Session(_Strict):
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Context rows padded to max_shots, as the task generator builds them, and the row mask.
 
-        Takes the first max_shots shots.
+        Takes the first max_shots full swings.
         """
-        n = min(len(self.shots), max_shots)
-        values, mask = self.values()
-        spec = self.spec_rows(catalogue)
+        full = self.full_swings()
+        n = min(len(full.shots), max_shots)
+        values, mask = full.values()
+        spec = full.spec_rows(catalogue)
         monitor = torch.tensor(MONITORS.index(self.monitor))
         padded_values = torch.zeros(max_shots, len(CHANNELS), dtype=torch.float64)
         padded_mask = torch.zeros(max_shots, len(CHANNELS), dtype=torch.bool)

@@ -1,0 +1,33 @@
+# The "Export_ShotsHistory_*.csv" practice export from Golftec bays. Written from four real exports,
+# August 2026. Bays have different launch monitors and the files do not name the device.
+#
+# Columns are named by joining the file's two header rows ("SIDE" over "RPM" is "SIDE RPM"), since
+# SIDE alone appears twice. Right is positive in every left/right column. Not read: EXPECTED DIST.
+# SCORE, ROLL, FLIGHT, DSCNT, HEIGHT, SMASH.
+#
+# FTT is read as face to target: SIDE DEG is close to 0.8 FTT + 0.2 PATH in the exports.
+
+# When a session's notes do not name a monitor: the class that claims to measure the least.
+monitor: ball_only
+shot_column: "SHOT #"
+hand_column: HAND L/R
+back_spin: {column: BACK RPM, unit: rpm}
+side_spin: {column: SIDE RPM, unit: rpm}
+columns:
+  BALL SPEED MPH: {field: ball_speed, unit: mph}
+  LAUNCH DEG: {field: launch_angle, unit: deg}
+  SIDE DEG: {field: azimuth, unit: deg}
+  CARRY YD: {field: carry, unit: yd}
+  OFFLINE YD: {field: lateral, unit: yd}
+  TOTAL YD: {field: total, unit: yd}
+  CLUB SPEED MPH: {field: club_speed, unit: mph}
+  PATH DEG: {field: path, unit: deg}
+  FTT DEG: {field: face_angle, unit: deg}
+# Labels as the export writes them. A label in neither list is an error, not a guess.
+clubs:
+  DRIVER: {slot: driver}
+  5 IRON: {slot: 5i}
+  6 IRON: {slot: 6i}
+  8 IRON: {slot: 8i}
+# Outside the model: no wedges, hybrids or fairway woods.
+skip_clubs: [PW, GW, SW, 56°, 4 HYBRID, 7 WOOD]

@@ -30,10 +30,10 @@ class FittingPair:
 def fitting_pairs(
     sessions: list[Session], catalogue: dict[str, ClubSpec], max_shots: int, min_shots: int = 5
 ) -> list[FittingPair]:
-    """Every ordered pair of distinct clubs a golfer hit at least min_shots times."""
+    """Every ordered pair of distinct clubs a golfer hit at least min_shots times (full swings)."""
     pairs = []
     for session in sessions:
-        session = session.right_handed()
+        session = session.right_handed().full_swings()
         counts = {k: sum(s.club == k for s in session.shots) for k in session.clubs}
         clubs = [k for k, n in counts.items() if n >= min_shots]
         for a in clubs:
