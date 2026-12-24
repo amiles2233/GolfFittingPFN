@@ -11,7 +11,7 @@ simulator of golfer, club, impact, ball flight and launch-monitor noise.
 **Every result here is on simulated golfers.** Sessions and their true outcomes come from this
 repository's own simulator; no real golfer's data has been used. The results show that the network
 does Bayesian inference correctly under that simulator, not that its recommendations are right for
-real players. Details and every number's source: `docs/design.md`, sections Phase 3 to Phase 6.
+real players. Details and every number's source: `docs/design.md`, sections Phase 3 to Phase 7.
 
 **Setup of the test.** Each held-out session is 10–25 shots with club A and four candidate clubs
 (one of them club A). The truth for each candidate is the golfer's expected strokes gained over
@@ -55,6 +55,13 @@ simulated sessions in training; TabPFN is given its sessions at prediction time.
 On predicting the shots themselves the two tie (CRPS within 0.5% for TabPFN-4). On picking the club
 the PFN leads; TabPFN closes most of the gap as it is given more sessions.
 
+**Multi-club sessions** (Phase 7; `docs/design.md`). Retrained on sessions that include swings with
+a probe club or with each candidate, the PFN captures 67% (Tier S) and 61% (Tier F) of the best gain
+when the golfer hits each candidate a few times, against 49% and 44% from club A alone, and matches
+the exact posterior on those sessions (71% against 70%). If golfers adapt twice as variably as
+assumed, its overall share is 46% (Tier S) and 33% (Tier F), up from 25% and 21%. Driver candidates
+can now differ in face angle at address and CG heel-toe position (draw bias).
+
 **Limits.**
 - No real data. The simulator's assumptions (`docs/assumptions.md`) are sourced where possible, but
   many are judgment calls, and how golfers adapt to a new club has almost no published data.
@@ -91,7 +98,8 @@ uv run pytest
 
 Phases 1 (simulator), 2 (strokes gained, flight emulator, task generator, ingestion schema), 3
 (PyMC reference posterior on Tier S), 4 (the PFN), 5 (evaluation) and 6 (comparison with TabPFN,
-an optional dependency) done. Results and open questions are in `docs/design.md`.
+an optional dependency) done; Phase 7 (multi-club sessions, driver options, retrained PFN) at its
+gate. Results and open questions are in `docs/design.md`.
 
 ```bash
 uv run python scripts/phase1_gate.py

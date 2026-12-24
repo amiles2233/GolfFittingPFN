@@ -58,8 +58,9 @@ rigorous about assumptions.
 
 Phases 1 (simulator), 2 (strokes gained, flight emulator, task generator, ingestion schema), 3
 (PyMC reference posterior on Tier S), 4 (the PFN on Tier S and Tier F), 5 (evaluation) and 6
-(TabPFN comparison) are complete. All planned phases are done; next steps are in "Future work" in
-`docs/design.md`, after go-ahead. See the phase table and "Known gaps" there too.
+(TabPFN comparison) are complete, and Phase 7 (multi-club sessions, driver face angle and CG
+options, PFN retrained) is at its gate on branch `retrain-bundle`. Next steps are in "Future work"
+in `docs/design.md`, after go-ahead. See the phase table and "Known gaps" there too.
 `scripts/calibrate_population.py --write`, `scripts/calibrate_physics.py --write`, then
 `scripts/calibrate_outcomes.py --write`, repeated until they settle, refit the calibrated
 constants. After any change to `configs/physics/{aero,ball,environment,ground}.yaml`, rerun
@@ -68,7 +69,7 @@ writes task shards to `runs/`; `scripts/fit_reference.py` fits the Tier S refere
 experiment's tasks; `scripts/train_pfn.py` trains a PFN from an experiment's `training` section
 (`--no-context` for the baseline, `--checkpoint-every` to keep checkpoints);
 `scripts/generate_tasks.py --shift <name>` writes evaluation sets under a prior shift from
-`configs/shifts/`; `scripts/phase1_gate.py` to `scripts/phase6_gate.py` print the gate tables
+`configs/shifts/`; `scripts/phase1_gate.py` to `scripts/phase6_gate.py` print the gate tables (`phase5_gate.py --prefix phase7` for Phase 7)
 (Phase 5 writes one report per evaluation set to `runs/phase5_gate/`). `scripts/session_size.py` runs the session-size study
 (the exact Tier S posterior on each session design; about 6 h with 3 workers; see "Session size" in
 `docs/design.md`). `scripts/phase6_tabpfn.py`

@@ -478,13 +478,120 @@ latents before the longer rows count as exact.
 to tell a 0.5 deg loft change apart"): the candidates are those of the prior, mostly one or two
 fields changed at once. All results are on simulated golfers.
 
+## Multi-club sessions and driver options (Phase 7)
+
+**Why.** The session-size study found that the gain comes from swings with clubs other than club
+A, but the Phase 4 PFN had only seen 10-25 shots with club A and, in a fifth of sessions, a second
+club about one candidate change away. Phase 7 retrains it on the session designs that work, adds
+the two driver adjustments fitters actually make, and fixes the reference sampler for longer
+sessions. The aero gaps from the flight cross-check (long-iron carry A-014, iron descent angle
+A-016; report on branch `flight-crosscheck`, not merged) are left as known limits until real data
+says whether they move a pick: a smooth carry bias mostly cancels in the differences between nearly
+identical clubs, and fixing descent would put the roll calibration at risk.
+
+**Driver options (A-098).** Two new club-spec fields, perturbed for driver candidates only:
+- `face_address`: the face angle at address as soled (hosel setting, closed-faced head), sd 1.5
+  deg. It reaches impact by a per-golfer share `face_passthrough` ~ N(0.5, 0.3): 0 re-squares
+  the face, 1 swings as before.
+- `cg_toe`: the CG's heel-toe position (draw-biased heads, sliding weights), sd 4 mm. It acts
+  through the existing gear effect (strike minus CG) and a per-golfer face rotation
+  `face_per_cg_toe` ~ N(0.05, 0.1) deg/mm.
+Both priors are own-judgment guesses. They run through the club spec, delivery, the encoding (now
+10 spec fields), ingestion (`ClubRecord`) and the Tier S model. Tests: on a flat face a 4 mm heel
+CG gives exactly the impact of a 4 mm toe strike; with bulge, heel CG draws and toe CG fades,
+symmetrically.
+
+**Session designs (A-099).** An experiment's `sessions` mix draws one design per task:
+
+| Design | Weight | Shots |
+|---|---|---|
+| `single`: club A only | 0.3 | A 10-25 |
+| `second`: a candidate-sized second club (the Phase 4 kind) | 0.1 | A 10-25, a third of them with the second club |
+| `probe`: a club far from A in every field (each moved by twice its candidate sd, random sign; flex one step) | 0.2 | A 10-25, probe 5-15 |
+| `candidates`: a few swings with each candidate | 0.4 | A 5-15, each candidate 3-10 |
+
+Sessions run to 45 shots. Experiments without `sessions` keep the old mix. Tasks record their
+design (`TaskBatch.session`), and reports give calibration and regret by design.
+
+**Sampler.** With 500 warm-up steps, sessions past about 25 shots mixed badly. On 8 long tasks
+(70-shot candidate sessions and 90-100 shots with club A), a warm-up of 1,500 fixed every 70-shot
+session (R-hat 1.01-1.02, from up to 1.57 with a stuck chain); a tighter low-rank eigenvalue cutoff
+helped less. Sessions of 90+ shots with one club can still mix badly; Phase 7 has none. On the 256
+Phase 7 reference tasks (14-44 shots): no divergences, R-hat below 1.05 on every task. Configs pass
+nutpie options through `reference: sampler:`.
+
+**Runs.** One overnight run from commit `9b45bde`: evaluation sets
+(`configs/experiments/phase7_tier_{s,f}.yaml`, 4,096 tasks each, plus the `adaptation_wide` shift),
+PFNs trained for 100,000 steps (`phase7_tier_{s,f}_train.yaml`; best checkpoints at steps 99,000
+and 97,000, validation NLL 2.8407 and 2.9002; Tier S 1.2 h, Tier F 4.4 h), a Tier S no-context
+baseline (30,000 steps), the exact posterior on 256 Tier S tasks (`phase7_reference.yaml`, 1.1 h with
+3 workers) and the gate: `scripts/phase5_gate.py --prefix phase7 --pfn "phase7_tier_{tier}_train"
+--baseline "phase7_tier_{tier}_train-nocontext" --reference runs/phase7_reference-seed20261231
+--reference-tasks runs/phase7_reference-seed20261231`, reports in `runs/phase7_gate/`. Only the
+`adaptation_wide` shift was generated.
+
+**Results.** Share of the best available gain (changed candidates; regret SE about 0.0003-0.0005
+on the 4,096-task sets):
+
+| | Phase 5 PFN | Phase 7 PFN |
+|---|---|---|
+| Tier S | 47% | 59% |
+| Tier F | 47% | 52% |
+| Tier S, adaptation twice as variable | 25% | 46% |
+| Tier F, adaptation twice as variable | 21% | 33% |
+
+The Phase 7 sets mix in multi-club sessions, so these rows differ in session as well as network.
+Like for like, club A only:
+
+| Design | Tier S | Tier F |
+|---|---|---|
+| Club A only | 49% | 44% |
+| Second club | 54% | 39% |
+| Probe | 60% | 50% |
+| Each candidate | 67% | 61% |
+
+Against the exact posterior (256 Tier S tasks):
+
+| Design (tasks) | PFN | Exact posterior |
+|---|---|---|
+| All (256) | 65% | 67% |
+| Club A only (71) | 42% | 41% |
+| Second club (25) | 78% | 79% |
+| Probe (60) | 71% | 81% |
+| Each candidate (100) | 71% | 70% |
+
+Paired, the reference's regret minus the PFN's is -0.0005 (0.0008); they pick the same candidate in
+66% of tasks. Cramér distance to the reference (noise-corrected): carry 0.09 yd, SG 0.0004 strokes.
+Calibration is unchanged: 80% intervals hold 0.79-0.81 of shots in every design on both tiers.
+Drivers stay the smaller prize: best available gain 0.012 strokes per shot against 0.033 for
+irons; the PFN captures 41% (Tier S) and 42% (Tier F) of it.
+
+**Findings.**
+1. *The PFN uses the other clubs.* Each-candidate sessions capture 67% (Tier S) and 61% (Tier F)
+   against 49% and 44% from club A alone, in the order the session-size study predicts. The levels
+   sit below that study's 70-77% because these sessions are shorter (3-10 per candidate, probe
+   5-15).
+2. *It does so as well as exact inference,* overall and on multi-club sessions. The one possible
+   gap is the probe, 10 points on 60 tasks, within noise but worth watching: the probe is the most
+   unusual input the network sees.
+3. *Multi-club training makes it more robust to the adaptation prior.* Under twice-as-variable
+   adaptation the share almost doubles on Tier S (25% to 46%) and rises from 21% to 33% on Tier F:
+   swings with other clubs show how this golfer adapts instead of leaving it to the prior.
+4. *Single-club sessions did not suffer.* Club A only gives 49% (Tier S) and 44% (Tier F), against
+   47% for the Phase 4 network on 10-25 shot sessions.
+
+**Limits.** All on simulated golfers. The second-club design adds little: on Tier F its regret
+(0.0157) matches club A alone (0.0151), since its second club is barely different from club A. The driver adjustments are wide guesses; real crossover sessions at two hosel settings
+would test them. Four Phase 5 shifts (adaptation offset, lower restitution, noisier monitors,
+weaker golfers) were not rerun.
+
 ## Future work
 
-**How much session does a fitting need: what is left.** "Session size" above answers it for
-the exact Tier S posterior. Still open: train the PFN on longer and multi-club sessions and check
-it reaches the same shares; probes that change one field; a swing count per spec change (0.5 deg
-of loft, one flex step); a sampler fix for sessions over 25 shots; and a check on real crossover
-data.
+**How much session does a fitting need: what is left.** "Session size" answers it for the exact
+Tier S posterior, and Phase 7 shows the PFN reaches the same shares on multi-club sessions. Still
+open: the PFN on the session-size study's longer designs; probes that change one field; a swing
+count per spec change (0.5 deg of loft, one flex step); sessions of 90+ shots with one club for the
+sampler; and a check on real crossover data.
 
 **Can a language model pick the club?** (logged 2026-12-23, not run.) Give a general LLM the same
 held-out Phase 5 sessions as text (context shots, club specs, candidates) and score its picks as
@@ -511,3 +618,4 @@ batch totals (`tabpfn_seconds` in each run's `metrics.json`), which do not give 
 | 4 | PFN on Tier S, then Tier F | Learning curves; NLL vs. no-context and club-A-unchanged baselines |
 | 5 | Evaluation suite | One generated report per run |
 | 6 | TabPFN license read, feasibility spike | Go or no-go |
+| 7 | Multi-club sessions, driver face angle and CG options, retrain | Phase 5 gate by session design; PFN against the exact posterior |
