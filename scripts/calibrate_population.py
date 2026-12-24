@@ -10,9 +10,11 @@ shot-to-shot scatter, so only the total is fitted. Shot-to-shot scatter at the r
 stays at its configured value; what is fitted is its growth with handicap, and how much golfers
 differ. Fitted to the four men's amateur groups with driver and 6-iron. Holdout: all women's groups.
 
-Direction: how closely the face follows the path, between golfers and from shot to shot, is fitted
-by simulating the men's groups through impact and matching the spread of face angle, path, start
-direction and spin axis. Holdout: women, and everyone's lateral spread in yards.
+Direction: how closely the face follows the path, between golfers (driver and irons apart) and from
+shot to shot, is fitted by simulating all eight amateur groups through impact and matching the
+spread of face angle, path, start direction and spin axis. Groups count by how many golfers they
+hold. Women are included because the weakest men's 6-iron row rests on 10 golfers. Holdout:
+everyone's lateral spread in yards.
 
 Run scripts/calibrate_physics.py afterwards, since impact is averaged over strike scatter.
 """
@@ -45,7 +47,8 @@ BETWEEN = (
 DIRECTION = {
     "control_log_per_handicap": "value",
     "face_per_path": "mean",
-    "face_between": "sd",
+    "driver_face_between": "sd",
+    "iron_face_between": "sd",
     "corr_path_face": "value",
 }
 CHANNELS = (
@@ -159,9 +162,15 @@ class PopulationFit:
     # Prior centre for the fit, fixed so that repeated runs agree.
     start = np.array([0.03, 0.02, 1.5, 2.0, 1.3, 0.07])
 
-    # Direction: prior centre and sd of the four fitted parameters, in DIRECTION order.
-    direction_start = np.array([0.03, 0.6, 1.5, 0.4])
-    direction_sd = np.array([0.02, 0.2, 1.0, 0.2])
+    # Direction: prior centre and sd of the fitted parameters, in DIRECTION order.
+    direction_start = np.array([0.03, 0.6, 1.5, 1.5, 0.4])
+    direction_sd = np.array([0.02, 0.2, 1.0, 1.0, 0.2])
+
+    def tolerance(self, slot: str, row: str) -> float:
+        """Log-scale tolerance for a published direction spread: 10% for the model, plus sampling
+        error. A sd over n golfers is known to 1/sqrt(2n), less for the shot-to-shot part, which
+        many shots pin down. The weakest men's 6-iron row rests on 10 golfers, the best on 74."""
+        return math.hypot(0.1, 0.55 / math.sqrt(self.r22[slot]["golfers"][row]))
 
     def with_direction(self, d: np.ndarray) -> Population:
         """The configured population with trial values of the direction parameters."""
@@ -199,22 +208,26 @@ class PopulationFit:
     def fit_direction(self) -> np.ndarray:
         fit = least_squares(
             lambda d: np.r_[
-                np.array(list(self.direction_errors(d, "m").values())) / 0.2,
+                [
+                    e / self.tolerance(slot, f"{sex}_{i}")
+                    for sex in "mf"
+                    for (slot, _, i), e in self.direction_errors(d, sex).items()
+                ],
                 (d - self.direction_start) / self.direction_sd,
             ],
             self.direction_start,
             x_scale=self.direction_sd,
             diff_step=0.02,
-            bounds=([0.0, 0.0, 0.1, 0.0], [0.1, 1.0, 6.0, 0.8]),
+            bounds=([0.0, 0.0, 0.1, 0.1, 0.0], [0.1, 1.0, 6.0, 6.0, 0.8]),
             loss="soft_l1",
             max_nfev=25,
         )
         return fit.x
 
 
-def report(errors, slots, label: str) -> None:
+def report(errors, slots, label: str, women: str = "holdout") -> None:
     print(f"\n{label}: modelled / published spread, geometric mean over handicap categories 1-4")
-    for sex, role in (("m", "men, fit"), ("f", "women, holdout")):
+    for sex, role in (("m", "men, fit"), ("f", f"women, {women}")):
         e = errors(sex)
         by = {}
         for (slot, c, _), v in e.items():
@@ -253,7 +266,7 @@ def main() -> None:
 
     d = fit.fit_direction()
     for label, x in (("direction before", fit.direction_start), ("direction after", d)):
-        report(lambda sex, x=x: fit.direction_errors(x, sex), fit.r22, label)
+        report(lambda sex, x=x: fit.direction_errors(x, sex), fit.r22, label, "fit")
     print("\nfitted:", {k: round(float(v), 4) for k, v in zip(DIRECTION, d, strict=True)})
 
     if args.write:

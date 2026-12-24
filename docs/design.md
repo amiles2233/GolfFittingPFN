@@ -77,8 +77,8 @@ General ability makes all three worsen together with handicap. At a given handic
 a fast 20 handicap tends to be wild, a straight one short. We configure the trait averages by
 handicap and the covariance among golfers of equal handicap, and solve for the weights. The first
 is fitted to R22-01; the second is a guess (A-081) and a target for the Phase 5 shift tests.
-`scripts/calibrate_population.py` fits men's pooled spreads and holds out women's spreads and
-everyone's lateral spread in yards. Run it before `calibrate_physics.py`.
+`scripts/calibrate_population.py` fits men's pooled spreads and holds out women's; for direction it
+fits both sexes, and holds out everyone's lateral spread in yards. Run it before `calibrate_physics.py`.
 
 **Mishits.** Not a separate mode: they are the tails of the strike distribution. Low on the face
 meets the leading edge (topped); high on an iron's face means the turf came first (fat), which
@@ -100,8 +100,8 @@ on average only because the assumed strike scatter was too small: with the measu
 0.03 to 0.12 low in smash factor for men and up to 0.18 low for women.
 
 **Known gaps after Phase 1**
-- Weakest men's 6-irons still vary too little: carry sd 36 vs 48 yd, lateral sd 12 vs 18. The
-  lateral gap is an expected failure in `tests/sim/test_simulator.py`.
+- Weakest men's 6-irons still vary too little: carry sd 37 vs 48 yd. Lateral sd was 12 vs 18 and is
+  now 14 ("Iron spread" below).
 - Weakest women's 6-irons, given their measured delivery, launch at 11.2 deg vs 14.3: we top more of
   their low strikes than were seen.
 - Good players' 6-iron smash is about 0.03 high.
@@ -684,6 +684,41 @@ variable, which the calibration never saw).
 
 No real shot was used to train the network or to fit the calibration. All of these golfers come from
 the same simulator, so none of this tests whether the simulator is right.
+
+## Iron spread (after Phase 7)
+
+**The gap.** Weaker golfers' irons flew too straight: 6-iron lateral sd 12 yd against 18 in R22-01 for
+the weakest men, 6 against 9 for the weakest women. The report's weakest men with a 6-iron are only
+about 10 golfers (Tables 1 and 2). Replaying the study at its own size still put 18 yd beyond 99% of
+simulated studies, so chance does not explain the gap, but the target is only known roughly.
+
+**Cause.** Their irons started too close to the target line (start direction sd 4.3 deg against 5.2 men,
+6.3 women). One setting for how golfers differ in face angle served driver and irons, and driver start
+lines, already too spread, held it down.
+
+**Change.** That setting is now separate for driver (0.7 deg) and irons (1.6). The direction fit uses
+women as well as men and weights each group by its number of golfers. Four model variants, each
+fitted to men or to both sexes, were compared on lateral spread, which none was fitted to; this one
+had the lowest misfit (11.8 against 20.8 before; a separate growth rate for irons did not help).
+Lateral spread chose between the variants, so it is no longer a fully blind holdout.
+
+| Lateral sd, yd (before / now / R22-01) | Cat. 1 | Cat. 2 | Cat. 3 | Cat. 4 (weakest) |
+|---|---|---|---|---|
+| 6-iron, men | 12.6 / 13.6 / 11.8 | 12.9 / 14.0 / 13.4 | 12.6 / 14.0 / 14.3 | 12.2 / 14.1 / 18.2 |
+| 6-iron, women | 8.8 / 9.4 / 8.6 | 7.9 / 8.5 / 9.5 | 6.9 / 7.5 / 6.5 | 6.1 / 6.9 / 9.1 |
+| Driver, men | 21.2 / 19.6 / 17.8 | 20.8 / 20.2 / 17.8 | 20.4 / 21.0 / 19.3 | 19.7 / 21.2 / 19.2 |
+| Driver, women | 13.8 / 12.9 / 11.9 | 12.4 / 12.1 / 11.2 | 11.5 / 11.7 / 9.3 | 10.3 / 11.0 / 12.5 |
+
+**What is left.** The weakest men are now inside the test's 25% band, and 18.2 yd sits at the 96th
+percentile of replayed studies. The rest of their gap goes with ball speed and carry, which still vary
+too little (and their published club speed is higher than our smooth curve). Good men's irons are now
+15% too wide, up from 6%.
+
+**The PFN was not retrained.** On 2,048 fresh Tier F golfers from the corrected prior the Phase 7
+network does as well as before: picks capture 50% of the best gain (50% before), advice 43% (42%),
+changes that hurt 18% (18%), 80% intervals hold 81.2% of carries and 79.6% of laterals (81.0%, 79.9%).
+For irons at handicaps of 20 and up, laterals fall from 79.5% to 77.9%. Published results above use
+the earlier prior.
 
 ## Future work
 

@@ -151,7 +151,13 @@ class Population:
         iron_path = (spec_i.spec.mean + spec_i.spec.sd * variety * z_iron) * spec_i.to_si
 
         path = torch.stack([driver_path, iron_path], dim=-1)
-        face = draw("face_per_path")[:, None] * path + style("face_between")[:, None]
+        # One habit of aiming the face open or closed, showing up more with irons than with driver.
+        driver_face_dev = style("driver_face_between")
+        iron_to_driver = (
+            self.params["iron_face_between"].spec.sd / self.params["driver_face_between"].spec.sd
+        )
+        face_dev = torch.stack([driver_face_dev, iron_to_driver * driver_face_dev], dim=-1)
+        face = draw("face_per_path")[:, None] * path + face_dev
 
         driver_attack_dev = style("driver_attack_between")
         iron_attack_dev = style("iron_attack_between")
