@@ -69,7 +69,9 @@ experiment's tasks; `scripts/train_pfn.py` trains a PFN from an experiment's `tr
 (`--no-context` for the baseline, `--checkpoint-every` to keep checkpoints);
 `scripts/generate_tasks.py --shift <name>` writes evaluation sets under a prior shift from
 `configs/shifts/`; `scripts/phase1_gate.py` to `scripts/phase6_gate.py` print the gate tables
-(Phase 5 writes one report per evaluation set to `runs/phase5_gate/`). `scripts/phase6_tabpfn.py`
+(Phase 5 writes one report per evaluation set to `runs/phase5_gate/`). `scripts/session_size.py` runs the session-size study
+(the exact Tier S posterior on each session design; about 6 h with 3 workers; see "Session size" in
+`docs/design.md`). `scripts/phase6_tabpfn.py`
 runs TabPFN locally (`uv run --group tabpfn`) or through Prior Labs' API
 (`UV_PROJECT_ENVIRONMENT=.venv-tabpfn-client uv run --group tabpfn-client`; spends tokens, uploads
 the tables, quotes first); its Prior Labs API key is read from a git-ignored `.env`.

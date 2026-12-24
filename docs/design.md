@@ -409,21 +409,96 @@ license is non-commercial and forbids using its outputs to train a competing mod
 the simulator, the framing and the evaluation; the custom network is how that value is delivered
 cheaply.
 
+## Session size (after Phase 6)
+
+**Question.** Phase 5 found that even exact inference captures under half of the available gain
+from a 10-25 shot session with club A. How does that share grow with the session, and which
+design buys it fastest? `scripts/session_size.py` with `configs/experiments/session_size.yaml`
+(code in `src/golfpfn/eval/session_size.py`).
+
+**Setup.** The 256 Phase 5 reference golfers (Tier S), each rebuilt exactly from its true latent
+vector, with its own candidates and the Phase 5 truth (A-096). Only the session changes: every
+golfer hits every design, so designs are compared golfer by golfer (paired differences). The
+exact Tier S posterior (as Phase 3: 4 chains, 500 tune, 500 draws, low-rank mass matrix) is
+fitted to each session and picks by the Phase 5 "ideal layout" rule. Designs:
+- `A<n>`: n shots with club A;
+- `A10+cand<n>`: 10 with club A, then n with each of the 3 other candidates;
+- `A25+probe25`: 25 with club A, then 25 with a probe club that is not a candidate: club A with
+  every perturbed field moved by twice its candidate-change sd and the flex one step (A-097).
+
+The plain-average baseline picks from the same sessions (regenerated from their seeds) by each
+club's own average strokes gained, the shots scored where they finished, with no monitor error
+(generous to it) and the layout rule of the truth.
+
+| Design | Shots | Share of best gain | Picks the best | Regret minus A25 (SE) | Plain average | Clean fits |
+|---|---|---|---|---|---|---|
+| Phase 3 sessions (check) | 10-25 | 47% | 47% | -0.0006 (0.0008) | | 256 |
+| A10 | 10 | 45% | 46% | -0.0002 (0.0007) | | 256 |
+| A25 | 25 | 45% | 48% | 0 | | 256 |
+| A50 | 50 | 48% | 48% | -0.0007 (0.0008) | | 68 |
+| A100 | 100 | 49% | 49% | -0.0011 (0.0006) | | 29 |
+| A25+probe25 | 50 | 72% | 61% | -0.0062 (0.0014) | | 66 |
+| A10+cand5 | 25 | 70% | 62% | -0.0058 (0.0013) | 20% | 256 |
+| A10+cand10 | 40 | 77% | 65% | -0.0073 (0.0015) | 24% | 146 |
+| A10+cand20 | 70 | 76% | 64% | -0.0072 (0.0015) | 40% | 42 |
+
+Keep club A: regret 0.0228, the whole best available gain. "Clean fits": no divergences and R-hat
+below 1.05 on every variable. Posterior minus plain average, same sessions: -0.0114 (0.0020),
+-0.0119 (0.0018), -0.0081 (0.0015) for 5, 10 and 20 shots per candidate.
+
+**Findings.**
+1. *Club A alone levels off near half the gain.* A10 and A25 tie (both fits clean); A100 is
+   0.0011 (0.0006) better than A25. More swings with one club pin down the golfer's swing, not
+   how it changes with the club, which is where the candidates differ (the adaptation
+   coefficients, unidentified from one club; Phase 3).
+2. *Hitting the candidates is what helps.* The same 25 swings split 10 with club A and 5 with each
+   candidate capture 70% against 45% (clean fits, 4.5 SE). The share levels off at about 77% by
+   10 per candidate; 20 adds nothing measurable.
+3. *One strongly different club does nearly as much.* 25 swings with the probe capture 72%: the
+   model carries what the probe shows about the golfer's response to changes over to the
+   candidates. The probe changes every field at once, by twice a candidate change; whether a probe
+   that changes one field (loft alone) does as well is not tested.
+4. *The model needs far fewer swings than averaging.* The plain average of 5 swings per club
+   captures 20%, worse than the model from club A alone. On 96 of the golfers with equal swings per
+   club it captures 26%, 56% and 88% at 10, 100 and 1,000 swings per club, so matching the model's
+   25-swing session takes it somewhere between 100 and 1,000 swings per club.
+
+**Sampler health.** The reference posterior mixes well up to about 25 shots and degrades beyond:
+at 50 shots and more, most tasks have some variable with R-hat above 1.05 and a quarter to a half
+have divergences (A100: 115 tasks with R-hat above 1.2). Findings 1 (A10 against A25), 2 (5 per
+candidate) and 4 rest on designs where every fit is clean. Where fits are not all clean, the
+share on clean and other tasks agrees within noise (A50 46% / 48%, probe 76% / 71%, 10 per
+candidate 73% / 80%, 20 per candidate 81% / 75%), except A100, whose 29 clean tasks are too few
+(24% / 51%). Long sessions would need a longer warm-up or a centred parametrisation of the shot
+latents before the longer rows count as exact.
+
+**Limits.** Tier S golfers and the exact posterior, not the PFN, which has only been trained on
+10-25 shot sessions with at most two clubs. Golfers neither tire nor warm up over 100 swings
+(A-097). The answer is about session design, not yet a swing count per question ("how many swings
+to tell a 0.5 deg loft change apart"): the candidates are those of the prior, mostly one or two
+fields changed at once. All results are on simulated golfers.
+
 ## Future work
 
-**How much session does a fitting need?** Phase 5 measures what a 10-25 shot session can show:
-even exact inference captures under half of the available gain, because one club's shots say
-little about how the golfer adapts to another. The open question is how that share grows with the
-session, and which session design buys it fastest:
-- more shots with club A (10 to a few hundred);
-- a second club in the context that differs deliberately from club A, rather than a candidate-sized
-  change (Phase 3 found the prior's second clubs too close to tell);
-- a few shots with each candidate, as a fitter would ask for.
-The measure is regret, or the share of the best gain over club A, against shots, with the truth
-and paired differences of Phase 5. Tier S's exact posterior can answer it without retraining; the
-PFN needs training on the larger contexts first (it has only seen 10-25 shots). The result would
-be a session size per question ("how many swings to tell a 0.5 deg loft change apart"), which is
-useful without real data, and real crossover data would check it.
+**How much session does a fitting need: what is left.** "Session size" above answers it for
+the exact Tier S posterior. Still open: train the PFN on longer and multi-club sessions and check
+it reaches the same shares; probes that change one field; a swing count per spec change (0.5 deg
+of loft, one flex step); a sampler fix for sessions over 25 shots; and a check on real crossover
+data.
+
+**Can a language model pick the club?** (logged 2026-12-23, not run.) Give a general LLM the same
+held-out Phase 5 sessions as text (context shots, club specs, candidates) and score its picks as
+every other rule is scored: regret and share of the best gain, paired with the PFN's. Reference
+points on Tier S / Tier F: specs only 35% / 34%, PFN 47% / 47%, keep club A 0%. Decide before
+running: the model and version, the prompt, whether it may write and run code (report the two
+cases separately), and the number of tasks. Until it is run, "an LLM cannot do this" is an
+argument, not a result.
+
+**What does one golfer's prediction cost?** (logged 2026-12-23, not run.) Time a single session with
+four candidates on the PFN (local) and on TabPFN-4 through the API with its 10,000- and
+100,000-session tables: median and 90th percentile over repeated calls, first call reported
+separately, network time included for the API, tokens per request alongside. Phase 6 recorded only
+batch totals (`tabpfn_seconds` in each run's `metrics.json`), which do not give a per-golfer time.
 
 ## Phases
 

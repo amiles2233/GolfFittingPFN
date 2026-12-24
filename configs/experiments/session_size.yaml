@@ -1,0 +1,34 @@
+# Session-size study (docs/design.md, "Session size"; src/golfpfn/eval/session_size.py): the Phase 5
+# reference golfers, clubs and truth, each given new sessions of several designs; the Tier S
+# reference posterior picks a candidate from each. Design parameters, not priors.
+tasks_from: phase5_reference
+run: phase5_reference-seed20261222
+seed: 20261223
+tasks: 256
+probe:
+  multiple: 2.0
+  unit: candidate-change sd
+  source_id: own-judgment
+  confidence: guess
+  note: >-
+    A probe club differs from club A in every field by twice a candidate's typical change (iron:
+    3 deg loft and lie, 1 in, 8 g head, 40 g shaft; driver: 2 deg, 1.5 in, 10 g, 20 g) and one
+    flex step: deliberately different, unlike the prior's second clubs, which Phase 3 found too
+    close to club A to tell anything.
+# Shots per club: a (club A), probe, candidates (each candidate other than club A, three here).
+designs:
+  A10: {a: 10}
+  A25: {a: 25}
+  A50: {a: 50}
+  A100: {a: 100}   # 200 shots defeated the sampler (a stuck chain; 9 minutes for one iron)
+  A25+probe25: {a: 25, probe: 25}
+  A10+cand5: {a: 10, candidates: 5}
+  A10+cand10: {a: 10, candidates: 10}
+  A10+cand20: {a: 10, candidates: 20}
+reference:          # as phase3_sbc
+  chains: 4
+  tune: 500
+  draws: 500
+  adaptation: low_rank
+  rank_draws: 99    # thinned posterior draws behind each decision
+decision_shots: 512 # shots per posterior draw and candidate behind its expected strokes gained
