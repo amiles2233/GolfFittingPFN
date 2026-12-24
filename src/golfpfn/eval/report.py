@@ -35,6 +35,7 @@ from golfpfn.eval.scores import (  # noqa: E402
 from golfpfn.models.pfn.train import Trained  # noqa: E402
 from golfpfn.rng import make_generator  # noqa: E402
 from golfpfn.sim.measurement import MONITORS  # noqa: E402
+from golfpfn.tasks.generator import SESSIONS  # noqa: E402
 from golfpfn.tasks.schema import TARGETS, TaskBatch  # noqa: E402
 from golfpfn.units import YARD  # noqa: E402
 
@@ -67,6 +68,9 @@ def strata(batch: TaskBatch, slot_names: list[str]) -> dict[str, torch.Tensor]:
     }
     for m in sorted(set(batch.monitor.tolist())):
         per_task[f"monitor {MONITORS[m]}"] = batch.monitor == m
+    if batch.session is not None:
+        for d in sorted(set(batch.session.tolist())):
+            per_task[f"session: {SESSIONS[d]}"] = batch.session == d
     h = batch.handicap
     if torch.isfinite(h).any():
         bands = {"handicap < 5": (-99, 5), "handicap 5-15": (5, 15),

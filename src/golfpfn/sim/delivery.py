@@ -42,6 +42,8 @@ def mean_delivery(
     d_head = club.head_mass - reference.head_mass
     d_shaft = club.shaft_mass - reference.shaft_mass
     d_flex = club.shaft_flex - reference.shaft_flex
+    d_face = club.face_address - reference.face_address
+    d_cg_toe = club.cg_toe - reference.cg_toe
 
     delivery = Delivery(
         club_speed=speed
@@ -61,7 +63,9 @@ def mean_delivery(
         face_angle=base(golfers.face)
         + a["face_per_length"] * d_length
         + a["face_per_head_mass"] * d_head
-        + a["face_per_flex"] * d_flex,
+        + a["face_per_flex"] * d_flex
+        + a["face_passthrough"] * d_face
+        + a["face_per_cg_toe"] * d_cg_toe,
         strike_toe=base(golfers.strike_toe) + a["strike_toe_per_length"] * d_length,
         strike_high=base(golfers.strike_high) + a["strike_high_per_length"] * d_length,
         lie_error=golfers.lie_error + d_lie + a["lie_per_length"] * d_length,

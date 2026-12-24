@@ -1,0 +1,30 @@
+# Phase 7: the PFN retrained on multi-club sessions (A-099) and the driver's address face angle and
+# CG position (A-098). Task settings as Phase 4 otherwise. One shard is one training batch.
+tier: tier_s
+seed: 20261227
+tasks_per_shard: 64
+shards: 1
+slots: {driver: 0.4, 4i: 0.1, 5i: 0.1, 6i: 0.1, 7i: 0.1, 8i: 0.1, 9i: 0.1}
+context_shots: [10, 25]   # unused: see sessions
+p_two_clubs: 0.0          # unused: see sessions
+candidates: 4
+query_shots: 16
+reference_shots: 64
+sessions:
+  single: {weight: 0.3, a: [10, 25]}
+  second: {weight: 0.1, a: [10, 25]}
+  probe: {weight: 0.2, a: [10, 25], probe: [5, 15], multiple: 2.0}
+  candidates: {weight: 0.4, a: [5, 15], each: [3, 10]}
+training:
+  model: pfn_small
+  device: mps
+  steps: 100000
+  warmup: 1000
+  lr: 3.0e-4
+  weight_decay: 0.01
+  clip: 1.0
+  workers: 4
+  eval_every: 1000
+  prior_sample_tasks: 16384   # bin borders and input standardization
+  validation_tasks: 4096
+  init_seed: 0

@@ -34,6 +34,8 @@ class ClubRecord(_Strict):
     head_mass: float | None = None
     shaft_mass: float | None = None
     shaft_flex: float | None = None
+    face_address: float | None = None  # rad, right of target positive
+    cg_toe: float | None = None  # m toward the toe from the face centre
 
     def resolve(self, catalogue: dict[str, ClubSpec]) -> ClubSpec:
         if self.slot not in catalogue:
