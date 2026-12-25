@@ -53,12 +53,11 @@ def test_driver_averages_by_skill(sim, r22_driver, sex):
 @pytest.mark.parametrize("slot", ["driver", "6i"])
 @pytest.mark.parametrize("sex,tol", [("m", 0.25), ("f", 0.40)])
 def test_lateral_spread_is_predicted(sim, r22, r22_driver, slot, sex, tol):
-    """Holdout: yards offline were not fitted for anyone, and nothing about direction was fitted to
-    women, hence their wider band. Pools golfers and shots, as the report does."""
+    """Yards offline were not fitted for anyone, though they chose between model variants
+    (design.md, Iron spread). Women have fewer golfers per group, hence their wider band. Pools
+    golfers and shots, as the report does. The weakest men (18 yd in the report) only just pass."""
     table = r22 if slot == "6i" else r22_driver
     for i, handicap in CATEGORIES:
-        if (slot, sex, i) == ("6i", "m", 4):
-            continue  # see test_weakest_golfers_spray_irons
         g = make_generator(23)
         group = sim.population.sample(1000, g, handicap=handicap, female=sex == "f")
         lateral = sim.swing(group, slot, 8, g).flight.lateral.std().item()
@@ -93,14 +92,6 @@ def test_weakest_golfers_mishit_irons(sim, r22):
     group = sim.population.sample(1000, g, handicap=24.5, female=False)
     flight = sim.swing(group, "6i", 8, g).flight
     assert flight.carry.std().item() == pytest.approx(r22["carry_sd"]["m_4"], rel=0.30)
-
-
-@pytest.mark.xfail(strict=True, reason="Known gap: 12 yd against 18 in R22-01")
-def test_weakest_golfers_spray_irons(sim, r22):
-    g = make_generator(23)
-    group = sim.population.sample(1000, g, handicap=24.5, female=False)
-    lateral = sim.swing(group, "6i", 8, g).flight.lateral.std().item()
-    assert lateral == pytest.approx(r22["lateral_sd"]["m_4"], rel=0.25)
 
 
 def test_short_irons_belong_to_weaker_golfers(sim):
