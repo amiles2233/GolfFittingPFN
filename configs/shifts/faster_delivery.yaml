@@ -1,0 +1,13 @@
+# faster_golfers, and mean delivery moved toward the same 33 golfers: they hit up with the driver, with less
+# loft and spin, and launch irons higher. One value for both sexes, rounded from a least-squares fit to mean
+# attack angle, launch, spin, club speed and smash factor.
+description: Club speed and mean delivery moved to the Shanghai tuning golfers'
+source_id: xiang-2026-tdcs-data
+confidence: guess
+edits:
+  - {file: prior/skills.yaml, path: driver_speed.values.male, op: mul, value: 1.047}
+  - {file: prior/skills.yaml, path: driver_speed.values.female, op: mul, value: 1.14}
+  - {file: prior/skills.yaml, path: speed_log_per_handicap.values.female, op: mul, value: 0.5}
+  - {file: prior/population_anchors.yaml, path: driver_attack.values.*, op: add, value: 3.5}
+  - {file: prior/population_anchors.yaml, path: driver_dynamic_loft.values.*, op: add, value: -0.6}
+  - {file: prior/population_anchors.yaml, path: iron_loft_change.values.*, op: add, value: 1.1}
