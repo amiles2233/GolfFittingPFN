@@ -87,8 +87,8 @@ only 5 deg among its weakest golfers, so few shots are topped, while ball speed 
 so most bad misses are slow, not low. `scripts/calibrate_outcomes.py` fits the cost of a fat shot
 and the turf, and holds out women. Run it last, and repeat all three until they settle.
 
-**Calibration** (`scripts/calibrate_physics.py`). Fitted: three aerodynamic extension terms (PGA
-trajectories); a normal and a tangential restitution per head type and a factor on iron head
+**Calibration** (`scripts/calibrate_physics.py`). Fitted: five aerodynamic extension terms (PGA
+trajectories and, since 2026-12-26, the mean carry of 33 Shanghai golfers; three terms and PGA only before); a normal and a tangential restitution per head type and a factor on iron head
 inertia (men's rows, including R22-01 6-irons); driver strike height per group (its own spin rate,
 women's groups included). Held out: LPGA trajectories, women's ball
 speed and launch with driver and 6-iron, Yang 2024 7-irons, Arccos distances.
@@ -811,10 +811,10 @@ Logged 2026-12-26. Nothing here is built. In order, since each step changes what
    choosing between them, reading only the 33 tuning golfers, and rerun the three calibration scripts. Judge
    once on the 16 held out and on Arccos.
 2. *Iron gaps and flight.* Checked 2026-12-26 ("Why are our iron gaps narrow?" below). They hardly change the
-   advice, since irons get no credit for distance, but they do bias predicted carry. *Proposed:* refit the flight
-   model with cd_0 and cl_0 free, then the emulator and the calibrated constants, before the golfers in item 1;
-   widen the prior on mean iron strike height; and look for a source on how often golfers hit irons fat, to which
-   the advice is far more sensitive.
+   advice, since irons get no credit for distance, but they do bias predicted carry. *Flight: done,* same day
+   ("Flight refit" there); the emulator and calibrated constants are refitted, the PFN is not. *Still proposed:*
+   widen the prior on mean iron strike height, and look for a source on how often golfers hit irons fat, to
+   which the advice is far more sensitive.
 3. *Monitors.* The design agreed under "What do real launch monitors report?" below. Add one thing the real
    files showed: monitors that compute carry differ from our flight by 6 to 9 yd, while A-063 says they
    match. Give computed carry its own offset per session. This may be part of why the network predicts real
@@ -952,6 +952,27 @@ average over the order) splits the missing 22 yd:
 6. *Fat shots matter much more.* Raising strikes 8 mm without moving `fat_height` (a guess, 8 mm) makes 15% of
    7-irons fat instead of 3%, and the highest prediction falls to 41% of the best gain, with 27% of changes
    hurting. How often golfers hit it fat deserves a source before iron gaps do.
+
+*Flight refit* (2026-12-26). Two offsets for a modern ball, cd_0_ext and cl_0_ext, join the three extension terms
+(A-107), so the constants printed in the patent stay as printed. Fitted to the PGA rows and to
+`configs/benchmarks/shanghai_tune.yaml` (33 tuning golfers, by sex and club, `scripts/shanghai_benchmark.py`).
+Then `calibrate_physics.py` and `calibrate_outcomes.py` (settled after one round; only the turf and the fat-shot
+cost moved, slightly; `calibrate_population.py` does not depend on flight) and the emulator (99% of carries within
+0.4 yd). Ours minus published or measured carry, yd:
+
+| | Role | Before | After |
+|---|---|---|---|
+| PGA table, rms | fit | 4.3 | 4.5 |
+| 5-iron to 9-iron gap from their own launch, 33 golfers | fit | -9 men, -8 women | -6 men, -5 women |
+| LPGA table, rms | held out | 4.5 | 3.9 |
+| TrackMan drives followed to landing, premium ball, median | held out | -1.2 | +0.9 |
+| TrackMan drives, computed carry, median | held out | -9.2 | -7.1 |
+| Garmin R50 at logged density, medians by session | held out | -6.1 to -9.1 | -4.4 to -6.6 |
+
+Simulated golfers' own 5-iron to 9-iron gap widens by only 1 to 3 yd; contact and launch are the rest. The
+current PFN, trained on the old flight, still advises as well on the new one (4,096 golfers, paired: advice
+captures 44% of the best gain against 42%, 18% of changes hurt against 19%), with 80% carry intervals at 79.1%
+against 80.8%. Results above this paragraph, and the shifts in `longer_golfers.yaml`, used the old flight.
 
 
 **What do real launch monitors report?** (logged 2026-12-26; Part 1 surveyed, see `docs/monitors.md`; Part 2 not started.) The network should read any

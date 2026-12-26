@@ -64,9 +64,9 @@ def test_driver_and_7_iron_carry(sim, tour, row):
 def test_drag_and_lift_reproduce_the_patent_data(sim):
     """Three of the 42 rows printed in US 6,186,002: Re (1e5), spin ratio, CD, CL.
 
-    The modern-ball drag term is switched off, since the data are for the original ball.
+    The modern-ball terms are switched off, since the data are for the original ball.
     """
-    aero = sim.flight_params.aero | {"cd_re_ext": 0.0}
+    aero = sim.flight_params.aero | {"cd_re_ext": 0.0, "cd_0_ext": 0.0, "cl_0_ext": 0.0}
     rows = t(
         0.80654, 0.21900, 0.30604, 0.2819,
         1.22792, 0.15414, 0.25540, 0.2147,

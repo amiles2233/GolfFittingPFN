@@ -1,0 +1,93 @@
+# Means over the 33 Shanghai golfers we may tune on (configs/experiments/shanghai_split.yaml),
+# before stimulation, by sex and club: each golfer's mean of about 5 valid shots, then the mean over
+# 19 men or 14 women. TrackMan 4. The other 16 golfers are not in here. Data: Xiang et al. 2026,
+# CC BY 4.0.
+# Written by scripts/shanghai_benchmark.py; do not edit by hand.
+
+ball_speed:
+  unit: mph
+  source_id: xiang-2026-tdcs-data
+  confidence: plausible
+  values:
+    m_driver: 151.5
+    m_3w: 145.9
+    m_hybrid: 136.9
+    m_5i: 124.3
+    m_7i: 115.5
+    m_9i: 104.3
+    m_wedge100: 83.5
+    m_wedge70: 68.1
+    f_driver: 130.1
+    f_3w: 124.3
+    f_hybrid: 117.0
+    f_5i: 109.8
+    f_7i: 102.6
+    f_9i: 91.7
+    f_wedge100: 81.8
+    f_wedge70: 67.4
+
+launch_angle:
+  unit: deg
+  source_id: xiang-2026-tdcs-data
+  confidence: plausible
+  values:
+    m_driver: 11.15
+    m_3w: 9.59
+    m_hybrid: 10.89
+    m_5i: 12.88
+    m_7i: 16.54
+    m_9i: 21.19
+    m_wedge100: 27.66
+    m_wedge70: 28.00
+    f_driver: 13.02
+    f_3w: 10.70
+    f_hybrid: 13.15
+    f_5i: 14.88
+    f_7i: 18.02
+    f_9i: 22.18
+    f_wedge100: 26.27
+    f_wedge70: 25.60
+
+spin_rate:
+  unit: rpm
+  source_id: xiang-2026-tdcs-data
+  confidence: plausible
+  values:
+    m_driver: 2403
+    m_3w: 3088
+    m_hybrid: 3181
+    m_5i: 4481
+    m_7i: 5911
+    m_9i: 7705
+    m_wedge100: 9426
+    m_wedge70: 7967
+    f_driver: 2356
+    f_3w: 3363
+    f_hybrid: 3898
+    f_5i: 4401
+    f_7i: 5528
+    f_9i: 7006
+    f_wedge100: 8323
+    f_wedge70: 7001
+
+carry:
+  unit: yd
+  source_id: xiang-2026-tdcs-data
+  confidence: plausible
+  values:
+    m_driver: 237.5
+    m_3w: 223.4
+    m_hybrid: 208.3
+    m_5i: 180.3
+    m_7i: 160.5
+    m_9i: 135.9
+    m_wedge100: 99.2
+    m_wedge70: 75.6
+    f_driver: 195.2
+    f_3w: 177.0
+    f_hybrid: 167.6
+    f_5i: 154.2
+    f_7i: 139.5
+    f_9i: 116.7
+    f_wedge100: 98.3
+    f_wedge70: 74.2

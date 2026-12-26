@@ -63,9 +63,9 @@ def drag_lift(
     s = spin_ratio.clamp(max=a["spin_ratio_max"])
     beyond = spin_ratio - s
     cd = a["cd_0"] + a["cd_s"] * s + a["cd_ss"] * s**2 + a["cd_re"] * reynolds
-    cd = cd + a["cd_ext"] * beyond + a["cd_re_ext"] * (reynolds - RE_PIVOT)
+    cd = cd + a["cd_ext"] * beyond + a["cd_re_ext"] * (reynolds - RE_PIVOT) + a["cd_0_ext"]
     cl = a["cl_0"] + a["cl_s"] * s + a["cl_ss"] * s**2 + a["cl_re"] / reynolds**2
-    cl = cl + a["cl_ext"] * beyond
+    cl = cl + a["cl_ext"] * beyond + a["cl_0_ext"]
     return cd, cl.clamp(min=0.0)
 
 
