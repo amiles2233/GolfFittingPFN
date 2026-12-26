@@ -742,6 +742,54 @@ four candidates on the PFN (local) and on TabPFN-4 through the API with its 10,0
 separately, network time included for the API, tokens per request alongside. Phase 6 recorded only
 batch totals (`tabpfn_seconds` in each run's `metrics.json`), which do not give a per-golfer time.
 
+**On-course club choice.** (logged 2026-12-23, idea only.) Extend the simulator so the same golfer
+can be asked "which club from here?", not just "which spec?". The framing carries over from the
+monitors: an on-course tracker is one more device that reports a subset of the variables (the club
+and where the ball finished, with no delivery or launch), so range sessions and rounds could inform
+the same golfer. In order of difficulty:
+- the whole bag: contexts and queries across club slots, so 8-iron shots inform the 7-iron. The
+  golfer model already ties the irons together; the task generator only asks about variants of the
+  club in hand. Wedges are out of scope today (no turf interaction).
+- wind, elevation and temperature: known physics, fixed at standard conditions today.
+- lie: rough, slope, turf contact. Little data; every shot is from a clean lie today.
+- pressure and fatigue: left out, since they would be guesses.
+
+Choosing the club and the aim is a separate step on top of the predictive distributions: lay each
+club's spread over the hole and take the lowest expected score. It needs real hole geometry in
+place of the template holes (GolfKit's API is one source; read its terms and OpenStreetMap's ODbL
+first).
+
+Two problems specific to on-course data: the aim is not recorded, so a miss and a planned line look
+the same; and the club is chosen because of the distance, lie and wind, so a golfer's shots with
+one club are a selected sample. Both need to be modelled, not cleaned away.
+
+First step, before any of the above: the exact simulator, the bag and wind on a handful of holes,
+and count how often the best club differs from the one picked by average carry alone. If it rarely
+does, stop there. An export of one golfer's rounds and range sessions would be the first real check.
+
+**Ball choice.** (logged 2026-12-26, idea only.) Let the ball vary as the club does, so the same golfer
+can be asked about another ball. Today every shot uses one ball (A-004, A-005). Restitution,
+tangential restitution, drag and lift would vary by ball, with sourced ranges, and the ball would
+become a field of the context shots and the query. First use: range ball against the ball the golfer
+plays, which probably differ more than two premium balls and could bias a fitting.
+
+What prompted it: a one-golfer summary of Kirkland Signature against Titleist Pro V1 on GSPro (an
+image of averages dated 2026-12-25, origin not checked, so not a source for any parameter; 70 shots
+kept: driver 14 and 10, 7-iron 5 and 21, 60-degree wedge 9 and 11). A one-off check against our
+simulator, script not kept:
+- *Its carry probably says nothing about ball flight.* Flying each ball's average launch through our
+  one-ball model gives nearly the same carry error for both (Kirkland / Pro V1: driver -5.0 / -6.0 yd,
+  7-iron +3.3 / +3.3, wedge +3.4 / +3.4), as expected if GSPro flies both alike. Drag and lift need
+  measured flight, such as outdoor radar.
+- *Most gaps are within swing variation.* The summary gives no spreads, so these standard errors use
+  the shot-to-shot sd of simulated men at handicaps 0 and 5. Pro V1 minus Kirkland, driver: smash
+  +0.017 (1.9 to 2.4 SE), offline -10.4 yd (2.0 to 2.4), launch -1.1 deg (1.6 to 2.1), spin -119 rpm
+  (0.7 to 0.9). 7-iron: every gap under 1 SE; a spin gap above roughly 300 to 400 rpm is unlikely.
+
+A test that could inform the prior: shot-level rows with club delivery, balls alternated at random,
+and one outlier rule for both (this one dropped 4 of 25 Pro V1 7-irons and none of 5 Kirklands). A
+200 rpm 7-iron spin gap needs about 35 to 55 shots per ball (2.8 SE, about 80% power).
+
 ## Phases
 
 | Phase | Scope | Gate |
