@@ -742,6 +742,70 @@ four candidates on the PFN (local) and on TabPFN-4 through the API with its 10,0
 separately, network time included for the API, tokens per request alongside. Phase 6 recorded only
 batch totals (`tabpfn_seconds` in each run's `metrics.json`), which do not give a per-golfer time.
 
+**What do real launch monitors report?** (logged 2026-12-26, not started.) The network should read any
+monitor as a partial view of the same swing, but it has trained on three mixes of readings (camera 14,
+radar 12, ball-only 8), all three written from judgment (A-060 to A-063).
+
+*Why it matters.* A one-off check hid readings from `phase7_tier_f_train` on the 4,096 Phase 7 Tier F
+golfers, leaving the monitor label as it was (script not kept; ranges are over the three classes, and
+the 80% intervals are for carry with candidates other than club A):
+
+| Readings | 80% carry intervals hold | Share of best gain |
+|---|---|---|
+| As trained | 81% | 50-54% |
+| No spin rate or axis | 65-73% | 46-49% |
+| No carry or lateral | 67-69% | 47-51% |
+| Ball speed and carry only | 31-37% | 13-17% |
+
+Club choice mostly survives one missing group of readings. The intervals do not: they should widen,
+and instead they hold too few shots.
+
+*Part 1, survey.* For each common device (start with TrackMan, GCQuad, SkyTrak, Square and Rapsodo),
+record from its manual or a real export, never from memory: which fields it reports, by model, mode
+and paid add-on; whether each is measured, calculated or assumed; its units, sign convention and
+reference point (for example, whether path and face are to the target line); and any published error.
+Each source goes in `docs/sources.md`. The result replaces the three classes with sourced device
+profiles in `configs/monitors/`.
+
+*Part 2, randomness.* Train on those profiles plus random subsets of readings and a spread of error
+sizes, so a device nobody listed is still familiar ground. Decide first:
+- how the monitor label works for an unlisted device (an "unknown" label, or no label at all);
+- which extra fields to give a slot in the same retrain. Smash factor, apex height, descent angle and
+  total are candidates; a field with no slot cannot be read, and adding one later means retraining.
+
+*Done when:* on mixes of readings held out of training, 80% intervals hold about 80% of shots, club
+choice on the current mixes is no worse, and a real export from an unlisted device loads through a
+column mapping with no code change. Combine it with the retrain already due for the iron spread.
+
+**Can an open tabular model be taught golf?** (logged 2026-12-26, not started.) Phase 6 gave TabPFN its golf
+in the prompt, a table of simulated sessions with every request. Fine-tuning would put it in the
+weights instead. Candidate: TabICLv2 (https://github.com/soda-inria/tabicl; code and weights BSD-3-Clause,
+regression, fine-tuning and pre-training code public). Fallback: Mitra-v2 (arXiv 2609.04540; its abstract
+says Apache-2.0, repository not checked). An optional comparison arm, like TabPFN: core code never imports it.
+
+In order, each step only if the one before justifies it:
+1. *Baseline.* Retrain the PFN with the launch monitor work above, and regenerate the evaluation sets and
+   session tables. Phase 6's tables predate the driver options, multi-club sessions and the iron spread.
+2. *TabICLv2 as released,* on the Phase 6 encoding (one row per simulated session), run locally.
+3. *Fine-tuned on that table* with TabICL's own regressor fine-tuning. Against step 2, this measures what
+   golf in the weights adds; try smaller tables at prediction time too, since not having to send
+   100,000 sessions is the main attraction.
+4. *Continued pre-training on swing-level tables,* one golfer per table and one swing per row. Only if step 3
+   comes close to the PFN, or a second golf question could share the model.
+
+Score every step as Phase 6 did (CRPS, coverage, regret paired with the PFN's), and decide before step 2
+what counts as close.
+
+Known obstacles, mostly for step 4:
+- TabICL does not use column names and rescales each table, so a spec that never varies in a session loses its
+  value (a 9 deg and a 19 deg loft look the same). The PFN has fixed slots in real units.
+- The candidate's row has specs but no readings, and TabICL fills missing numbers with the column mean.
+  "Measured?" columns would be needed.
+- It was pre-trained on 300 or more rows and its authors have not tested fewer; sessions have 10 to 45.
+- Mixed precedent: continued pre-training on chosen synthetic tables beat TabPFN-2.5 on 29 of 35
+  engineering datasets (arXiv 2603.04692). TabPFN-Wide (arXiv 2510.06162) kept its general performance,
+  but the same recipe did not improve TabICL (the 2025 paper's model, on very wide data).
+
 **On-course club choice.** (logged 2026-12-23, idea only.) Extend the simulator so the same golfer
 can be asked "which club from here?", not just "which spec?". The framing carries over from the
 monitors: an on-course tracker is one more device that reports a subset of the variables (the club

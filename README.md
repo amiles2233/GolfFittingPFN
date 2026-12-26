@@ -179,6 +179,15 @@ simulate TabPFN's training sessions (repeat for Tier F), run TabPFN locally or t
 API (which uploads the tables and spends tokens; it needs a Prior Labs API key as `TABPFN_TOKEN` in
 a git-ignored `.env`, and quotes the cost before starting) and tabulate the comparison.
 
+## License
+
+Source available, not open source: [PolyForm Noncommercial 1.0.0](LICENSE.md). You may use, change and
+share this code for any noncommercial purpose, including study, research and hobby projects. For
+commercial use, please ask first by opening an issue.
+
+The license covers this repository's own code and documents. Published data cited in
+`docs/sources.md` belongs to its owners.
+
 ## TabPFN notice
 
 Built with PriorLabs-TabPFN.
