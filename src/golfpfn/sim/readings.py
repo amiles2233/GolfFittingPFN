@@ -33,6 +33,7 @@ from golfpfn.sim.measurement import (
 MEASURED, ESTIMATED, UNKNOWN = (STATES.index(s) for s in ("measured", "estimated", "unknown"))
 # Readings that come and go together.
 GROUPS = {
+    "launch": ("launch_angle",),
     "direction": ("azimuth",),
     "spin": ("spin_rate", "spin_axis"),
     "landing": ("carry", "lateral"),
@@ -146,13 +147,13 @@ class ReadingPrior:
         def u(*shape: int) -> torch.Tensor:
             return torch.rand(*shape, generator=g, dtype=torch.float64)
 
-        # The random profile: ball speed and launch angle, and any groups besides.
+        # The random profile: ball speed, and any groups besides.
         on = u(m, len(GROUPS)) < b["p_group"].si
         how = torch.where(u(m, len(GROUPS) + 1) < 0.5, MEASURED, ESTIMATED)
         how = torch.where(u(m, len(GROUPS) + 1) < b["p_stated"].si, how, UNKNOWN)
         free = torch.zeros_like(codes)
         ball = torch.where(how[:, -1] == ESTIMATED, MEASURED, how[:, -1])
-        free[:, at("ball_speed", "launch_angle")] = ball[:, None]
+        free[:, at("ball_speed")] = ball[:, None]
         for i, channels in enumerate(GROUPS.values()):
             for c in at(*channels):
                 can = CHANNELS[c] in ESTIMABLE

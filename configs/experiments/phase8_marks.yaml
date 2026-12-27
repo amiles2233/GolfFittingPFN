@@ -1,5 +1,10 @@
 # Pass marks for the Phase 8 network (scripts/phase8_gate.py). Written and committed before it was
 # trained. Settings and marks, not priors.
+#
+# Rehearsed on a trial network (4,000 of 100,000 steps), which showed the 80% intervals for carry
+# holding 65% on ball speed with carry alone: training always gave a launch angle. Launch angle now
+# goes missing in training too. That mix is still held out, but the change was prompted by it. The
+# marks were not changed.
 model: phase8_tier_f_train/best.pt
 baseline: phase8_tier_f_train-nocontext/best.pt
 previous: phase7_tier_f_train/best.pt

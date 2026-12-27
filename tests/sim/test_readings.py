@@ -58,6 +58,9 @@ def test_held_out_devices_are_never_drawn(fast):
     d = p.draw(50_000, make_generator(6))
     drawn = {device_names()[i] for i in d.name.unique().tolist()}
     assert drawn == {k for k, w in p.weight.items() if w > 0}
+    seen = d.label > 0
+    assert seen[:, at("ball_speed")].all()  # every other reading is sometimes absent
+    assert (~seen[:, 1:]).any(0).all()
     assert not p.held_out(d.label).any()  # nor their set of readings, after readings are dropped
 
 
