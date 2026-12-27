@@ -803,7 +803,8 @@ the earlier prior.
 
 ## Next retrain: checklist
 
-Logged 2026-12-26. Steps 1 to 7 are done the same day; the training run (8) has not started. In order, since each step changes what the next is fitted to.
+Logged 2026-12-26. All nine steps are done (2026-12-27); results are in "Phase 8 results" below. The new network
+is not yet the default. In order, since each step changed what the next was fitted to.
 
 1. *Golfers.* Distances are short and iron gaps about half the real ones ("Public data"; "Do our golfers hit
    it far enough?" below). Scored 2026-12-26: distance does not measurably hurt advice, so it should not hold up
@@ -828,9 +829,9 @@ Logged 2026-12-26. Steps 1 to 7 are done the same day; the training run (8) has 
    ball speed with carry alone, because training always gave a launch angle; with launch angle sometimes
    missing, the second holds 80%, and 77 to 82% over all three unseen mixes and three outcomes. That mix prompted
    the fix, so it is a weaker test now. Choice on the Phase 7 tasks was 39% of the best gain against Phase 7's
-   49%, so that mark is still open.
-8. *Train.* Tier F took 4.3 h for 100,000 steps in Phase 7; the rehearsals ran at a rate of 5.7 h. Tier S and its no-context baseline are separate runs.
-9. *After.* The Phase 8 gate, the Tier S gate against a new reference posterior, the advice calibration
+   49%, so that mark was still open; the full run passed it (51%).
+8. *Train. Done:* Tier F 5.4 h, Tier S 1.2 h (100,000 steps each), and a no-context baseline for each.
+9. *After. Done, except installing the calibration.* The Phase 8 gate, the Tier S gate against a new reference posterior, the advice calibration
    (`fit_advice.py configs/experiments/phase8_advice.yaml --write`), then
    CaddieSet and the owner's sessions, which stay tests only. Phase 6's tables are already out of date.
 
@@ -867,6 +868,51 @@ training, loads through `configs/ingest/garmin_r50.yaml`.
 
 *Left out.* Offsets that differ by club within a session, which the lab comparison found: a session here is one
 kind of club, but heads of different shape could still be read differently.
+
+### Phase 8 results
+
+Trained overnight 2026-12-26 to 27 from commit `e3dc219`; the marks were committed before any training. All simulated
+unless said.
+
+**Gate** (`scripts/phase8_gate.py`, runs/phase8_gate/report.md): 52 of 52 marks passed, and the three on advice
+calibration as well.
+
+| Evaluation set | 80% interval holds, carry / lateral / SG | Share of best gain |
+|---|---|---|
+| New prior, all devices | 0.81 / 0.81 / 0.81 | 41% |
+| Mixes of readings never trained on | 0.81 / 0.80 / 0.81 | 34% |
+| Phase 7's kind of session | 0.81 / 0.80 / 0.80 | 51% (Phase 7 network 49%) |
+
+By device the intervals hold 0.79 to 0.82. The 2-point lead over Phase 7 is within noise (95% interval -0.6 to
++4.4 points): no worse, not better. The 41% is not comparable with it, since those sessions have unknown specs, gaps
+in the readings and heads that differ in ways no spec shows.
+
+**Against the exact posterior** (Tier S, 256 tasks, runs/phase8_reference-seed20270125). The network captures 62% of
+the best gain and exact inference 64%; paired, exact inference's regret is lower by 0.0006 strokes (SE 0.0011), and
+they pick the same club in 67% of tasks. Cramér distance (noise-corrected): carry 0.11 yd, SG 0.0007 strokes; it was
+0.09 and 0.0004 in Phase 7. By session design the shares are 60% against 55% (club A only), 57 and 55 (second club),
+62 and 63 (probe), 64 and 74 (each candidate). The last (104 tasks, regret 0.0094 against 0.0069, SE
+about 0.0015 each) is worth watching: Phase 7 had 71 and 70 there, on different tasks. On the 4,096-task set the
+network gets 68% in that design, as Phase 7 did (67%). The Phase 7 worry about probes did not recur. Sampler: no divergences, smallest effective sample size 746,
+R-hat median 1.011 and worst 1.023, so most tasks miss the strict 1.01 limit, as long sessions did in Phase 7.
+
+**Advice calibration** (4,096 fresh golfers, not installed). Where the advice says at least 65% likely to help, it
+says 74% on average and 75% are helped (same head adjusted 75% and 77%; another head 72% and 70%). The chosen rule
+(gain 0.01, chance 65%) advises a change to 30% of golfers and captures 35% of the best gain; 19% of its changes
+hurt, 14% by more than 0.01 strokes. *Weak point:* if golfers adapt to clubs twice as variably as assumed, the
+80% intervals for the gain hold only 63%, though the stated chances still hold (74% and 73%).
+
+**Real shots,** the same club throughout, so these do not test advice. CRPS in yards, Phase 7 network then Phase 8.
+
+| | Carry | Golfer's own average | Lateral | Golfer's own average |
+|---|---|---|---|---|
+| Owner's sessions, 64 shots, from all other shots | 13.8 to 13.6 | 14.8 | 11.3 to 11.1 | 11.1 |
+| CaddieSet, 925 shots, from 5 swings | 12.2 to 12.0 | 12.0 | 9.3 to 9.3 | 9.4 |
+| CaddieSet, from 15 swings | 11.4 to 11.2 | 11.0 | 8.9 to 9.0 | 8.6 |
+
+Small gains on carry. With 15 swings the golfer's own average still wins on CaddieSet. Carry on its irons is then
+4 yd short, from 10. The owner's 80% intervals still hold only 69% of shots on both outcomes; with
+our flight's carry, 80% and 77%, so most of that is the export's carry disagreeing with our flight, as before.
 
 ## Future work
 
@@ -1326,3 +1372,4 @@ and one outlier rule for both (this one dropped 4 of 25 Pro V1 7-irons and none 
 | 5 | Evaluation suite | One generated report per run |
 | 6 | TabPFN license read, feasibility spike | Go or no-go |
 | 7 | Multi-club sessions, driver face angle and CG options, retrain | Phase 5 gate by session design; PFN against the exact posterior |
+| 8 | Any launch monitor, unknown specs, unexplained club differences, retrain on the corrected prior | Marks fixed before training (`configs/experiments/phase8_marks.yaml`); PFN against the exact posterior |

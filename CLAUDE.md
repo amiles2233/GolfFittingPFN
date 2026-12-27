@@ -65,9 +65,10 @@ are complete. The prior has since been corrected for iron spread ("Iron spread" 
 bounce model corrected ("Flight refit" there); club speed now averages three sources ("Speed spread" there); fat
 iron shots now follow a study on turf ("Iron strikes and fat shots" there); driver attack angle averages three
 sources ("Driver delivery" there); the
-PFN predates all six and was not retrained. Phase 8 (any launch monitor, unknown specs, unexplained club
-differences: "What the network is told" there) is built and its pass marks are fixed, but the network is
-not trained yet: "Next retrain: checklist" there, after go-ahead. See the phase table and "Known gaps" there too.
+Phase 7 PFN predates all six. Phase 8 (any launch monitor, unknown specs, unexplained club
+differences: "What the network is told" there) is trained on the corrected prior and passed every mark
+("Phase 8 results" there), but is not installed: `recommend.py`, its calibration and the real-data
+configs still use the Phase 7 network until go-ahead. See the phase table and "Known gaps" there too.
 `scripts/calibrate_population.py --write`, `scripts/calibrate_physics.py --write`, then
 `scripts/calibrate_outcomes.py --write`, repeated until they settle, refit the calibrated
 constants; then `scripts/calibrate_estimates.py --write` for how devices estimate readings. After any change to `configs/physics/{aero,ball,environment,ground}.yaml`, rerun
