@@ -803,13 +803,13 @@ the earlier prior.
 
 ## Next retrain: checklist
 
-Logged 2026-12-26. Nothing here is built. In order, since each step changes what the next is fitted to.
+Logged 2026-12-26. Steps 1 and 2 are done, the rest is not built. In order, since each step changes what the next is fitted to.
 
 1. *Golfers.* Distances are short and iron gaps about half the real ones ("Public data"; "Do our golfers hit
    it far enough?" below). Scored 2026-12-26: distance does not measurably hurt advice, so it should not hold up
    the retrain. *Club speed: done,* 2026-12-26 ("Speed spread" below), reading only the 33 tuning golfers and
-   checked on Arccos. *Driver delivery: done,* same day ("Driver delivery" below). *Still to do:* judge once on
-   the 16 held out, now that the golfer changes are in, since they can be looked at only once.
+   checked on Arccos. *Driver delivery: done,* same day ("Driver delivery" below). *Judged* on
+   the 16 held out, same day: every mark passed ("The one look at the holdout" below). *This step is done.*
 2. *Iron gaps and flight.* Checked 2026-12-26 ("Why are our iron gaps narrow?" below). They hardly change the
    advice, since irons get no credit for distance, but they do bias predicted carry. *Flight: done,* same day
    ("Flight refit" there); the emulator and calibrated constants are refitted, the PFN is not. *Fat shots: done,*
@@ -826,7 +826,8 @@ Logged 2026-12-26. Nothing here is built. In order, since each step changes what
    helping are overconfident on real clubs. No source for its size yet: it would be a guess.
 6. *Code and layout.* The monitor label is in the encoding, the PFN's input layer, the task generator, the
    ingestion schema and the evaluation reports. Old checkpoints will not load into the new layout, so keep the
-   commit that runs them.
+   commit that runs them. Apex also needs the emulator: it returns carry and final position only, so add an
+   output and refit it.
 7. *Before the run.* Commit, since a run stores its git SHA. Fix the pass marks in advance: 80% intervals hold
    about 80% on readings mixes held out of training, and choice on the current mixes is no worse.
 8. *Train.* Tier F took 4.3 h for 100,000 steps. Tier S and its no-context baseline are separate runs.
@@ -1111,6 +1112,26 @@ women's spin spread is a quarter short.
 *The network,* unchanged, on the same 4,096 golfers: advice captures 41% of the best gain (41% before this step, 42%
 where it was trained), 22% of changes hurt (22%, 19%). With drivers, changes it is 74% sure of help 69% of the
 time (70%, 73%), and mean carry is predicted 2.7 yd long (2.1, 1.6). 80% carry intervals hold 78%.
+
+*The one look at the holdout* (2026-12-26, `scripts/holdout_check.py`; marks committed first, in e50527a). Golfers
+as they were after the flight and bounce fixes, against now, on the 16 Shanghai golfers never tuned on. Each real
+golfer's 5-shot average is scored against 500 simulated golfers of the same sex and handicap. Every mark passed:
+
+| | Driver, before | Driver, now | Irons, before | Irons, now |
+|---|---|---|---|---|
+| CRPS, ratio to before (90% interval) | 1 | 0.76 (0.73-0.80) | 1 | 0.87 (0.84-0.92) |
+| Worst single ratio | | 0.99, launch | | 1.00, attack |
+| Real golfers inside the 80% interval, mean of six quantities | 64% | 88% | 81% | 92% |
+| Club speed, mean gap, mph | -6.5 | -2.5 | -5.0 | -1.7 |
+| Attack angle, deg | -3.0 | -1.2 | +0.9 | +0.9 |
+| Spin, rpm | +662 | +531 | -772 | -527 |
+| Carry, yd | -39 | -27 | -20 | -13 |
+
+The gains match those on the 33 tuning golfers (0.78 and 0.89), so there is no sign of overfitting to them. It
+does not show the golfers are right: they are still short, driver smash is 0.03 low with 56% inside its interval,
+iron launch is 2 deg low, and 88 to 92% inside 80% intervals means our golfers now differ somewhat too much,
+which is the price of averaging sources that disagree. Same study, so it says nothing of other populations. **The
+holdout is spent:** later golfer changes need new real golfers to be judged on.
 
 **What do real launch monitors report?** (logged 2026-12-26; Part 1 surveyed, see `docs/monitors.md`; Part 2 not started.) The network should read any
 monitor as a partial view of the same swing, but it has trained on three mixes of readings (camera 14,
