@@ -16,12 +16,18 @@ weights w = S^-1 b (`weights`), for any R.
 - Trade-offs show up as R: a fast golfer who still plays off 20 tends to be wild. R also carries any
   direct cost of swinging hard, which these data cannot separate from the trade-off.
 
+Published sources disagree on club speed at a given handicap and sex by more than their sampling
+error. The speed line is their average, and their disagreement (`speed_source_sd`) is added to the
+spread of speed in R, so it differs between men and women. Mean driver attack angle is treated the
+same way (`attack_shift`, `attack_source_sd`, used in golfer.py). `of_source` gives golfers as one
+source has them, for comparing the simulator with that source.
+
 Everything is jointly Gaussian, so drawing traits and computing the level is the same as drawing the
 level and then the traits given it, N(b * level, R). `draw_traits` does the latter, which makes
 conditioning on a handicap exact.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import log, sqrt
 
 import torch
@@ -72,9 +78,18 @@ class SkillModel:
         per_stroke = [speed, self.scatter_slope["contact"], self.scatter_slope["control"]]
         return torch.tensor(per_stroke, dtype=torch.float64) * self.strokes_per_level(sex)
 
-    def same_handicap_covariance(self) -> torch.Tensor:
+    def of_source(self, source: str) -> "SkillModel":
+        """Golfers with the club speeds and driver attack angles of one source: r22, trackman or
+        shanghai."""
+        names = ("driver_speed", "speed_log_per_handicap", "attack_shift")
+        line = {k: self.tables[f"{source}_{k}"] for k in names}
+        agreed = {k: dict.fromkeys(_SEXES, 0.0) for k in ("speed_source_sd", "attack_source_sd")}
+        return replace(self, tables=self.tables | line | agreed)
+
+    def same_handicap_covariance(self, sex: str) -> torch.Tensor:
         """R: covariance of the traits among golfers of equal handicap."""
         sd = torch.tensor([self.tables["trait_sd"][t] for t in TRAITS], dtype=torch.float64)
+        sd[0] = torch.hypot(sd[0], sd.new_tensor(self.tables["speed_source_sd"][sex]))
         corr = torch.eye(3, dtype=torch.float64)
         for pair, value in self.tables["trait_corr"].items():
             i, j = (TRAITS.index(t) for t in pair.split("_"))
@@ -84,7 +99,7 @@ class SkillModel:
     def weights(self, sex: str) -> dict[str, float]:
         """Effect of one population sd of each trait on level, and the sd of the rest."""
         b = self.slopes(sex)
-        cov = torch.outer(b, b) + self.same_handicap_covariance()
+        cov = torch.outer(b, b) + self.same_handicap_covariance(sex)
         w = torch.linalg.solve(cov, b)
         effect = (w * cov.diagonal().sqrt()).tolist()
         return dict(zip(TRAITS, effect, strict=True)) | {"rest": sqrt(1.0 - (w @ b).item())}
@@ -97,5 +112,8 @@ class SkillModel:
         level = self.level(handicap, female) - self.level(reference, female)
         b = torch.where(female[:, None], self.slopes("female"), self.slopes("male"))
         z = torch.randn(len(handicap), 3, generator=generator, dtype=torch.float64)
-        traits = level[:, None] * b + z @ torch.linalg.cholesky(self.same_handicap_covariance()).T
+        men, women = (
+            z @ torch.linalg.cholesky(self.same_handicap_covariance(sex)).T for sex in _SEXES
+        )
+        traits = level[:, None] * b + torch.where(female[:, None], women, men)
         return dict(zip(TRAITS, traits.unbind(-1), strict=True))

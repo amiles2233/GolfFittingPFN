@@ -3,9 +3,10 @@
 The PFN predicts mean strokes gained per shot with each club. Its difference between a candidate
 and the current club is a point estimate that says nothing about how sure it is. `Calibration` maps
 that difference to a distribution of the true gain, a Student t whose centre is proportional to the
-prediction and whose scale depends on how far the candidate is from the current club, whether it was
-hit in the session, and the size of the prediction. It is fitted to simulated golfers whose true
-gain is known (scripts/fit_advice.py), so a "70% chance" is a statement about golfers from the
+prediction. Its scale depends on how far the candidate is from the current club, whether it is the
+same head, how many of its changes are unknown, whether it was hit in the session, how much the
+launch monitor reports, and the size of the prediction. It is fitted to simulated golfers whose
+true gain is known (scripts/fit_advice.py), so a "70% chance" is a statement about golfers from the
 simulator's prior, not about real ones.
 
 `advise` recommends the candidate with the largest expected gain among those that pass the
@@ -22,15 +23,16 @@ import torch
 from scipy import stats
 
 from golfpfn.config import CONFIG_DIR, load_fixed
-from golfpfn.ingest.schema import ClubRecord, Session
+from golfpfn.ingest.schema import ClubRecord, Session, resolve_clubs
 from golfpfn.models.pfn.train import Trained
 from golfpfn.runs import file_hash
 from golfpfn.sim.club import ClubSpec
-from golfpfn.tasks.encoding import SPEC_FIELDS
+from golfpfn.tasks.encoding import HIDEABLE, SPEC_FIELDS, decode_clubs, decode_context, unchanged
 from golfpfn.tasks.generator import Perturbation
 from golfpfn.tasks.schema import TARGETS
 
 ARTIFACT = Path(__file__).resolve().parents[2] / "artifacts" / "advice.json"
+N_FEATURES = 9  # of `features`
 FLOOR = 0.003  # strokes; keeps the log of a near-zero prediction finite
 
 
@@ -43,13 +45,13 @@ def predicted_gain(model: Trained, logits: torch.Tensor) -> torch.Tensor:
 
 
 def distance(query: torch.Tensor, perturb: Perturbation) -> torch.Tensor:
-    """(n, c - 1): how far each candidate is from the current club, in candidate-change sds (the
-    root sum of squares over spec fields; a flex step counts one)."""
-    change = (query[:, 1:] - query[:, :1]).double()
+    """(n, c - 1): how far each candidate is known to be from the current club, in candidate-change
+    sds (the root sum of squares over spec fields; a flex step counts one)."""
+    change = decode_clubs(query[:, 1:])["change"].double()  # zero where unknown
     driver = query[:, :1, SPEC_FIELDS.index("is_driver")] > 0.5
-    total = change[..., SPEC_FIELDS.index("shaft_flex")] ** 2
+    total = change[..., HIDEABLE.index("shaft_flex")] ** 2
     for field, sd in perturb.sd.items():
-        step = change[..., SPEC_FIELDS.index(field)]
+        step = change[..., HIDEABLE.index(field)]
         for kind, of_kind in (("driver", driver), ("iron", ~driver)):
             if sd[kind] > 0:
                 total = total + torch.where(of_kind, (step / sd[kind]) ** 2, 0.0)
@@ -58,28 +60,46 @@ def distance(query: torch.Tensor, perturb: Perturbation) -> torch.Tensor:
 
 def shots_with(context: torch.Tensor, mask: torch.Tensor, query: torch.Tensor) -> torch.Tensor:
     """(n, c): context shots hit with each queried club."""
-    spec = context[:, None, :, : len(SPEC_FIELDS)]
-    same = ((spec - query[:, :, None]).abs() < 1e-6).all(-1)
+    hit, asked = decode_context(context)["club"], decode_clubs(query)["club"]
+    same = (hit[:, None] == asked[:, :, None]) & (asked[:, :, None] >= 0)
     return (same & mask[:, None]).sum(-1)
 
 
 def features(
     context: torch.Tensor, mask: torch.Tensor, query: torch.Tensor, predicted: torch.Tensor
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """(n, c - 1, k) features of the scale, and (n, c - 1) distances (0: the same club)."""
+    """(n, c - 1, k) features of the scale, and (n, c - 1) distances (0 for the same club, and
+    for another of which nothing is known to differ)."""
     far = distance(query, Perturbation.load())
     hits = shots_with(context, mask, query).double()
     other = mask.sum(-1, keepdim=True) - hits[:, :1] - hits[:, 1:]  # neither club
     driver = (query[:, 1:, SPEC_FIELDS.index("is_driver")] > 0.5).double()
+    q = decode_clubs(query[:, 1:])
+    # The share of all readings the session has, over its shots.
+    seen = decode_context(context)["mask"].double().mean(-1) * mask
+    reported = seen.sum(-1) / mask.sum(-1).clamp(min=1)
     x = torch.stack([
         torch.ones_like(far),
         driver,
-        far.clamp(min=1e-3).log(),
+        far.clamp(min=0.1).log(),
         hits[:, 1:].log1p(),
         other.clamp(min=0).log1p(),
         (predicted.abs() + FLOOR).log(),
+        (~q["same_head"]).double(),
+        (~q["change_known"]).double().mean(-1),
+        reported[:, None].expand_as(far),
     ], -1)  # fmt: skip
     return x, far
+
+
+def with_catalogue(
+    clubs: dict[str, ClubRecord], catalogue: dict[str, ClubSpec]
+) -> dict[str, ClubRecord]:
+    """The same clubs with every spec given, unknown ones from the catalogue."""
+    return {
+        k: ClubRecord(slot=clubs[k].slot, **{f: float(getattr(r.spec, f)) for f in HIDEABLE})
+        for k, r in resolve_clubs(clubs, catalogue).items()
+    }
 
 
 @dataclass(frozen=True)
@@ -122,6 +142,8 @@ class Calibration:
     @classmethod
     def load(cls, checkpoint: Path, path: Path = ARTIFACT) -> "Calibration":
         out = cls(**json.loads(path.read_text()))
+        # Fitted before Phase 8, when all clubs were one head and every change was known.
+        out.log_scale.extend([0.0] * (N_FEATURES - len(out.log_scale)))
         if out.checkpoint != file_hash(checkpoint):
             raise RuntimeError(f"{path} belongs to another network; rerun scripts/fit_advice.py")
         return out
@@ -197,28 +219,43 @@ def advise(
     with other clubs of the same slot, are the evidence; other slots are left out."""
     if not candidates:
         raise ValueError("no candidates")
+    if model.model.cfg.layout == 1:  # it cannot be told that a spec is unknown
+        filled = with_catalogue(session.clubs | candidates, catalogue)
+        session = session.model_copy(update={"clubs": {k: filled[k] for k in session.clubs}})
+        candidates = {k: filled[k] for k in candidates}
     slot = session.clubs[current].slot
     wrong = [k for k, c in candidates.items() if c.slot != slot]
     if wrong:
         raise ValueError(f"candidates for another slot than {slot}: {wrong}")
     hit = session.right_handed().full_swings()
     ordered = [current, *(k for k, c in hit.clubs.items() if k != current and c.slot == slot)]
-    shots = [s for k in ordered for s in hit.shots if s.club == k]  # the network reads club A first
+    shots = [s for k in ordered for s in hit.shots if s.club == k]  # club A's first, as in training
     n_current = sum(s.club == current for s in shots)
     if n_current == 0:
         raise ValueError(f"no full swings with {current!r}")
-    hit = hit.model_copy(update={"shots": shots})
-    context, mask = hit.encode(catalogue, len(shots))
 
-    records = [session.clubs[current], *candidates.values()]
-    clubs = {str(i): r for i, r in enumerate(records)}
-    rows = [shots[0].model_copy(update={"club": k}) for k in clubs]
-    query = hit.model_copy(update={"clubs": clubs, "shots": rows}).spec_rows(catalogue)
+    # A candidate is a club of the session if it has its name or its record; else it is new.
+    def club_of(name: str, record: ClubRecord) -> str:
+        described = record.given() or record.changes
+        for k in ordered:
+            if k == name or (described and hit.clubs[k] == record):
+                return k
+        return name
+
+    label = {name: club_of(name, c) for name, c in candidates.items()}
+    clash = [n for n, k in label.items() if k in hit.clubs and hit.clubs[k] != candidates[n]]
+    if clash:
+        raise ValueError(f"candidates named like a club of the session but unlike it: {clash}")
+    clubs = hit.clubs | {label[n]: c for n, c in candidates.items()}
+    hit = hit.model_copy(update={"shots": shots, "clubs": clubs})
+    rows = hit.club_rows(catalogue, current)
+    context, mask = hit.encode(catalogue, len(shots), current)
+    query = torch.stack([rows[current], *(rows[label[n]] for n in candidates)])
 
     batch = {"context": context[None], "context_mask": mask[None], "query": query[None]}
     predicted = predicted_gain(model, model.logits(batch))
     x, far = features(context[None], mask[None], query[None], predicted)
-    same = far == 0  # the current club again: no gain, no chance of one
+    same = unchanged(query[None])[:, 1:]  # the current club again: no gain, no chance of one
     expected = calibration.centre(x, predicted).masked_fill(same, 0.0)
     chance = calibration.chance(x, predicted).masked_fill(same, 0.0)
     low, high = (v.masked_fill(same, 0.0) for v in calibration.interval(x, predicted))
@@ -234,7 +271,10 @@ def advise(
         warnings.append(f"only {n_current} shots with {current}: fewer than the network trained on")
     if len(shots) > 45:
         warnings.append(f"{len(shots)} shots: more than the network trained on")
-    for o in options:
+    unknown = (~decode_clubs(query)["change_known"]).sum(-1)[1:].tolist()
+    for o, n in zip(options, unknown, strict=True):
+        if n:
+            warnings.append(f"{o.name}: {n} of {len(HIDEABLE)} spec changes are unknown")
         if o.distance > FAR:
             warnings.append(f"{o.name} is further from {current} than the clubs it trained on")
     name = None if pick == 0 else options[pick - 1].name

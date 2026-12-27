@@ -1,7 +1,8 @@
 """Measurement: what a launch monitor reports about a shot.
 
 Three device classes share one interface. Each reports a subset of `CHANNELS`; the rest are NaN
-with `mask` False. Error on a channel is a per-session offset plus independent per-shot noise.
+with state 0. Error on a channel is a per-session offset plus independent per-shot noise. Tier S
+uses these classes; Tier F draws from the wider set of devices in `readings.py`.
 """
 
 from collections.abc import Callable
@@ -30,17 +31,45 @@ CHANNELS = (
     "dynamic_loft",
     "strike_toe",
     "strike_high",
+    "apex",
 )
+# What the network is told about a reading: 0 is missing, unknown is present but nobody said how.
+STATES = ("missing", "measured", "estimated", "unknown")
 MONITORS = ("camera", "radar", "ball_only")
 
 
 @dataclass(frozen=True)
 class Readings:
     values: torch.Tensor  # (..., len(CHANNELS)), SI units, NaN where not reported
-    mask: torch.Tensor
+    state: torch.Tensor  # same shape, long: index into STATES
+
+    @property
+    def mask(self) -> torch.Tensor:
+        return self.state > 0
 
     def __getitem__(self, channel: str) -> torch.Tensor:
         return self.values[..., CHANNELS.index(channel)]
+
+
+def true_readings(delivery: Delivery, launch: Launch, flight: Flight) -> dict[str, torch.Tensor]:
+    """What a perfect device would report, in the order of CHANNELS."""
+    return {
+        "ball_speed": launch.ball_speed,
+        "launch_angle": launch.launch_angle,
+        "azimuth": launch.azimuth,
+        "spin_rate": launch.spin_rate,
+        "spin_axis": launch.spin_axis,
+        "carry": flight.carry,
+        "lateral": flight.lateral,
+        "club_speed": delivery.club_speed,
+        "attack_angle": delivery.attack_angle,
+        "path": delivery.path,
+        "face_angle": launch.contact_face,
+        "dynamic_loft": launch.contact_loft,
+        "strike_toe": delivery.strike_toe,
+        "strike_high": delivery.strike_high,
+        "apex": flight.apex,
+    }
 
 
 @dataclass(frozen=True)
@@ -90,22 +119,7 @@ class Monitor:
         `model` is the monitor's own flight model, used when carry is modelled, not measured.
         """
         shape = launch.ball_speed.shape
-        truth = {
-            "ball_speed": launch.ball_speed,
-            "launch_angle": launch.launch_angle,
-            "azimuth": launch.azimuth,
-            "spin_rate": launch.spin_rate,
-            "spin_axis": launch.spin_axis,
-            "carry": flight.carry,
-            "lateral": flight.lateral,
-            "club_speed": delivery.club_speed,
-            "attack_angle": delivery.attack_angle,
-            "path": delivery.path,
-            "face_angle": launch.contact_face,
-            "dynamic_loft": launch.contact_loft,
-            "strike_toe": delivery.strike_toe,
-            "strike_high": delivery.strike_high,
-        }
+        truth = true_readings(delivery, launch, flight)
         reported: dict[str, torch.Tensor] = {}
         for channel in CHANNELS:
             if channel not in self.shot_sd:
@@ -129,7 +143,18 @@ class Monitor:
 
         missing = torch.full(shape, torch.nan, dtype=torch.float64)
         values = torch.stack([reported.get(c, missing) for c in CHANNELS], dim=-1)
-        return Readings(values=values, mask=~torch.isnan(values))
+        label = torch.tensor([STATES.index(self.states.get(c, "missing")) for c in CHANNELS])
+        return Readings(values=values, state=torch.where(torch.isnan(values), 0, label))
+
+    @property
+    def states(self) -> dict[str, str]:
+        """The state of each reading it reports."""
+        out = dict.fromkeys(self.shot_sd, "measured")
+        if self.carry_is_modelled:
+            out |= dict.fromkeys(("carry", "lateral"), "estimated")
+        if self.assumed_smash is not None:
+            out["club_speed"] = "estimated"
+        return out
 
 
 def _launch_from_readings(r: dict[str, torch.Tensor], template: Launch) -> Launch:

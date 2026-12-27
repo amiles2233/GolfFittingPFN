@@ -21,7 +21,6 @@ What the export cannot say goes in a notes file kept beside the exports, outside
 import csv
 import math
 from pathlib import Path
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
@@ -40,11 +39,8 @@ class SpinColumn(_Strict):
     unit: str
 
 
-MonitorClass = Literal["camera", "radar", "ball_only"]
-
-
 class HistoryMapping(_Strict):
-    monitor: MonitorClass  # used when a session's notes do not name one
+    monitor: str  # used when a session's notes do not name one
     shot_column: str
     hand_column: str
     back_spin: SpinColumn  # the two components of spin; side positive curves the ball right
@@ -59,7 +55,7 @@ class HistoryMapping(_Strict):
 
 
 class SessionNotes(_Strict):
-    monitor: MonitorClass | None = None
+    monitor: str | None = None
     drop: list[str] = []
     partial: dict[str, list[int]] = {}
     maybe_partial: dict[str, list[int]] = {}

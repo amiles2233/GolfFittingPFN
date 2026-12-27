@@ -18,7 +18,7 @@ from golfpfn.eval.session_size import (
 )
 from golfpfn.models.bayes.tier_s import SHOT_SPEC, TaskInputs, golfers_from_latent, query_clubs
 from golfpfn.rng import make_generator
-from golfpfn.sim.measurement import MONITORS
+from golfpfn.sim.measurement import CHANNELS
 from golfpfn.tasks.encoding import SPEC_FIELDS, decode_context
 from golfpfn.tasks.generator import MAX_FLEX, PERTURBED, Generator
 
@@ -73,7 +73,8 @@ def test_session_layout(gen, batch, row):
     k = design.shots(batch.query.shape[1])
     assert context.shape[0] == k and mask.all()
     d = decode_context(context)
-    assert (d["monitor"] == MONITORS.index("camera")).all()
+    assert d["club"].tolist() == [0] * 4 + [1] * 3 + [2] * 2 + [3] * 2 + [4] * 2
+    assert d["mask"][:, CHANNELS.index("strike_toe")].all()  # a camera
     slot, clubs = query_clubs(batch.query[row], gen.sim.catalogue)
     expected = [clubs[0]] * 4 + [probe_club(gen, clubs[0], slot, 2.0)] * 3
     expected += [c for c in clubs[1:] for _ in range(2)]

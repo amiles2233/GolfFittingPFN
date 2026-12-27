@@ -20,7 +20,7 @@ from golfpfn.sim.flight import FlightParams, fly  # noqa: E402
 from golfpfn.sim.impact import Launch  # noqa: E402
 from golfpfn.sim.pipeline import Simulator  # noqa: E402
 from golfpfn.sim.surrogate import FlightSurrogate, sample_domain  # noqa: E402
-from golfpfn.tasks.encoding import SPEC_FIELDS  # noqa: E402
+from golfpfn.tasks.encoding import HIDEABLE, decode_clubs  # noqa: E402
 from golfpfn.tasks.generator import Experiment, Generator, Tier  # noqa: E402
 from golfpfn.tasks.run import generate, load_run  # noqa: E402
 from golfpfn.units import DEG, YARD  # noqa: E402
@@ -184,9 +184,7 @@ def plots(run: Path) -> list[str]:
     # 4. How much a candidate changes things.
     gain = b.expected_sg[:, 1:] - b.expected_sg[:, :1]
     dcarry = (b.reference_mean[:, 1:, 0] - b.reference_mean[:, :1, 0]) / YARD
-    loft = (
-        b.query[:, 1:, SPEC_FIELDS.index("loft")] - b.query[:, :1, SPEC_FIELDS.index("loft")]
-    ) / DEG
+    loft = decode_clubs(b.query[:, 1:])["change"][..., HIDEABLE.index("loft")] / DEG  # 0: unknown
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(10, 3.6))
     for sel, color, label in ((driver, BLUE, "driver"), (~driver, ORANGE, "irons")):
         a1.hist(

@@ -5,7 +5,7 @@ itself and on the same golfers under a wider adaptation prior. Prints and writes
 runs/<config>-seed<seed>/. With --write, saves artifacts/advice.json (fitted on the first half only,
 so the report describes the very calibration saved).
 
-uv run python scripts/fit_advice.py configs/experiments/advice.yaml --write
+uv run python scripts/fit_advice.py configs/experiments/phase8_advice.yaml --write
 """
 
 import argparse
@@ -18,6 +18,7 @@ from golfpfn.models.pfn.train import Trained
 from golfpfn.recommend import Calibration, Rule, features, predicted_gain, shots_with
 from golfpfn.rng import make_generator
 from golfpfn.runs import RUNS, file_hash, start_run
+from golfpfn.tasks.encoding import decode_clubs, unchanged
 from golfpfn.tasks.run import load_run
 
 
@@ -30,14 +31,17 @@ def load(model: Trained, run: str) -> dict[str, torch.Tensor]:
     predicted = predicted_gain(model, model.logits(b))
     x, far = features(b.context, b.context_mask, b.query, predicted)
     true = b.true_sg.double()
-    return {"x": x, "far": far, "predicted": predicted, "gain": true[:, 1:] - true[:, :1],
+    q = decode_clubs(b.query[:, 1:])
+    return {"x": x, "far": far, "changed": ~unchanged(b.query)[:, 1:],
+            "same_head": q["same_head"], "all_known": q["change_known"].all(-1),
+            "predicted": predicted, "gain": true[:, 1:] - true[:, :1],
             "handicap": b.handicap, "hit": shots_with(b.context, b.context_mask, b.query)[:, 1:],
             "driver": x[..., 1] > 0.5}  # fmt: skip
 
 
 def chances(d: dict, cal: Calibration, rows: torch.Tensor) -> list[str]:
     """Stated chance against how often the change helped, over changed candidates."""
-    use = rows[:, None] & (d["far"] > 0)
+    use = rows[:, None] & d["changed"]
     p, helped = cal.chance(d["x"], d["predicted"]), (d["gain"] > 0).double()
     out = []
     edges = [0, 0.2, 0.35, 0.5, 0.65, 0.8, 0.9, 1.01]
@@ -50,7 +54,7 @@ def chances(d: dict, cal: Calibration, rows: torch.Tensor) -> list[str]:
 
 
 def groups(d: dict, cal: Calibration, rows: torch.Tensor) -> list[str]:
-    use = rows[:, None] & (d["far"] > 0)
+    use = rows[:, None] & d["changed"]
     p, helped = cal.chance(d["x"], d["predicted"]), (d["gain"] > 0).double()
     low, high = cal.interval(d["x"], d["predicted"])
     inside = ((d["gain"] >= low) & (d["gain"] <= high)).double()
@@ -59,6 +63,9 @@ def groups(d: dict, cal: Calibration, rows: torch.Tensor) -> list[str]:
         "all": use,
         "driver": use & d["driver"],
         "irons": use & ~d["driver"],
+        "same head, adjusted": use & d["same_head"],
+        "another head": use & ~d["same_head"],
+        "some changes unknown": use & ~d["all_known"],
         "candidate hit": use & (d["hit"] > 0),
         "candidate not hit": use & (d["hit"] == 0),
         "handicap under 10": use & (h < 10),
@@ -77,8 +84,8 @@ def groups(d: dict, cal: Calibration, rows: torch.Tensor) -> list[str]:
 
 
 def rules(d: dict, cal: Calibration, rows: torch.Tensor, chosen: Rule) -> list[str]:
-    expected = cal.centre(d["x"], d["predicted"]).masked_fill(d["far"] == 0, 0.0)
-    chance = cal.chance(d["x"], d["predicted"]).masked_fill(d["far"] == 0, 0.0)
+    expected = cal.centre(d["x"], d["predicted"]).masked_fill(~d["changed"], 0.0)
+    chance = cal.chance(d["x"], d["predicted"]).masked_fill(~d["changed"], 0.0)
     gain = torch.cat([torch.zeros_like(d["gain"][:, :1]), d["gain"]], 1)[rows]
     best = gain.max(1).values.mean()
     raw = torch.cat([torch.zeros_like(expected[:, :1]), d["predicted"]], 1)[rows].argmax(1)
@@ -116,14 +123,14 @@ def main() -> None:
     base = data["base prior"]
     n = len(base["handicap"])
     fit = torch.randperm(n, generator=make_generator(st["seed"])) < n // 2
-    use = fit[:, None] & (base["far"] > 0)
+    use = fit[:, None] & base["changed"]
     cal = Calibration.fit(
         base["x"][use], base["predicted"][use], base["gain"][use], file_hash(checkpoint)
     )
     name = f"{args.config.stem}-seed{st['seed']}"
     run = start_run(name, {"kind": "advice", "experiment": str(args.config), **st,
                            "checkpoint_hash": cal.checkpoint}, overwrite=True)  # fmt: skip
-    far = base["far"][base["far"] > 0]
+    far = base["far"][base["changed"]]
     lines = ["# Advice calibration", "", f"Fitted on {int(fit.sum())} simulated golfers, tested on "
              f"the other {int((~fit).sum())}. Gains in strokes per shot.", "", f"`{cal}`", "",
              f"Candidate distance: median {float(far.median()):.2f} sds, 99th percentile "

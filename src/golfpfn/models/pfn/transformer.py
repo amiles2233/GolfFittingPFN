@@ -7,7 +7,7 @@ positional encoding: the context is a set. Padded context rows are invisible to 
 
 Inputs are standardized inside the model (`Featurizer`), with means and sds estimated from prior
 samples and stored with the weights, so a checkpoint takes raw SI task tensors. A candidate token
-holds its spec and its spec minus the spec of the first context shot (club A).
+holds the same columns as the club part of a shot (tasks/encoding.py).
 
 Output: logits (n, c, targets, bins) for one fresh shot with each candidate (`bars.Bars`).
 """
@@ -18,8 +18,17 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from golfpfn.sim.measurement import MONITORS
-from golfpfn.tasks.encoding import CONTEXT_FEATURES, QUERY_FEATURES, SPEC_FIELDS, decode_context
+from golfpfn.models.pfn import layout1
+from golfpfn.sim.measurement import CHANNELS
+from golfpfn.tasks.encoding import (
+    CLUB_FEATURES,
+    CONTEXT_FEATURES,
+    HIDEABLE,
+    QUERY_FEATURES,
+    SPEC_FIELDS,
+    decode_clubs,
+    decode_context,
+)
 
 
 @dataclass(frozen=True)
@@ -30,53 +39,82 @@ class PFNConfig:
     ff: int = 1024
     targets: int = 5
     bins: int = 128
+    layout: int = 2  # of the inputs; networks from before Phase 8 have 1 (layout1.py)
 
 
 class Featurizer(nn.Module):
-    """Raw task tensors -> standardized token features."""
+    """Raw task tensors -> standardized token features. Flags stay 0/1, and what is missing or
+    unknown is zero after standardization too."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.register_buffer("mean", torch.zeros(len(CONTEXT_FEATURES)))
+        self.register_buffer("sd", torch.ones(len(CONTEXT_FEATURES)))
+        self.n_context = len(CONTEXT_FEATURES)
+        self.n_query = len(QUERY_FEATURES)
+
+    @torch.no_grad()
+    def fit(self, context: torch.Tensor, context_mask: torch.Tensor, query: torch.Tensor) -> None:
+        """Means and sds of specs, spec changes and readings over the known, observed entries.
+        Changes keep their zero: only their sd is used."""
+        d = decode_context(context[context_mask].double())
+        q = decode_clubs(query.reshape(-1, query.shape[-1]).double())
+        s, h, c = len(SPEC_FIELDS), len(HIDEABLE), len(CLUB_FEATURES)
+        mean, sd = torch.zeros(self.n_context), torch.ones(self.n_context)
+
+        def set_(j: int, v: torch.Tensor, centre: bool = True) -> None:
+            if v.numel() > 1 and v.std() > 0:
+                mean[j], sd[j] = v.mean() if centre else 0.0, v.std()
+
+        spec, change, known, change_known = (
+            torch.cat([d[k], q[k]]) for k in ("spec", "change", "known", "change_known")
+        )
+        for j in range(s - h):
+            set_(j, spec[:, j])
+        for j in range(h):
+            set_(s - h + j, spec[known[:, j], s - h + j])
+            set_(s + j, change[change_known[:, j], j], centre=False)
+        for j in range(d["values"].shape[-1]):
+            set_(c + j, d["values"][d["mask"][:, j], j])
+        self.mean.copy_(mean)
+        self.sd.copy_(sd)
+
+    def forward(self, context, context_mask, query):
+        s, h, c, n = len(SPEC_FIELDS), len(HIDEABLE), len(CLUB_FEATURES), len(CHANNELS)
+
+        def clubs(rows: torch.Tensor) -> torch.Tensor:
+            x = (rows - self.mean[:c]) / self.sd[:c]
+            known = rows[..., s + h : s + 2 * h]
+            return torch.cat([x[..., : s - h], x[..., s - h : s] * known, x[..., s:]], -1)
+
+        present = (context[..., c + n :].unflatten(-1, (-1, n)) > 0.5).any(-2)
+        values = (context[..., c : c + n] - self.mean[c : c + n]) / self.sd[c : c + n]
+        x = torch.cat([clubs(context[..., :c]), values * present, context[..., c + n :]], -1)
+        return x * context_mask[..., None], clubs(query)
+
+
+class Layout1Featurizer(nn.Module):
+    """The featurizer of networks trained before Phase 8, fed through `layout1.convert`."""
 
     def __init__(self) -> None:
         super().__init__()
         s = len(SPEC_FIELDS)
-        self.register_buffer("context_mean", torch.zeros(len(CONTEXT_FEATURES)))
-        self.register_buffer("context_sd", torch.ones(len(CONTEXT_FEATURES)))
+        self.n_context, self.n_query = layout1.CONTEXT_SIZE, 2 * s
+        self.register_buffer("context_mean", torch.zeros(self.n_context))
+        self.register_buffer("context_sd", torch.ones(self.n_context))
         self.register_buffer("spec_mean", torch.zeros(s))
         self.register_buffer("spec_sd", torch.ones(s))
-        self.n_context = len(CONTEXT_FEATURES)
-        self.n_query = len(QUERY_FEATURES) + s
-
-    @torch.no_grad()
-    def fit(self, context: torch.Tensor, context_mask: torch.Tensor, query: torch.Tensor) -> None:
-        """Means and sds of context features over real, observed entries, and of specs."""
-        rows = context[context_mask].double()
-        d = decode_context(rows)
-        s = len(SPEC_FIELDS)
-        mean, sd = torch.zeros(rows.shape[-1]), torch.ones(rows.shape[-1])
-        spec = torch.cat([d["spec"], query.reshape(-1, s).double()])
-        mean[:s], sd[:s] = spec.mean(0), spec.std(0)
-        m = len(MONITORS)  # monitor one-hot: left as is
-        values, mask = d["values"], d["mask"]
-        for j in range(values.shape[-1]):
-            v = values[mask[:, j], j]
-            if v.numel() > 1:
-                mean[s + m + j], sd[s + m + j] = v.mean(), v.std()
-        sd = torch.where(sd > 0, sd, torch.ones_like(sd))
-        self.context_mean.copy_(mean)
-        self.context_sd.copy_(sd)
-        self.spec_mean.copy_(mean[:s])
-        self.spec_sd.copy_(sd[:s])
+        self.register_buffer("table", layout1.reference_specs().float(), persistent=False)
 
     def forward(self, context, context_mask, query):
-        s = len(SPEC_FIELDS)
-        n_values = (len(CONTEXT_FEATURES) - s - len(MONITORS)) // 2
+        context, query = layout1.convert(context, context_mask, query, self.table)
+        n_values = len(layout1.OLD_CHANNELS)
         observed = context[..., -n_values:]
         x = (context - self.context_mean) / self.context_sd
-        # Missing readings are zero after standardization too; mask bits and monitor stay 0/1.
         values = x[..., -2 * n_values : -n_values] * observed
         x = torch.cat([x[..., : -2 * n_values], values, observed], -1) * context_mask[..., None]
-        club_a = context[:, :1, :s]
         q = (query - self.spec_mean) / self.spec_sd
-        dq = (query - club_a) / self.spec_sd
+        dq = (query - query[:, :1]) / self.spec_sd
         return x, torch.cat([q, dq], dim=-1)
 
 
@@ -104,7 +142,7 @@ class PFN(nn.Module):
     def __init__(self, cfg: PFNConfig) -> None:
         super().__init__()
         self.cfg = cfg
-        self.featurizer = Featurizer()
+        self.featurizer = Featurizer() if cfg.layout == 2 else Layout1Featurizer()
         self.context_in = nn.Linear(self.featurizer.n_context, cfg.d_model)
         self.query_in = nn.Linear(self.featurizer.n_query, cfg.d_model)
         self.blocks = nn.ModuleList(Block(cfg) for _ in range(cfg.layers))

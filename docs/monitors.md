@@ -119,6 +119,12 @@ The estimated readings are restatements too. Square's dynamic loft is explained 
 and attack angle, and its face angle to within 0.2 to 0.3 deg by direction and path. TrackMan's face angle
 keeps 1.0 deg and the R50's 1.4 deg.
 
+## In the simulator
+
+Since Phase 8, Tier F draws a device per session from these tables: `configs/monitors/profiles.yaml` says
+what each reports and how, `errors.yaml` how wrong it is, `behavior.yaml` how readings go missing and are
+labelled (A-110 to A-113). The network sees the state of each reading and never the device's name.
+
 ## Not opened
 
 - TrackMan's and Garmin's support articles, and MyGolfSpy's SkyTrak+ test: refused.

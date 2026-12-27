@@ -22,7 +22,7 @@ flight:
   untracked: 0.2
 same_club:
   file: data/public/caddieset/CaddieSet.csv
-  model: phase7_tier_f_train/best.pt
+  model: phase8_tier_f_train/best.pt
   clubs: {W1: driver, I4: 4i, I5: 5i, I6: 6i, I7: 7i, I8: 8i, I9: 9i}   # W3 has no slot
   min_shots: 18
   contexts: [5, 15]

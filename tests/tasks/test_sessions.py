@@ -9,7 +9,7 @@ from golfpfn.tasks.encoding import SPEC_FIELDS, decode_context
 from golfpfn.tasks.generator import MAX_FLEX, PERTURBED, SESSIONS, Generator, SessionMix
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
-SPEC = [SPEC_FIELDS.index(f) for f in SPEC_FIELDS if f != "number"]
+SPEC = [SPEC_FIELDS.index(f) for f in SPEC_FIELDS if f != "number"]  # also in query rows
 
 
 @pytest.fixture(scope="module")
@@ -40,7 +40,8 @@ def test_every_design_drawn_and_shots_in_range(gen, batch):
     assert batch.context.shape[1] == mix.max_shots(gen.experiment.candidates) == 20 + 10
     for i in range(batch.n):
         name = SESSIONS[int(batch.session[i])]
-        spec = decode_context(batch.context[i, : int(k[i])])["spec"][:, SPEC]
+        d = decode_context(batch.context[i, : int(k[i])])
+        spec, with_a = d["spec"][:, SPEC], int((d["club"] == 0).sum())
         r = runs(spec)
         assert torch.equal(r[0][0], batch.query[i, 0, SPEC])  # club A first
         assert bool(batch.two_clubs[i]) == (name != "single")
@@ -52,7 +53,7 @@ def test_every_design_drawn_and_shots_in_range(gen, batch):
         elif name == "probe":
             assert len(r) == 2 and 10 <= r[0][1] <= 20 and 5 <= r[1][1] <= 10
         else:  # candidates, in query order; a candidate may repeat club A's spec
-            n_each = (int(k[i]) - r[0][1]) // 3
+            n_each = (int(k[i]) - with_a) // 3
             rows = spec[-3 * n_each :].reshape(3, n_each, -1)
             assert 3 <= n_each <= 6
             for j in range(3):

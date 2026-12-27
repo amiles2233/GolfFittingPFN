@@ -1,0 +1,60 @@
+# What launch monitors report, and how, from docs/monitors.md. The generator draws one per session.
+#
+# M measured, E estimated from other readings, R reported but the maker does not say how, either: M
+# or E, drawn per session. A channel not listed is not reported. `weight` is how often the generator
+# draws it (own judgment, A-110). Weight 0 is held out of training, to test on.
+
+trackman_outdoor:
+  source_id: trackman-parameter-pages
+  weight: 0.12
+  channels: {ball_speed: M, launch_angle: M, azimuth: M, spin_rate: M, spin_axis: M, carry: M, lateral: M, apex: M, club_speed: M, attack_angle: M, path: M, face_angle: E, dynamic_loft: E}
+trackman_indoor:
+  source_id: trackman-operator-training
+  weight: 0.08
+  channels: {ball_speed: M, launch_angle: M, azimuth: M, spin_rate: either, spin_axis: either, carry: E, lateral: E, apex: E, club_speed: M, attack_angle: M, path: M, face_angle: E, dynamic_loft: E}
+gcquad_four_markers:
+  source_id: gcquad-manual
+  weight: 0.10
+  channels: {ball_speed: M, launch_angle: M, azimuth: M, spin_rate: M, spin_axis: M, carry: E, lateral: E, apex: E, club_speed: M, attack_angle: M, path: M, face_angle: M, dynamic_loft: M, strike_toe: M, strike_high: M}
+gcquad_one_marker:
+  source_id: gcquad-manual
+  weight: 0.05
+  channels: {ball_speed: M, launch_angle: M, azimuth: M, spin_rate: M, spin_axis: M, carry: E, lateral: E, apex: E, club_speed: M, attack_angle: M, path: M}
+ball_only_camera:
+  source_id: skytrak-setup-guide
+  weight: 0.10
+  channels: {ball_speed: M, launch_angle: M, azimuth: M, spin_rate: M, spin_axis: M, club_speed: E, carry: E, lateral: E}
+skytrak_st_max:
+  source_id: skytrak-features
+  weight: 0.05
+  channels: {ball_speed: R, launch_angle: R, azimuth: R, spin_rate: R, spin_axis: R, club_speed: M, path: M, face_angle: M, carry: R, lateral: R}
+square_home:
+  source_id: square-spec-tables
+  weight: 0.08
+  channels: {ball_speed: M, launch_angle: M, azimuth: M, spin_rate: either, spin_axis: either, attack_angle: M, path: M, face_angle: E, dynamic_loft: E, carry: R, lateral: R, apex: R}
+square_omni:
+  source_id: square-spec-tables
+  weight: 0.05
+  channels: {ball_speed: M, launch_angle: M, azimuth: M, spin_rate: M, spin_axis: M, club_speed: M, attack_angle: M, path: M, face_angle: E, dynamic_loft: E, strike_toe: M, strike_high: M, carry: R, lateral: R, apex: R}
+rapsodo_mlm2pro:
+  source_id: rapsodo-mlm2pro
+  weight: 0.07
+  channels: {ball_speed: M, launch_angle: M, azimuth: M, spin_rate: M, spin_axis: M, club_speed: M, attack_angle: M, path: M, carry: R, lateral: R, apex: R}
+# Any groups of readings, each measured, estimated or of unknown origin: devices nobody listed.
+random:
+  source_id: own-judgment
+  weight: 0.30
+  channels: {}
+# Held out.
+garmin_r50:
+  source_id: blummer-2025-r50
+  weight: 0
+  channels: {ball_speed: R, launch_angle: R, azimuth: R, spin_rate: R, spin_axis: R, club_speed: R, attack_angle: R, path: R, face_angle: R, carry: R, lateral: R, apex: R}
+no_spin:
+  source_id: own-judgment
+  weight: 0
+  channels: {ball_speed: M, launch_angle: M, azimuth: M, club_speed: M, carry: E, lateral: E}
+speed_and_carry:
+  source_id: own-judgment
+  weight: 0
+  channels: {ball_speed: R, carry: R}

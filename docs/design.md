@@ -81,15 +81,15 @@ is fitted to R22-01; the second is a guess (A-081) and a target for the Phase 5 
 fits both sexes, and holds out everyone's lateral spread in yards. Run it before `calibrate_physics.py`.
 
 **Mishits.** Not a separate mode: they are the tails of the strike distribution. Low on the face
-meets the leading edge (topped); high on an iron's face means the turf came first (fat), which
-costs speed after the monitor has read the club. R22-01 separates the two. Launch angle spreads by
-only 5 deg among its weakest golfers, so few shots are topped, while ball speed spreads by 19 mph,
-so most bad misses are slow, not low. `scripts/calibrate_outcomes.py` fits the cost of a fat shot
-and the turf, and holds out women. Run it last, and repeat all three until they settle.
+meets the leading edge (thin, then topped); high on an iron's face means the turf came first (fat),
+which costs speed after the monitor has read the club. `scripts/calibrate_outcomes.py` fits where
+fat starts and what it costs to a study of 5-irons from turf ("Iron strikes and fat shots" below),
+and the turf to R22-01's men. R22-01's spread of 6-iron carry and ball speed, and its smash factors, are
+holdouts. Run it last, and repeat all three until they settle.
 
 **Calibration** (`scripts/calibrate_physics.py`). Fitted: five aerodynamic extension terms (PGA
 trajectories and, since 2026-12-26, the mean carry of 33 Shanghai golfers; three terms and PGA only before); a normal and a tangential restitution per head type and a factor on iron head
-inertia (men's rows, including R22-01 6-irons); driver strike height per group (its own spin rate,
+inertia (men's rows, including R22-01 6-irons, with TrackMan's tour men striking irons where R22-01's do); driver strike height per group (its own spin rate,
 women's groups included). Held out: LPGA trajectories, women's ball
 speed and launch with driver and 6-iron, Yang 2024 7-irons, Arccos distances.
 `scripts/phase1_gate.py` prints the comparison.
@@ -803,37 +803,120 @@ the earlier prior.
 
 ## Next retrain: checklist
 
-Logged 2026-12-26. Nothing here is built. In order, since each step changes what the next is fitted to.
+Logged 2026-12-26. All nine steps are done (2026-12-27); results are in "Phase 8 results" below. The new network
+is the default since the same day. In order, since each step changed what the next was fitted to.
 
 1. *Golfers.* Distances are short and iron gaps about half the real ones ("Public data"; "Do our golfers hit
    it far enough?" below). Scored 2026-12-26: distance does not measurably hurt advice, so it should not hold up
-   the retrain. *Proposed:* widen the spread of club speed to cover both R22-01 and Shanghai, rather than
-   choosing between them, reading only the 33 tuning golfers, and rerun the three calibration scripts. Judge
-   once on the 16 held out and on Arccos.
+   the retrain. *Club speed: done,* 2026-12-26 ("Speed spread" below), reading only the 33 tuning golfers and
+   checked on Arccos. *Driver delivery: done,* same day ("Driver delivery" below). *Judged* on
+   the 16 held out, same day: every mark passed ("The one look at the holdout" below). *This step is done.*
 2. *Iron gaps and flight.* Checked 2026-12-26 ("Why are our iron gaps narrow?" below). They hardly change the
    advice, since irons get no credit for distance, but they do bias predicted carry. *Flight: done,* same day
-   ("Flight refit" there); the emulator and calibrated constants are refitted, the PFN is not. *Still proposed:*
-   widen the prior on mean iron strike height, and look for a source on how often golfers hit irons fat, to
-   which the advice is far more sensitive.
-3. *Monitors.* The design agreed under "What do real launch monitors report?" below. Add one thing the real
-   files showed: monitors that compute carry differ from our flight by 6 to 9 yd, while A-063 says they
-   match. Give computed carry its own offset per session. This may be part of why the network predicts real
-   golfers short and its driver intervals hold only 66 to 72% of shots; not tested.
-4. *Unknown specs.* Head and shaft mass are rarely known, and today are filled with catalogue values. Hide spec
-   fields at random and mark them unknown.
-5. *Club effects no spec explains.* Two heads with equal specs can play differently. Without this, chances of
-   helping are overconfident on real clubs. No source for its size yet: it would be a guess.
-6. *Code and layout.* The monitor label is in the encoding, the PFN's input layer, the task generator, the
-   ingestion schema and the evaluation reports. Old checkpoints will not load into the new layout, so keep the
-   commit that runs them.
-7. *Before the run.* Commit, since a run stores its git SHA. Fix the pass marks in advance: 80% intervals hold
-   about 80% on readings mixes held out of training, and choice on the current mixes is no worse.
-8. *Train.* Tier F took 4.3 h for 100,000 steps. Tier S and its no-context baseline are separate runs.
-9. *After.* New evaluation sets, the Phase 5 and 7 gates, the advice calibration (`fit_advice.py --write`), then
+   ("Flight refit" there); the emulator and calibrated constants are refitted, the PFN is not. *Fat shots: done,*
+   same day ("Iron strikes and fat shots" below). *Not widened:* the prior on mean iron strike height. The study
+   gives the spread of strikes over all golfers together, which ours already matches, and not how much of it is
+   between golfers.
+3. *Monitors. Done:* "What the network is told" below, including a separate offset for computed carry.
+4. *Unknown specs. Done:* same section. An unknown spec is now unknown, not the catalogue's.
+5. *Club effects no spec explains. Done, with guessed sizes* (A-114), except an iron's sweet-spot height, which is measured (A-116): same section.
+6. *Code and layout. Done.* Networks from Phases 4 to 7 still run: `models/pfn/layout1.py` rebuilds their
+   inputs. Task shards saved before Phase 8 do not load, so generate them again. The old experiment configs now
+   name the tier `tier_f_classes`, which is what `tier_f` was. The emulator gives peak height too (99%
+   within 0.12 yd).
+7. *Before the run. Done.* Marks: `configs/experiments/phase8_marks.yaml`, judged by `scripts/phase8_gate.py`.
+   Rehearsed twice on networks given 4% of the training (4,000 steps). The first held only 65% of carries on
+   ball speed with carry alone, because training always gave a launch angle; with launch angle sometimes
+   missing, the second holds 80%, and 77 to 82% over all three unseen mixes and three outcomes. That mix prompted
+   the fix, so it is a weaker test now. Choice on the Phase 7 tasks was 39% of the best gain against Phase 7's
+   49%, so that mark was still open; the full run passed it (51%).
+8. *Train. Done:* Tier F 5.4 h, Tier S 1.2 h (100,000 steps each), and a no-context baseline for each.
+9. *After. Done.* The Phase 8 gate, the Tier S gate against a new reference posterior, the advice calibration
+   (`fit_advice.py configs/experiments/phase8_advice.yaml --write`), then
    CaddieSet and the owner's sessions, which stay tests only. Phase 6's tables are already out of date.
 
 *Proposed to leave out,* so that results can be explained: day-to-day swing changes (A-077), needed only
 to compare clubs hit on different days; sessions that mix kinds of club; ball choice; on-course play.
+
+### What the network is told (Phase 8)
+
+A context row is a shot: the club that hit it, 15 readings, and each reading's state (`tasks/encoding.py`).
+
+- *Readings.* A state per reading (missing, measured, estimated, origin unknown) replaces the monitor label, and
+  peak height joins the other 14. Each simulated session draws a device, its errors, its gaps and what is known
+  about it (`sim/readings.py`, A-110 to A-113). Estimates are computed from the device's own noisy readings, so
+  the network can learn that they add nothing.
+- *Specs.* Each club carries its specs, and their changes from the current club, each with a flag for known.
+  The two can differ: nobody weighs a head, but a fitter who adds 4 g knows the change exactly (A-115).
+- *Same head or another.* A flag says whether a club is the current one adjusted. Any other head can play
+  differently in ways no spec shows (A-114).
+- *Club number.* Says which club of the session a shot or a question is about; equal specs no longer mean the same
+  club.
+
+*How large the unexplained differences are matters.* Choosing on specs alone, with the golfer known perfectly, gets
+100% of the best gain without them, 92% at the sizes first guessed and 79% at twice that (896 simulated golfers).
+Measured iron heads then showed the guess for the height of the sweet spot was half what it should be (A-116). With
+the measured size, specs alone get 81% for irons (76 to 85%; 703 simulated golfers), against 92% (89 to 94%) before.
+Drivers keep the guesses. The conforming driver head list was no help: it names models, lofts and markings only.
+So on real clubs the network's share of the best gain has a ceiling nobody has measured.
+
+*For real sessions.* A session names its monitor, or states how readings were made, or neither: then they are of
+unknown origin. A spec left out of a club record is unknown. A candidate that is the current club adjusted
+should say so (`slot: 8i, like: 8 IRON, changes: {length: 0.0127}`), because if the current club's length is not
+known, a new length alone says little; the advice then warns. The Garmin R50 file, from a device held out of
+training, loads through `configs/ingest/garmin_r50.yaml`.
+
+*Left out.* Offsets that differ by club within a session, which the lab comparison found: a session here is one
+kind of club, but heads of different shape could still be read differently.
+
+### Phase 8 results
+
+Trained overnight 2026-12-26 to 27 from commit `e3dc219`; the marks were committed before any training. All simulated
+unless said.
+
+**Gate** (`scripts/phase8_gate.py`, runs/phase8_gate/report.md): 52 of 52 marks passed, and the three on advice
+calibration as well.
+
+| Evaluation set | 80% interval holds, carry / lateral / SG | Share of best gain |
+|---|---|---|
+| New prior, all devices | 0.81 / 0.81 / 0.81 | 41% |
+| Mixes of readings never trained on | 0.81 / 0.80 / 0.81 | 34% |
+| Phase 7's kind of session | 0.81 / 0.80 / 0.80 | 51% (Phase 7 network 49%) |
+
+By device the intervals hold 0.79 to 0.82. The 2-point lead over Phase 7 is within noise (95% interval -0.6 to
++4.4 points): no worse, not better. The 41% is not comparable with it, since those sessions have unknown specs, gaps
+in the readings and heads that differ in ways no spec shows.
+
+**Against the exact posterior** (Tier S, 256 tasks, runs/phase8_reference-seed20270125). The network captures 62% of
+the best gain and exact inference 64%; paired, exact inference's regret is lower by 0.0006 strokes (SE 0.0011), and
+they pick the same club in 67% of tasks. Cramér distance (noise-corrected): carry 0.11 yd, SG 0.0007 strokes; it was
+0.09 and 0.0004 in Phase 7. By session design the shares are 60% against 55% (club A only), 57 and 55 (second club),
+62 and 63 (probe), 64 and 74 (each candidate). The last (104 tasks, regret 0.0094 against 0.0069, SE
+about 0.0015 each) is worth watching: Phase 7 had 71 and 70 there, on different tasks. On the 4,096-task set the
+network gets 68% in that design, as Phase 7 did (67%). The Phase 7 worry about probes did not recur. Sampler: no
+divergences, smallest effective sample size 746, R-hat median 1.011 and worst 1.023, so most tasks miss the strict 1.01 limit, as long sessions did in Phase 7.
+
+**Installed** 2026-12-27, on the owner's go-ahead: `recommend.py`, `artifacts/advice.json`, `real_same_club.yaml` and
+`public_data.yaml` use `phase8_tier_f_train`. The sections above, up to "Iron spread", describe the Phase 7 network.
+To go back, restore those files from git; the old network's file is kept in `runs/`.
+
+**Advice calibration** (4,096 fresh golfers). Where the advice says at least 65% likely to help, it
+says 74% on average and 75% are helped (same head adjusted 75% and 77%; another head 72% and 70%). The chosen rule
+(gain 0.01, chance 65%) advises a change to 30% of golfers and captures 35% of the best gain; 19% of its changes
+hurt, 14% by more than 0.01 strokes. *Weak point:* if golfers adapt to clubs twice as variably as assumed, the
+80% intervals for the gain hold only 63%, though the stated chances still hold (74% and 73%).
+
+**Real shots,** the same club throughout, so these do not test advice. CRPS in yards, Phase 7 network then Phase 8.
+
+| | Carry | Golfer's own average | Lateral | Golfer's own average |
+|---|---|---|---|---|
+| Owner's sessions, 64 shots, from all other shots | 13.8 to 13.6 | 14.8 | 11.3 to 11.1 | 11.1 |
+| CaddieSet, 925 shots, from 5 swings | 12.2 to 12.0 | 12.0 | 9.3 to 9.3 | 9.4 |
+| CaddieSet, from 15 swings | 11.4 to 11.2 | 11.0 | 8.9 to 9.0 | 8.6 |
+
+Small gains on carry. With 15 swings the golfer's own average still wins on CaddieSet. Carry on its irons is then
+4 yd short, from 10. The owner's 80% intervals still hold only 69% of shots on both outcomes; with
+our flight's carry, 80% and 77%, so most of that is the export's carry disagreeing with our flight, as before.
 
 ## Future work
 
@@ -857,7 +940,7 @@ four candidates on the PFN (local) and on TabPFN-4 through the API with its 10,0
 separately, network time included for the API, tokens per request alongside. Phase 6 recorded only
 batch totals (`tabpfn_seconds` in each run's `metrics.json`), which do not give a per-golfer time.
 
-**Do our golfers hit it far enough?** (logged 2026-12-26, not started.) Settle this before the next retrain.
+**Do our golfers hit it far enough?** (logged 2026-12-26; club speed settled the same day, see "Speed spread" below.)
 Simulated distances fall short of some published ones, women's most of all, and the network learns from
 these golfers. From `scripts/phase1_gate.py` on 2026-12-26 (simulated / published, yd; neither source was
 fitted):
@@ -885,6 +968,33 @@ within 2 yd of published, so club speed by handicap and strike are the first sus
 
 *Done when:* each remaining gap is either inside a stated tolerance or put down to a named difference
 between sources, for women as well as men.
+
+*Speed spread* (2026-12-26, A-108). A third source was already in the repo: TrackMan's Combine averages. The
+three disagree, most of all about women, so golfers now follow their average and the disagreement widens the
+spread. Driver club speed, mph, at handicaps 0 / 10 / 20:
+
+| | R22-01 (used before) | TrackMan | Shanghai, 33 tuning | Now | Added sd, log |
+|---|---|---|---|---|---|
+| Men | 104 / 94 / 87 | 108 / 97 / 90 | 110 / 99 / 91 | 107 / 97 / 90 | 0.027 |
+| Women | 87 / 75 / 66 | 91 / 83 / 77 | 90 / 87 / 84 | 89 / 81 / 75 | 0.078 |
+
+Within a source, golfers of equal handicap still differ by 0.096. Leaving out Shanghai's zero-handicap golfers, mostly
+professionals whose true handicap may be better, moves its level by less than 0.3 mph. Mishits, turf and
+scatter are still fitted to R22-01, now with golfers at R22-01's own speeds (`Population.of_source`), so no
+other constant moved and the emulator stands.
+
+Driving distance on Arccos, never fitted (before / now / Arccos, yd): men 2.5: 239 / 248 / 244, 7.5: 221 / 229 / 234,
+12.5: 206 / 213 / 223, 17.5: 192 / 199 / 212, 22.5: 179 / 185 / 199; women 2.5: 191 / 201 / 220, 7.5: 169 / 185 / 206,
+12.5: 152 / 172 / 195, 17.5: 138 / 161 / 178. The test's band is back to 20 yd for men and now covers women, at 27.
+
+*What is left.* On the 33 tuning golfers club speed is within about 4 mph, except women at handicaps 9-16, still 5 to 8
+slow. Drives carry 13 to 43 yd short: most of these golfers hit up on the ball, with 450 to 750 rpm less spin and a
+better smash factor. That is delivery and strike, not speed.
+
+*The current network on these golfers* (4,096, paired with the scores under "Bounce fix"; not retrained): advice
+captures 41% of the best gain (40% after the bounce fix, 42% on the simulator it was trained on), 20% of changes
+hurt (19%, 19%), 80% intervals hold 79.2% of carries. Women 41% (38%, 41%) with 20% hurting (18%, 17%); drivers are
+the weak spot, where a stated 74% chance of helping comes true 70% of the time.
 
 *Does it matter for advice? Not measurably* (2026-12-26). `scripts/longer_golfers.py` scores
 `phase7_tier_f_train` and its saved advice calibration, both unchanged, on 4,096 golfers from the current prior and
@@ -951,7 +1061,8 @@ average over the order) splits the missing 22 yd:
    worth more than doubles. About half of the gap is still open in the last column.
 6. *Fat shots matter much more.* Raising strikes 8 mm without moving `fat_height` (a guess, 8 mm) makes 15% of
    7-irons fat instead of 3%, and the highest prediction falls to 41% of the best gain, with 27% of changes
-   hurting. How often golfers hit it fat deserves a source before iron gaps do.
+   hurting. How often golfers hit it fat deserves a source before iron gaps do. (Found: "Iron strikes and fat
+   shots" below.)
 
 *Flight refit* (2026-12-26). Two offsets for a modern ball, cd_0_ext and cl_0_ext, join the three extension terms
 (A-107), so the constants printed in the patent stay as printed. Fitted to the PGA rows and to
@@ -1001,7 +1112,109 @@ the fix, 42% on the simulator it was trained on), with 19% of changes hurting (1
 (49% to 45%), and carry forecasts are unaffected. The retrain should recover it.
 
 
-**What do real launch monitors report?** (logged 2026-12-26; Part 1 surveyed, see `docs/monitors.md`; Part 2 not started.) The network should read any
+*Iron strikes and fat shots* (2026-12-26, A-084). A source now says how often irons are hit fat:
+`corke-2021-mishits`, 96 golfers and 1,127 5-irons from natural turf with motion capture. About a third of shots
+met the turf at or before the ball, more among good players, and shallow contact cost almost nothing. Ours were
+fat 0.5 to 6% of the time and lost 16% of speed per mm. Now the loss starts at first contact and grows as depth
+to the power 1.5.
+
+| 5-irons by handicap | Under 6 | 6-12 | Over 12 |
+|---|---|---|---|
+| Fat, simulated / study | 33.5 / 33.6% | 30.5 / 30.6% | 26.5 / 24.8% |
+| Thin, simulated / study | 1.5 / 2.6% | 6.8 / 6.2% | 15.0 / 14.9% |
+
+Two numbers, the heights where fat and thin begin, are fitted to these six shares; the spread of strikes by
+handicap is not. Not fitted, and agreeing:
+
+- fat and thin begin 14 mm apart on our face, about 13 mm in the study's charts;
+- a thin strike loses speed as in the study, within about 2%;
+- R22-01's 6-iron smash factors, within 0.01 at every handicap and both sexes.
+
+What disagrees is R22-01's spread of 6-iron carry, once used to fit the cost of a fat shot and now a holdout. Good
+men spread too much (29 yd against 23) and the weakest too little (33 against 48; 37 before). A steeper cost only
+trades one for the other. The test on the weakest men went from 30% to 35%. The study removed tops, shanks and
+outliers and has few weak golfers, so it says least about them.
+
+*A loose end in the physics fit, closed.* TrackMan's tour men had a strike height of their own, which the
+simulator never used. Once turf costs speed, that let the fit make irons too lively (ball speed 3 mph and spin 5
+to 11% high for the simulator's tour men), which a test caught. They now share R22-01's height, and the height
+of turf contact moves with the fitted origin of those heights (now 11 mm above the sweet spot, a guess).
+
+*What it changes.* The 5-iron to 9-iron gap hardly moves: women 23/21/19 yd, men 32/26/25, against 44/35/34 and
+49/45/39. The network, unchanged, on 4,096 golfers, paired (points from the simulator it was trained on, ± se):
+
+| | Trained on | Speed spread | And strikes |
+|---|---|---|---|
+| Share of best gain, advice | 42% | 41% (-1 ± 1) | 41% (-1 ± 1) |
+| Changes that hurt | 19% | 20% (+1 ± 1) | 22% (+3 ± 1) |
+| Changes that hurt, irons | 18% | 19% (+1 ± 1) | 21% (+4 ± 1) |
+| 80% iron carry intervals | 80.5% | 79.0% | 77.6% |
+| Confident changes: stated / helped | 77 / 78% | 77 / 76% | 77 / 75% |
+
+So the retrain matters a little more for irons. Not settled: how the spread of strikes divides between golfers
+and shots, and whether sole and bounce save fat shots (A-086), which now touches a third of iron shots.
+
+*Driver delivery* (2026-12-26, A-109). Why do the 33 tuning golfers drive it 14 to 42 yd farther? Given their
+club speed, attack angle and launch, with centred strikes, our impact model returns their ball speed over club
+speed within 0.02 and, in four of six groups, their spin within 120 rpm. So the difference is in delivery, not
+impact. Their attack angle averages +2 deg; ours was -1 to -2, which is TrackMan's Combine users alone. R22-01,
+already in the repo, has amateur men at +0.4 to +0.9 in three categories of four. A search found no other source
+that gives it by handicap.
+
+*Changed,* as for club speed:
+
+| Less TrackMan's, same handicap | R22-01 | TrackMan | Shanghai | Average (now) | Sd, added to the spread |
+|---|---|---|---|---|---|
+| Men, deg | +1.9 | 0 | +3.0 | +1.6 | 1.5 |
+| Women, deg | +2.1 | 0 | +3.9 | +2.0 | 1.9 |
+
+*And a guess replaced.* We had golfers deliver 0.6 deg more loft per degree they hit up. Across the 33, launch
+hardly rises with attack angle and spin falls, which through our impact model means 0.18 +/- 0.12. It matters
+for fitting, since it sets which golfers have too much loft and spin.
+
+*Not fitted, and better:* mean driver spin is within about 130 rpm of the three sources' average at handicaps 2.5
+to 12.5, both sexes; men's pooled spread of launch angle is closer to R22-01's in all four categories and of spin
+in three. *Not better:* golfers' mean spins differ more than among the 33 (sd 890 rpm against 605 for men).
+
+*Distance hardly moves* (0 to 2 yd): in our flight, less spin and more ball speed roughly cancel at these launch
+conditions. Carry against the 33, simulated / real: women 187/200, 168/195, 149/190; men 237/258, 215/244,
+195/209. What is left:
+
+- the averaging itself: they swing faster (women over 3 handicap, men 3-8) and strike it better than the other
+  two sources' golfers, up to 24 and 10 yd;
+- 10 to 22 yd that mean launch does not explain: flight up to 8 yd short, and misses. Theirs are 5 "valid"
+  shots, ours are every shot;
+- Arccos, women: still 16 to 21 yd short. Men: 3 long to 14 short.
+
+Two test limits moved: smash factor for R22-01's men, 0.03 to 0.035 (their spin is higher than their own attack
+angle, loft and strike height give in our model), and a new test of launch and spin spread is set at 30%, since
+women's spin spread is a quarter short.
+
+*The network,* unchanged, on the same 4,096 golfers: advice captures 41% of the best gain (41% before this step, 42%
+where it was trained), 22% of changes hurt (22%, 19%). With drivers, changes it is 74% sure of help 69% of the
+time (70%, 73%), and mean carry is predicted 2.7 yd long (2.1, 1.6). 80% carry intervals hold 78%.
+
+*The one look at the holdout* (2026-12-26, `scripts/holdout_check.py`; marks committed first, in e50527a). Golfers
+as they were after the flight and bounce fixes, against now, on the 16 Shanghai golfers never tuned on. Each real
+golfer's 5-shot average is scored against 500 simulated golfers of the same sex and handicap. Every mark passed:
+
+| | Driver, before | Driver, now | Irons, before | Irons, now |
+|---|---|---|---|---|
+| CRPS, ratio to before (90% interval) | 1 | 0.76 (0.73-0.80) | 1 | 0.87 (0.84-0.92) |
+| Worst single ratio | | 0.99, launch | | 1.00, attack |
+| Real golfers inside the 80% interval, mean of six quantities | 64% | 88% | 81% | 92% |
+| Club speed, mean gap, mph | -6.5 | -2.5 | -5.0 | -1.7 |
+| Attack angle, deg | -3.0 | -1.2 | +0.9 | +0.9 |
+| Spin, rpm | +662 | +531 | -772 | -527 |
+| Carry, yd | -39 | -27 | -20 | -13 |
+
+The gains match those on the 33 tuning golfers (0.78 and 0.89), so there is no sign of overfitting to them. It
+does not show the golfers are right: they are still short, driver smash is 0.03 low with 56% inside its interval,
+iron launch is 2 deg low, and 88 to 92% inside 80% intervals means our golfers now differ somewhat too much,
+which is the price of averaging sources that disagree. Same study, so it says nothing of other populations. **The
+holdout is spent:** later golfer changes need new real golfers to be judged on.
+
+**What do real launch monitors report?** (logged 2026-12-26; Part 1 surveyed, see `docs/monitors.md`; Part 2 built the same day, "What the network is told" above; not yet trained.) The network should read any
 monitor as a partial view of the same swing, but it has trained on three mixes of readings (camera 14,
 radar 12, ball-only 8), all three written from judgment (A-060 to A-063).
 
@@ -1051,7 +1264,6 @@ profiles in `configs/monitors/`.
 - Some readings are estimates that repeat others. Square marks face angle and dynamic loft as estimated,
   and spin too with a normal ball. Training treats every reading as its own measurement.
 - Consumer club readings are noisier than any of our classes assume (Rapsodo path and attack, about 1.3 deg).
-- Device profiles are not in `configs/monitors/` yet: their form depends on the decisions below.
 
 *Part 2, randomness.* Train on those profiles plus random subsets of readings and a spread of error
 sizes, so a device nobody listed is still familiar ground. The questions were:
@@ -1059,7 +1271,7 @@ sizes, so a device nobody listed is still familiar ground. The questions were:
 - which extra fields to give a slot in the same retrain; a field with no slot cannot be read, and adding one
   later means retraining.
 
-*Decided* (2026-12-26, agreed by the owner; not built):
+*Decided* (2026-12-26, agreed by the owner; built the same day):
 - drop the monitor label. Give each reading a state instead: missing, measured, estimated, or present but
   origin unknown. An unlisted device then needs no label of its own.
 - add apex only. Total and descent angle are nearly fixed by the launch (90 to 99% and 88 to 97% of
@@ -1164,3 +1376,4 @@ and one outlier rule for both (this one dropped 4 of 25 Pro V1 7-irons and none 
 | 5 | Evaluation suite | One generated report per run |
 | 6 | TabPFN license read, feasibility spike | Go or no-go |
 | 7 | Multi-club sessions, driver face angle and CG options, retrain | Phase 5 gate by session design; PFN against the exact posterior |
+| 8 | Any launch monitor, unknown specs, unexplained club differences, retrain on the corrected prior | Marks fixed before training (`configs/experiments/phase8_marks.yaml`); PFN against the exact posterior |

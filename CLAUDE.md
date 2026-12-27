@@ -62,17 +62,23 @@ Phases 1 (simulator), 2 (strokes gained, flight emulator, task generator, ingest
 (TabPFN comparison) and 7 (multi-club sessions, driver face angle and CG options, PFN retrained)
 are complete. The prior has since been corrected for iron spread ("Iron spread" in
 `docs/design.md`); the flight model has been refitted and the
-bounce model corrected ("Flight refit" there); the PFN predates all three and was not retrained. Next steps are in "Next retrain:
-checklist" and "Future work" in `docs/design.md`, after go-ahead. See the phase table and "Known gaps" there too.
+bounce model corrected ("Flight refit" there); club speed now averages three sources ("Speed spread" there); fat
+iron shots now follow a study on turf ("Iron strikes and fat shots" there); driver attack angle averages three
+sources ("Driver delivery" there); the
+Phase 7 PFN predates all six. Phase 8 (any launch monitor, unknown specs, unexplained club
+differences: "What the network is told" there) is trained on the corrected prior and passed every mark
+("Phase 8 results" there), and is the default in `recommend.py`, its calibration and the real-data
+configs. See the phase table and "Known gaps" there too.
 `scripts/calibrate_population.py --write`, `scripts/calibrate_physics.py --write`, then
 `scripts/calibrate_outcomes.py --write`, repeated until they settle, refit the calibrated
-constants. After any change to `configs/physics/{aero,ball,environment,ground}.yaml`, rerun
+constants; then `scripts/calibrate_estimates.py --write` for how devices estimate readings. After any change to `configs/physics/{aero,ball,environment,ground}.yaml`, rerun
 `scripts/fit_surrogate.py` (the emulator refuses to load otherwise). `scripts/generate_tasks.py`
 writes task shards to `runs/`; `scripts/fit_reference.py` fits the Tier S reference to an
 experiment's tasks; `scripts/train_pfn.py` trains a PFN from an experiment's `training` section
 (`--no-context` for the baseline, `--checkpoint-every` to keep checkpoints);
 `scripts/generate_tasks.py --shift <name>` writes evaluation sets under a prior shift from
-`configs/shifts/`; `scripts/phase1_gate.py` to `scripts/phase6_gate.py` print the gate tables (`phase5_gate.py --prefix phase7` for Phase 7)
+`configs/shifts/`; `scripts/phase1_gate.py` to `scripts/phase6_gate.py` print the gate tables (`phase5_gate.py --prefix phase7` for Phase 7;
+`phase8_gate.py` judges Phase 8 against `configs/experiments/phase8_marks.yaml`)
 (Phase 5 writes one report per evaluation set to `runs/phase5_gate/`). `scripts/session_size.py` runs the session-size study
 (the exact Tier S posterior on each session design; about 6 h with 3 workers; see "Session size" in
 `docs/design.md`). `scripts/real_same_club.py` checks the PFN on the real practice sessions in

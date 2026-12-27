@@ -78,6 +78,7 @@ def main() -> None:
                 f"{s.flight.lateral.std(1).mean() / YARD:12.1f}"
             )
 
+    study = sim.population.of_source("r22")  # golfers at the report's own club speeds, A-108
     r22 = {"driver": table("r22_01_driver"), "6i": table("r22_01_6iron")}
     print("\n  R22-01, handicap categories 1-4, every shot (simulated / published)")
     print(
@@ -88,7 +89,7 @@ def main() -> None:
         for sex in ("m", "f"):
             for i, handicap in enumerate(R22_HANDICAP[1:], start=1):
                 g, row = make_generator(1), f"{sex}_{i}"
-                golfers = sim.population.sample(1000, g, handicap=handicap, female=sex == "f")
+                golfers = study.sample(1000, g, handicap=handicap, female=sex == "f")
                 s = sim.swing(golfers, slot, 10, g)
                 smash = (s.launch.ball_speed / s.delivery.club_speed).mean()
                 pairs = (

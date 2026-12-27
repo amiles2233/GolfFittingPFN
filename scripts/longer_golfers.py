@@ -18,7 +18,7 @@ from golfpfn.models.pfn.train import Trained
 from golfpfn.recommend import Calibration, Rule, features, predicted_gain
 from golfpfn.rng import make_generator
 from golfpfn.runs import RUNS, file_hash, start_run
-from golfpfn.tasks.encoding import SPEC_FIELDS
+from golfpfn.tasks.encoding import SPEC_FIELDS, unchanged
 from golfpfn.tasks.run import load_run
 from golfpfn.tasks.schema import TARGETS
 from golfpfn.units import YARD
@@ -56,13 +56,14 @@ def score(model: Trained, cal: Calibration, rule: Rule, run: Path) -> dict[str, 
         assert abs(float(out[f"{name}_in80"].mean()) - coverage(p, (0.8,))[0.8]) < 1e-9
 
     predicted = predicted_gain(model, logits)
-    x, far = features(b.context, b.context_mask, b.query, predicted)
+    x, _ = features(b.context, b.context_mask, b.query, predicted)
+    changed = ~unchanged(b.query)[:, 1:]
     gain = (b.true_sg[:, 1:] - b.true_sg[:, :1]).double()
     options = torch.cat([torch.zeros(n, 1, dtype=torch.float64), gain], 1)
     rows = torch.arange(n)
     raw = torch.cat([torch.zeros(n, 1, dtype=torch.float64), predicted], 1).argmax(1)
-    expected = cal.centre(x, predicted).masked_fill(far == 0, 0.0)
-    chance = cal.chance(x, predicted).masked_fill(far == 0, 0.0)
+    expected = cal.centre(x, predicted).masked_fill(~changed, 0.0)
+    chance = cal.chance(x, predicted).masked_fill(~changed, 0.0)
     pick = rule.pick(expected, chance)
     out |= {
         "best": options.max(1).values,
@@ -71,14 +72,14 @@ def score(model: Trained, cal: Calibration, rule: Rule, run: Path) -> dict[str, 
         "changes": (pick > 0).double(),
     }
     out["hurt"] = (out["advised"] < 0).double()
-    sure = (far > 0) & (chance >= 0.65)
+    sure = changed & (chance >= 0.65)
     low, high = cal.interval(x, predicted)
     for key, value in {
         "sure": sure,
         "sure_stated": sure * chance,
         "sure_helped": sure & (gain > 0),
-        "changed": far > 0,
-        "changed_inside": (far > 0) & (gain >= low) & (gain <= high),
+        "changed": changed,
+        "changed_inside": changed & (gain >= low) & (gain <= high),
     }.items():
         out[key] = value.double().sum(1)
     return out

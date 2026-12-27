@@ -1,5 +1,6 @@
 # A small run to check the generator end to end.
-tier: tier_f
+# `tier_f_classes` is what `tier_f` was until Phase 8.
+tier: tier_f_classes
 seed: 20261221
 tasks_per_shard: 512
 shards: 16

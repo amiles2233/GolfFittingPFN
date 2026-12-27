@@ -2,8 +2,9 @@
 
 With no wind, a flight is fixed by ball speed, launch angle, spin rate and spin-axis tilt; azimuth
 only rotates it. The emulator is a small MLP from those four inputs to the carry and final
-positions in the launch direction's own frame. Distance along the launch direction is even in the
-tilt and distance across it is odd, so the network sees |tilt| and the sign is put back after.
+positions in the launch direction's own frame, and the peak height. Distance along the launch
+direction and height are even in the tilt and distance across it is odd, so the network sees |tilt|
+and the sign is put back after.
 
 Outside the domain (topped shots, extreme spin) `fly_fast` falls back to the ODE.
 """
@@ -23,7 +24,7 @@ from golfpfn.units import DEG, RPM
 
 WEIGHTS = Path(__file__).resolve().parents[3] / "artifacts" / "flight_surrogate.pt"
 PHYSICS_FILES = ("aero.yaml", "ball.yaml", "environment.yaml", "ground.yaml")
-OUTPUTS = ("carry", "carry_side", "total", "total_side")  # metres, launch-direction frame
+OUTPUTS = ("carry", "carry_side", "total", "total_side", "apex")  # metres, launch-direction frame
 
 
 @dataclass(frozen=True)
@@ -116,7 +117,7 @@ class FlightSurrogate:
         return cls(net=net, domain=Domain(), physics=blob["physics"])
 
     def predict(self, launch: Launch, clamp: bool = False) -> dict[str, torch.Tensor]:
-        """Carry, lateral, total and total lateral (world frame, positive right), launch shape.
+        """Carry, lateral, total, total lateral (world frame, positive right) and apex.
 
         `clamp` moves inputs outside the domain to its edge instead of extrapolating.
         """
@@ -138,6 +139,7 @@ class FlightSurrogate:
             out[name] = (forward * c - right * s).reshape(shape)
             lateral = "lateral" if name == "carry" else "total_lateral"
             out[lateral] = (forward * s + right * c).reshape(shape)
+        out["apex"] = y[:, 4].reshape(shape)
         return out
 
     def inside(self, launch: Launch) -> torch.Tensor:
@@ -147,7 +149,7 @@ class FlightSurrogate:
 def fly_fast(
     launch: Launch, params: FlightParams, surrogate: FlightSurrogate
 ) -> dict[str, torch.Tensor]:
-    """Carry, lateral, total and total lateral: the emulator inside its domain, the ODE outside."""
+    """`predict`'s outputs: the emulator inside its domain, the ODE outside."""
     out = surrogate.predict(launch)
     outside = ~surrogate.inside(launch)
     if outside.any():

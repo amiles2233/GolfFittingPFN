@@ -46,3 +46,11 @@ def task_generator():
     from golfpfn.tasks.generator import Generator
 
     return Generator.load(Path(__file__).parent / "fixtures" / "experiment_f.yaml")
+
+
+@pytest.fixture(scope="session")
+def classes_generator():
+    """Tier F as Phases 4 to 7 had it: every reading on every shot, every spec known."""
+    from golfpfn.tasks.generator import Generator
+
+    return Generator.load(Path(__file__).parent / "fixtures" / "experiment_classes.yaml")

@@ -108,7 +108,7 @@ class GaussianPopulation:
             dim=-1,
         )  # fmt: skip
         fixed = {k: self.full.params[k].si for k in (
-            "iron_strike_scale", "fat_height", "fat_speed_log_per_height",
+            "iron_strike_scale", "fat_height", "fat_log_loss_10mm", "fat_power",
             "iron_speed_log_per_length", "iron_attack_per_length", "iron_loft_per_static_loft",
         )}  # fmt: skip
         return Golfers(

@@ -30,10 +30,11 @@ class Flight:
     total_lateral: torch.Tensor
 
     @classmethod
-    def positions(cls, carry, lateral, total, total_lateral) -> "Flight":
-        """Where the ball lands and stops; trajectory fields are NaN. The emulator gives these."""
+    def positions(cls, carry, lateral, total, total_lateral, apex) -> "Flight":
+        """Where the ball lands and stops and how high it goes; other trajectory fields are NaN.
+        The emulator gives these."""
         nan = torch.full_like(carry, torch.nan)
-        return cls(carry, lateral, nan, nan, nan, nan, nan, total, total_lateral)
+        return cls(carry, lateral, apex, nan, nan, nan, nan, total, total_lateral)
 
 
 @dataclass(frozen=True)

@@ -5,8 +5,12 @@ The request file, kept in git-ignored data/, names the session and the clubs to 
     notes: data/golftec/sessions.yaml
     session: Export_ShotsHistory_x      # file name without .csv
     current: 8 IRON                     # the export's label
-    candidates:                         # specs in SI; what is missing comes from the catalogue
-      longer: {slot: 8i, length: 0.95}
+    candidates:
+      longer: {slot: 8i, like: 8 IRON, changes: {length: 0.0127}}   # current club, adjusted (SI)
+      another head: {slot: 8i, loft: 0.593, length: 0.95}   # specs left out are unknown
+
+Networks from before Phase 8 fill a missing spec from the catalogue instead. The saved calibration
+belongs to one network, so --model with another needs scripts/fit_advice.py --write first.
 
 uv run python scripts/recommend.py data/golftec/request.yaml
 """
@@ -40,7 +44,7 @@ def text(a: Advice) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("request", type=Path)
-    parser.add_argument("--model", default="phase7_tier_f_train/best.pt", help="under runs/")
+    parser.add_argument("--model", default="phase8_tier_f_train/best.pt", help="under runs/")
     args = parser.parse_args()
     request = load_yaml(args.request)
     mapping = HistoryMapping.load(CONFIG_DIR / "ingest" / "shots_history.yaml")
