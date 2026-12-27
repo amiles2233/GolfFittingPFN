@@ -1,0 +1,22 @@
+# The one look at the 16 held-out Shanghai golfers (scripts/holdout_check.py). Written and committed
+# before the look, after a rehearsal on the 33 tuning golfers. Settings and marks, not priors.
+seed: 20261227
+file: data/public/shanghai_tdcs/aggregated_outcomes.csv
+split: configs/experiments/shanghai_split.yaml
+clubs: {Driver: driver, Iron-5: 5i, Iron-7: 7i, Iron-9: 9i}
+shots: 5
+draws: 500                   # simulated golfers per real one
+versions:
+  before all: a7d238a        # before the flight refit
+  before golfers: 826658b    # flight and bounce fixed; speed, fat shots and driver delivery not
+  now: null                  # the working tree
+baseline: before golfers
+pass:
+  # CRPS now over before, geometric mean over six quantities: upper end of the 90% interval (golfers
+  # resampled) must be below this. The rehearsal gave 0.78 (0.75 to 0.82) and 0.89 (0.86 to 0.93).
+  crps_ratio: {driver: 1.0, irons: 1.0}
+  worst_crps_ratio: 1.10     # no single quantity may get worse by more; irons' smash was 1.08
+  smaller_gap: [driver clubspeed, driver attack, driver spin, driver carry]   # mean gap, in size
+  coverage: [0.65, 0.95]     # share of golfers inside the 80% interval, mean over quantities
+# Not expected, so not marked: gaps near zero. Our golfers follow three sources that disagree, and
+# these players swing faster than the other two sources' golfers do.
