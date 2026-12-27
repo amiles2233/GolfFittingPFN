@@ -818,7 +818,7 @@ Logged 2026-12-26. Steps 1 to 7 are done the same day; the training run (8) has 
    between golfers.
 3. *Monitors. Done:* "What the network is told" below, including a separate offset for computed carry.
 4. *Unknown specs. Done:* same section. An unknown spec is now unknown, not the catalogue's.
-5. *Club effects no spec explains. Done, with guessed sizes* (A-114): same section.
+5. *Club effects no spec explains. Done, with guessed sizes* (A-114), except an iron's sweet-spot height, which is measured (A-116): same section.
 6. *Code and layout. Done.* Networks from Phases 4 to 7 still run: `models/pfn/layout1.py` rebuilds their
    inputs. Task shards saved before Phase 8 do not load, so generate them again. The old experiment configs now
    name the tier `tier_f_classes`, which is what `tier_f` was. The emulator gives peak height too (99%
@@ -853,7 +853,10 @@ A context row is a shot: the club that hit it, 15 readings, and each reading's s
   club.
 
 *How large the unexplained differences are matters.* Choosing on specs alone, with the golfer known perfectly, gets
-100% of the best gain without them, 92% at the size assumed and 79% at twice that (896 simulated golfers).
+100% of the best gain without them, 92% at the sizes first guessed and 79% at twice that (896 simulated golfers).
+Measured iron heads then showed the guess for the height of the sweet spot was half what it should be (A-116). With
+the measured size, specs alone get 81% for irons (76 to 85%; 703 simulated golfers), against 92% (89 to 94%) before.
+Drivers keep the guesses. The conforming driver head list was no help: it names models, lofts and markings only.
 So on real clubs the network's share of the best gain has a ceiling nobody has measured.
 
 *For real sessions.* A session names its monitor, or states how readings were made, or neither: then they are of

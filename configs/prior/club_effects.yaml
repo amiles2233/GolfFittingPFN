@@ -1,10 +1,10 @@
 # What a golfer does differently with another club that no spec explains (A-114): two clubs with equal
 # specs still differ in shape, feel and unlisted head properties. Sd of a constant change in a golfer's
 # delivery per club. Not applied to club A itself (it is the club others are compared with) nor to the
-# same head adjusted. A guess, set small: no source gives a size.
+# same head adjusted. Guesses, set small, except how high an iron's sweet spot sits (A-116).
 
 speed_log: {unit: "1", source_id: own-judgment, confidence: guess, values: {driver: 0.005, iron: 0.005}}
 face: {unit: deg, source_id: own-judgment, confidence: guess, values: {driver: 0.5, iron: 0.4}}
 loft: {unit: deg, source_id: own-judgment, confidence: guess, values: {driver: 0.4, iron: 0.4}}
 strike_toe: {unit: mm, source_id: own-judgment, confidence: guess, values: {driver: 1.5, iron: 1.0}}
-strike_high: {unit: mm, source_id: own-judgment, confidence: guess, values: {driver: 1.0, iron: 0.7}}
+strike_high: {unit: mm, source_id: golfworks-mpf, confidence: plausible, note: "Iron: sqrt(2) x 0.95-1.13 mm, the sd between models at equal loft. The driver value is ours.", values: {driver: 1.0, iron: 1.4}}
