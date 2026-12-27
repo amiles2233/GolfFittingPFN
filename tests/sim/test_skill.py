@@ -3,6 +3,7 @@
 import pytest
 import torch
 
+from golfpfn.config import CONFIG_DIR, load_tables
 from golfpfn.rng import make_generator
 from golfpfn.sim.golfer import SHOT_CHANNELS
 from golfpfn.sim.skill import TRAITS
@@ -101,3 +102,43 @@ def test_sources_disagree_more_about_women(sim):
         for f in (True, False)
     ]
     assert speed[0].std() > 1.1 * speed[1].std()
+
+
+@pytest.mark.parametrize("sex", ["male", "female"])
+def test_driver_attack_covers_the_sources(sim, sex):
+    """A-109: amateurs' mean is the average of three sources, spread widened by how far apart they
+    are; tour level keeps its measured mean."""
+    tables, female = sim.population.skills.tables, sex == "female"
+    shifts = [tables[f"{s}_attack_shift"][sex] for s in ("r22", "trackman", "shanghai")]
+    assert tables["attack_shift"][sex] == pytest.approx(sum(shifts) / 3, abs=2e-4)
+
+    def attack(population, handicap):
+        g = make_generator(4)
+        golfers = population.sample(20_000, g, handicap=handicap, female=female)
+        return golfers.attack[:, 0]
+
+    trackman = sim.population.of_source("trackman")
+    shift = attack(sim.population, 10.0).mean() - attack(trackman, 10.0).mean()
+    assert shift.item() == pytest.approx(tables["attack_shift"][sex], abs=1e-3)
+    assert attack(sim.population, 10.0).std() > attack(trackman, 10.0).std()
+    tour = sim.population.anchors["driver_attack"]["f_tour" if female else "m_tour"]
+    assert attack(sim.population, -5.0).mean().item() == pytest.approx(tour, abs=1e-3)
+
+
+@pytest.mark.parametrize("sex", ["m", "f"])
+def test_driver_launch_and_spin_vary_as_published(sim, sex):
+    """Pooled over golfers and shots, R22-01 Table 6, typical ratio over handicap categories 1-4
+    within 30%. Not fitted: only the spreads of delivery are. Women's spin is a quarter short."""
+    table = load_tables(CONFIG_DIR / "benchmarks" / "r22_01_driver.yaml")
+    ratios = {"launch_angle": [], "spin_rate": []}
+    for i, handicap in enumerate((2.5, 9.0, 16.5, 24.5), 1):
+        g = make_generator(5, i)
+        population = sim.population.of_source("r22")
+        golfers = population.sample(1000, g, handicap=handicap, female=sex == "f")
+        launch = sim.swing(golfers, "driver", 8, g).launch
+        for name, values in ratios.items():
+            published = table[f"{name}_sd"].si[f"{sex}_{i}"]
+            values.append(getattr(launch, name).std().item() / published)
+    for name, values in ratios.items():
+        typical = torch.tensor(values).log().mean().exp().item()
+        assert typical == pytest.approx(1.0, abs=0.30), name

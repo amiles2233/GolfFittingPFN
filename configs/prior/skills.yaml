@@ -71,6 +71,36 @@ shanghai_speed_log_per_handicap:
   confidence: plausible
   note: At the reference handicap. 19 men and 14 women, the tuning golfers only (A-106), handicaps 0-16, by handicap band. Calibrated.
   values: {male: -0.0092, female: -0.0035}
+attack_shift:
+  unit: deg
+  source_id: usga-randa-r22-01
+  confidence: plausible
+  note: Mean driver attack angle of amateurs above driver_attack in population_anchors.yaml, which is TrackMan's alone. Calibrated; the average of the three sources below, each counting once. Fades out from scratch to tour level, where attack angles are measured. A-109.
+  values: {male: 1.62, female: 1.98}
+attack_source_sd:
+  unit: deg
+  source_id: usga-randa-r22-01
+  confidence: guess
+  note: Disagreement between the three sources on amateurs' mean driver attack angle. Calibrated. Added to the spread between golfers. A-109.
+  values: {male: 1.51, female: 1.93}
+r22_attack_shift:
+  unit: deg
+  source_id: usga-randa-r22-01
+  confidence: plausible
+  note: Table 5, handicap categories 1-4. Calibrated.
+  values: {male: 1.87, female: 2.09}
+trackman_attack_shift:
+  unit: deg
+  source_id: trackman-parameter-pages
+  confidence: plausible
+  note: Zero by construction, since the anchors are this source. Calibrated.
+  values: {male: 0.00, female: 0.00}
+shanghai_attack_shift:
+  unit: deg
+  source_id: xiang-2026-tdcs-data
+  confidence: plausible
+  note: 19 men and 14 women, the tuning golfers only (A-106), by handicap band. Calibrated.
+  values: {male: 3.00, female: 3.86}
 trait_corr:
   unit: "1"
   source_id: own-judgment

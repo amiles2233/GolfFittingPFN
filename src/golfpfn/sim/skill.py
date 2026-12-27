@@ -18,8 +18,9 @@ weights w = S^-1 b (`weights`), for any R.
 
 Published sources disagree on club speed at a given handicap and sex by more than their sampling
 error. The speed line is their average, and their disagreement (`speed_source_sd`) is added to the
-spread of speed in R, so it differs between men and women. `of_source` gives golfers as one source
-has them, for comparing the simulator with that source.
+spread of speed in R, so it differs between men and women. Mean driver attack angle is treated the
+same way (`attack_shift`, `attack_source_sd`, used in golfer.py). `of_source` gives golfers as one
+source has them, for comparing the simulator with that source.
 
 Everything is jointly Gaussian, so drawing traits and computing the level is the same as drawing the
 level and then the traits given it, N(b * level, R). `draw_traits` does the latter, which makes
@@ -78,10 +79,11 @@ class SkillModel:
         return torch.tensor(per_stroke, dtype=torch.float64) * self.strokes_per_level(sex)
 
     def of_source(self, source: str) -> "SkillModel":
-        """Golfers with the club speeds of one source: r22, trackman or shanghai."""
-        names = ("driver_speed", "speed_log_per_handicap")
+        """Golfers with the club speeds and driver attack angles of one source: r22, trackman or
+        shanghai."""
+        names = ("driver_speed", "speed_log_per_handicap", "attack_shift")
         line = {k: self.tables[f"{source}_{k}"] for k in names}
-        agreed = {"speed_source_sd": dict.fromkeys(_SEXES, 0.0)}
+        agreed = {k: dict.fromkeys(_SEXES, 0.0) for k in ("speed_source_sd", "attack_source_sd")}
         return replace(self, tables=self.tables | line | agreed)
 
     def same_handicap_covariance(self, sex: str) -> torch.Tensor:

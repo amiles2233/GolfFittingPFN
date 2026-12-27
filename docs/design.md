@@ -808,8 +808,8 @@ Logged 2026-12-26. Nothing here is built. In order, since each step changes what
 1. *Golfers.* Distances are short and iron gaps about half the real ones ("Public data"; "Do our golfers hit
    it far enough?" below). Scored 2026-12-26: distance does not measurably hurt advice, so it should not hold up
    the retrain. *Club speed: done,* 2026-12-26 ("Speed spread" below), reading only the 33 tuning golfers and
-   checked on Arccos. *Still to do:* judge once on the 16 held out, when the other golfer changes (step 2) are
-   in too, since they can be looked at only once.
+   checked on Arccos. *Driver delivery: done,* same day ("Driver delivery" below). *Still to do:* judge once on
+   the 16 held out, now that the golfer changes are in, since they can be looked at only once.
 2. *Iron gaps and flight.* Checked 2026-12-26 ("Why are our iron gaps narrow?" below). They hardly change the
    advice, since irons get no credit for distance, but they do bias predicted carry. *Flight: done,* same day
    ("Flight refit" there); the emulator and calibrated constants are refitted, the PFN is not. *Fat shots: done,*
@@ -1071,6 +1071,46 @@ of turf contact moves with the fitted origin of those heights (now 11 mm above t
 
 So the retrain matters a little more for irons. Not settled: how the spread of strikes divides between golfers
 and shots, and whether sole and bounce save fat shots (A-086), which now touches a third of iron shots.
+
+*Driver delivery* (2026-12-26, A-109). Why do the 33 tuning golfers drive it 14 to 42 yd farther? Given their
+club speed, attack angle and launch, with centred strikes, our impact model returns their ball speed over club
+speed within 0.02 and, in four of six groups, their spin within 120 rpm. So the difference is in delivery, not
+impact. Their attack angle averages +2 deg; ours was -1 to -2, which is TrackMan's Combine users alone. R22-01,
+already in the repo, has amateur men at +0.4 to +0.9 in three categories of four. A search found no other source
+that gives it by handicap.
+
+*Changed,* as for club speed:
+
+| Less TrackMan's, same handicap | R22-01 | TrackMan | Shanghai | Average (now) | Sd, added to the spread |
+|---|---|---|---|---|---|
+| Men, deg | +1.9 | 0 | +3.0 | +1.6 | 1.5 |
+| Women, deg | +2.1 | 0 | +3.9 | +2.0 | 1.9 |
+
+*And a guess replaced.* We had golfers deliver 0.6 deg more loft per degree they hit up. Across the 33, launch
+hardly rises with attack angle and spin falls, which through our impact model means 0.18 +/- 0.12. It matters
+for fitting, since it sets which golfers have too much loft and spin.
+
+*Not fitted, and better:* mean driver spin is within about 130 rpm of the three sources' average at handicaps 2.5
+to 12.5, both sexes; men's pooled spread of launch angle is closer to R22-01's in all four categories and of spin
+in three. *Not better:* golfers' mean spins differ more than among the 33 (sd 890 rpm against 605 for men).
+
+*Distance hardly moves* (0 to 2 yd): in our flight, less spin and more ball speed roughly cancel at these launch
+conditions. Carry against the 33, simulated / real: women 187/200, 168/195, 149/190; men 237/258, 215/244,
+195/209. What is left:
+
+- the averaging itself: they swing faster (women over 3 handicap, men 3-8) and strike it better than the other
+  two sources' golfers, up to 24 and 10 yd;
+- 10 to 22 yd that mean launch does not explain: flight up to 8 yd short, and misses. Theirs are 5 "valid"
+  shots, ours are every shot;
+- Arccos, women: still 16 to 21 yd short. Men: 3 long to 14 short.
+
+Two test limits moved: smash factor for R22-01's men, 0.03 to 0.035 (their spin is higher than their own attack
+angle, loft and strike height give in our model), and a new test of launch and spin spread is set at 30%, since
+women's spin spread is a quarter short.
+
+*The network,* unchanged, on the same 4,096 golfers: advice captures 41% of the best gain (41% before this step, 42%
+where it was trained), 22% of changes hurt (22%, 19%). With drivers, changes it is 74% sure of help 69% of the
+time (70%, 73%), and mean carry is predicted 2.7 yd long (2.1, 1.6). 80% carry intervals hold 78%.
 
 **What do real launch monitors report?** (logged 2026-12-26; Part 1 surveyed, see `docs/monitors.md`; Part 2 not started.) The network should read any
 monitor as a partial view of the same swing, but it has trained on three mixes of readings (camera 14,

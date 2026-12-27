@@ -80,7 +80,8 @@ class Population:
         )
 
     def of_source(self, source: str) -> "Population":
-        """Golfers with one source's club speeds, for comparing the simulator with that source."""
+        """Golfers with one source's driver speed and attack angle, for comparing the simulator with
+        that source."""
         return replace(self, skills=self.skills.of_source(source))
 
     def anchor_mean(self, name: str, handicap: torch.Tensor, female: torch.Tensor) -> torch.Tensor:
@@ -98,6 +99,14 @@ class Population:
             w = (h - x[i - 1]) / (x[i] - x[i - 1])
             result[mask] = y[i - 1] + w * (y[i] - y[i - 1])
         return result
+
+    def amateur(self, handicap: torch.Tensor, female: torch.Tensor) -> torch.Tensor:
+        """0 at tour level or better, 1 at scratch or worse, linear between."""
+        h = self.anchors["handicap"]
+        tour, scratch = (
+            torch.where(female, h[f"f_{k}"], h[f"m_{k}"]).to(handicap) for k in ("tour", "scratch")
+        )
+        return ((handicap - tour) / (scratch - tour)).clamp(0.0, 1.0)
 
     def sample(
         self,
@@ -164,7 +173,17 @@ class Population:
         face_dev = torch.stack([driver_face_dev, iron_to_driver * driver_face_dev], dim=-1)
         face = draw("face_per_path")[:, None] * path + face_dev
 
-        driver_attack_dev = style("driver_attack_between")
+        # Sources disagree on amateurs' mean driver attack angle: their average is `attack_shift`
+        # from the anchors, and their disagreement widens the spread between golfers.
+        shift, source_sd = (
+            torch.where(is_female, t["female"], t["male"])
+            for t in (self.skills.tables[k] for k in ("attack_shift", "attack_source_sd"))
+        )
+        spec = self.params["driver_attack_between"]
+        amateur = self.amateur(hcp, is_female)
+        z_attack = draw("driver_attack_between") / (spec.spec.sd * spec.to_si)
+        attack_sd = torch.hypot(variety * spec.spec.sd * spec.to_si, amateur * source_sd)
+        driver_attack_dev = amateur * shift + attack_sd * z_attack
         iron_attack_dev = style("iron_attack_between")
         driver_high = mean("driver_strike_high") + style("driver_strike_high_between")
         # Published dynamic loft is at the contact point; take face roll out of the group mean.
