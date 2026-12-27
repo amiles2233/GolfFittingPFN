@@ -37,7 +37,7 @@ from golfpfn.sim.tier_s import GOLFER, GaussianPopulation
 from golfpfn.tasks.encoding import SPEC_FIELDS, decode_context
 
 # Camera channels in the likelihood: all but carry and lateral, which it computes itself.
-OBSERVED = tuple(c for c in CHANNELS if c not in ("carry", "lateral"))
+OBSERVED = tuple(c for c in CHANNELS if c not in ("carry", "lateral", "apex"))
 CLUB_FIELDS = tuple(f.name for f in fields(ClubSpec))
 SHOT_SPEC = (
     "loft", "lie", "length", "head_mass", "shaft_mass", "shaft_flex", "face_address", "cg_toe",

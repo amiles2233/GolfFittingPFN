@@ -3,12 +3,12 @@
 TabPFN predicts one target from a row of features, learning in context from a training table. A
 single session gives it nothing to learn from (club A's rows all have the same spec), so its
 training table is simulated sessions from the tier's prior instead: one row per session, the
-session summarized by hand (club, club A's spec, the mean and sd of each monitor channel over the
-club A shots, the shot count, monitor, and the second club's spec change and channel means when
-there is one), plus one candidate's spec change against club A; the target is one of that
-candidate's true query shots. The same table layout for held-out sessions gives TabPFN's
-predictive for each candidate, which is scored exactly as the PFN is (eval/report.py): CRPS, NLL,
-PIT coverage and recommendation regret against the true expected strokes gained.
+session summarized by hand (club A's spec, the mean and sd of each monitor channel over the
+club A shots, the shot count, how each reading was made, and the second club's spec change and
+channel means when there is one), plus one candidate's spec change against club A; the target
+is one of that candidate's true query shots. The same table layout for held-out sessions gives
+TabPFN's predictive for each candidate, which is scored exactly as the PFN is (eval/report.py):
+CRPS, NLL, PIT coverage and recommendation regret against the true expected strokes gained.
 
 TabPFN is optional; golfpfn's own code never imports it. Weights are not part of this repository,
 and TabPFN-3.5 and the hosted API need a Prior Labs account: docs/tabpfn_license.md.
@@ -43,8 +43,14 @@ from golfpfn.eval.scores import coverage, crps_bars, pit  # noqa: E402
 from golfpfn.models.pfn.bars import Bars  # noqa: E402
 from golfpfn.models.pfn.train import Trained  # noqa: E402
 from golfpfn.rng import make_generator  # noqa: E402
-from golfpfn.sim.measurement import CHANNELS, MONITORS  # noqa: E402
-from golfpfn.tasks.encoding import SPEC_FIELDS, decode_context  # noqa: E402
+from golfpfn.sim.measurement import CHANNELS  # noqa: E402
+from golfpfn.tasks.encoding import (  # noqa: E402
+    HIDEABLE,
+    SPEC_FIELDS,
+    decode_clubs,
+    decode_context,
+    unchanged,
+)
 from golfpfn.tasks.run import load_run  # noqa: E402
 from golfpfn.tasks.schema import TARGETS, TaskBatch  # noqa: E402
 
@@ -62,13 +68,18 @@ WEIGHTS = {
 HOSTED = {"v4"}
 
 
+def known_or_nan(values: torch.Tensor, known: torch.Tensor) -> torch.Tensor:
+    return torch.where(known, values, torch.nan)
+
+
 def session_features(batch: TaskBatch) -> np.ndarray:
     """(n, F) per-session features; NaN where a channel or a second club is absent."""
     d = decode_context(batch.context)
-    spec, values, mask = d["spec"], d["values"], d["mask"]
-    club_a = batch.query[:, 0]
-    rows_a = (spec == club_a[:, None]).all(-1) & batch.context_mask
-    rows_b = ~(spec == club_a[:, None]).all(-1) & batch.context_mask
+    values, mask = d["values"], d["mask"]
+    a = decode_clubs(batch.query[:, 0])
+    club_a = torch.cat([a["spec"][:, :2], known_or_nan(a["spec"][:, 2:], a["known"])], -1)
+    rows_a = (d["club"] == 0) & batch.context_mask
+    rows_b = (d["club"] > 0) & batch.context_mask
 
     def channel_stats(rows: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         m = mask & rows[..., None]
@@ -82,25 +93,28 @@ def session_features(batch: TaskBatch) -> np.ndarray:
     mean_a, sd_a = channel_stats(rows_a)
     mean_b, _ = channel_stats(rows_b)
     first_b = rows_b.double().argmax(1)
-    spec_b = spec[torch.arange(batch.n), first_b]
-    delta_b = torch.where(batch.two_clubs[:, None], spec_b - club_a, torch.nan)
-    monitor = torch.nn.functional.one_hot(batch.monitor.long(), len(MONITORS)).double()
-    parts = [club_a, mean_a, sd_a, rows_a.sum(1, keepdim=True).double(), monitor,
-             delta_b[:, 1:], mean_b]  # fmt: skip
+    at_b = torch.arange(batch.n), first_b
+    delta_b = known_or_nan(d["change"][at_b], d["change_known"][at_b])
+    delta_b = torch.where(batch.two_clubs[:, None], delta_b, torch.nan)
+    state = d["state"].amax(1).double()  # how each reading was made; 0 if the session lacks it
+    parts = [club_a, mean_a, sd_a, rows_a.sum(1, keepdim=True).double(), state,
+             delta_b, mean_b]  # fmt: skip
     return torch.cat(parts, -1).numpy()
 
 
 def feature_names() -> list[str]:
     return ([f"a_{f}" for f in SPEC_FIELDS] + [f"mean_{c}" for c in CHANNELS]
-            + [f"sd_{c}" for c in CHANNELS] + ["shots"] + [f"monitor_{m}" for m in MONITORS]
-            + [f"b_minus_a_{f}" for f in SPEC_FIELDS[1:]] + [f"b_mean_{c}" for c in CHANNELS]
-            + [f"cand_minus_a_{f}" for f in SPEC_FIELDS[1:]])  # fmt: skip
+            + [f"sd_{c}" for c in CHANNELS] + ["shots"] + [f"state_{c}" for c in CHANNELS]
+            + [f"b_minus_a_{f}" for f in HIDEABLE] + [f"b_mean_{c}" for c in CHANNELS]
+            + [f"cand_minus_a_{f}" for f in HIDEABLE] + ["cand_same_head"])  # fmt: skip
 
 
 def rows(batch: TaskBatch, cand: torch.Tensor) -> np.ndarray:
     """Session features plus candidate cand (n,)'s spec change against club A."""
-    delta = batch.query[torch.arange(batch.n), cand] - batch.query[:, 0]
-    return np.concatenate([session_features(batch), delta[:, 1:].numpy()], -1)
+    q = decode_clubs(batch.query[torch.arange(batch.n), cand])
+    delta = known_or_nan(q["change"], q["change_known"])
+    same = q["same_head"][:, None].double()
+    return np.concatenate([session_features(batch), delta.numpy(), same.numpy()], -1)
 
 
 def training_table(batch: TaskBatch, n: int, seed: int) -> tuple[np.ndarray, np.ndarray]:
@@ -234,7 +248,7 @@ def hosted(args):
 def score(tier: str, test: TaskBatch, logits: list, bars: list, seconds: float) -> dict:
     """TabPFN against the Phase 4 PFN and the baselines on the same tasks."""
     n, c, q, _ = test.targets.shape
-    changed = (test.query != test.query[:, :1]).any(-1)
+    changed = ~unchanged(test.query)
     pfn = Trained.load(RUNS / f"phase4_tier_{tier}-long" / "best.pt")
     base = Trained.load(RUNS / f"phase4_tier_{tier}-nocontext" / "best.pt")
     pfn_logits = pfn.logits(test).float().cpu()

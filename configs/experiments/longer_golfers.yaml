@@ -1,6 +1,7 @@
 # Does it matter for advice that our golfers are short? Golfers from the current prior, and the same draws under
 # the shifts faster_golfers, faster_delivery and longest_golfers. Scored by scripts/longer_golfers.py.
-tier: tier_f
+# `tier_f_classes` is what `tier_f` was until Phase 8.
+tier: tier_f_classes
 seed: 20261241
 tasks_per_shard: 64
 shards: 64

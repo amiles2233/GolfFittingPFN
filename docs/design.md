@@ -803,7 +803,7 @@ the earlier prior.
 
 ## Next retrain: checklist
 
-Logged 2026-12-26. Steps 1 and 2 are done, the rest is not built. In order, since each step changes what the next is fitted to.
+Logged 2026-12-26. Steps 1 to 7 are done the same day; the training run (8) has not started. In order, since each step changes what the next is fitted to.
 
 1. *Golfers.* Distances are short and iron gaps about half the real ones ("Public data"; "Do our golfers hit
    it far enough?" below). Scored 2026-12-26: distance does not measurably hurt advice, so it should not hold up
@@ -816,26 +816,49 @@ Logged 2026-12-26. Steps 1 and 2 are done, the rest is not built. In order, sinc
    same day ("Iron strikes and fat shots" below). *Not widened:* the prior on mean iron strike height. The study
    gives the spread of strikes over all golfers together, which ours already matches, and not how much of it is
    between golfers.
-3. *Monitors.* The design agreed under "What do real launch monitors report?" below. Add one thing the real
-   files showed: monitors that compute carry differ from our flight by 6 to 9 yd, while A-063 says they
-   match. Give computed carry its own offset per session. This may be part of why the network predicts real
-   golfers short and its driver intervals hold only 66 to 72% of shots; not tested.
-4. *Unknown specs.* Head and shaft mass are rarely known, and today are filled with catalogue values. Hide spec
-   fields at random and mark them unknown.
-5. *Club effects no spec explains.* Two heads with equal specs can play differently. Without this, chances of
-   helping are overconfident on real clubs. No source for its size yet: it would be a guess.
-6. *Code and layout.* The monitor label is in the encoding, the PFN's input layer, the task generator, the
-   ingestion schema and the evaluation reports. Old checkpoints will not load into the new layout, so keep the
-   commit that runs them. Apex also needs the emulator: it returns carry and final position only, so add an
-   output and refit it.
-7. *Before the run.* Commit, since a run stores its git SHA. Fix the pass marks in advance: 80% intervals hold
-   about 80% on readings mixes held out of training, and choice on the current mixes is no worse.
+3. *Monitors. Done:* "What the network is told" below, including a separate offset for computed carry.
+4. *Unknown specs. Done:* same section. An unknown spec is now unknown, not the catalogue's.
+5. *Club effects no spec explains. Done, with guessed sizes* (A-114): same section.
+6. *Code and layout. Done.* Networks from Phases 4 to 7 still run: `models/pfn/layout1.py` rebuilds their
+   inputs. Task shards saved before Phase 8 do not load, so generate them again. The old experiment configs now
+   name the tier `tier_f_classes`, which is what `tier_f` was. The emulator gives peak height too (99%
+   within 0.12 yd).
+7. *Before the run. Done.* Marks: `configs/experiments/phase8_marks.yaml`, judged by `scripts/phase8_gate.py`.
 8. *Train.* Tier F took 4.3 h for 100,000 steps. Tier S and its no-context baseline are separate runs.
-9. *After.* New evaluation sets, the Phase 5 and 7 gates, the advice calibration (`fit_advice.py --write`), then
+9. *After.* The Phase 8 gate, the Tier S gate against a new reference posterior, the advice calibration
+   (`fit_advice.py configs/experiments/phase8_advice.yaml --write`), then
    CaddieSet and the owner's sessions, which stay tests only. Phase 6's tables are already out of date.
 
 *Proposed to leave out,* so that results can be explained: day-to-day swing changes (A-077), needed only
 to compare clubs hit on different days; sessions that mix kinds of club; ball choice; on-course play.
+
+### What the network is told (Phase 8)
+
+A context row is a shot: the club that hit it, 15 readings, and each reading's state (`tasks/encoding.py`).
+
+- *Readings.* A state per reading (missing, measured, estimated, origin unknown) replaces the monitor label, and
+  peak height joins the other 14. Each simulated session draws a device, its errors, its gaps and what is known
+  about it (`sim/readings.py`, A-110 to A-113). Estimates are computed from the device's own noisy readings, so
+  the network can learn that they add nothing.
+- *Specs.* Each club carries its specs, and their changes from the current club, each with a flag for known.
+  The two can differ: nobody weighs a head, but a fitter who adds 4 g knows the change exactly (A-115).
+- *Same head or another.* A flag says whether a club is the current one adjusted. Any other head can play
+  differently in ways no spec shows (A-114).
+- *Club number.* Says which club of the session a shot or a question is about; equal specs no longer mean the same
+  club.
+
+*How large the unexplained differences are matters.* Choosing on specs alone, with the golfer known perfectly, gets
+100% of the best gain without them, 92% at the size assumed and 79% at twice that (896 simulated golfers).
+So on real clubs the network's share of the best gain has a ceiling nobody has measured.
+
+*For real sessions.* A session names its monitor, or states how readings were made, or neither: then they are of
+unknown origin. A spec left out of a club record is unknown. A candidate that is the current club adjusted
+should say so (`like: 8 IRON, changes: {length: 0.0127}`), because if the current club's length is not
+known, a new length alone says little; the advice then warns. The Garmin R50 file, from a device held out of
+training, loads through `configs/ingest/garmin_r50.yaml`.
+
+*Left out.* Offsets that differ by club within a session, which the lab comparison found: a session here is one
+kind of club, but heads of different shape could still be read differently.
 
 ## Future work
 
@@ -1133,7 +1156,7 @@ iron launch is 2 deg low, and 88 to 92% inside 80% intervals means our golfers n
 which is the price of averaging sources that disagree. Same study, so it says nothing of other populations. **The
 holdout is spent:** later golfer changes need new real golfers to be judged on.
 
-**What do real launch monitors report?** (logged 2026-12-26; Part 1 surveyed, see `docs/monitors.md`; Part 2 not started.) The network should read any
+**What do real launch monitors report?** (logged 2026-12-26; Part 1 surveyed, see `docs/monitors.md`; Part 2 built the same day, "What the network is told" above; not yet trained.) The network should read any
 monitor as a partial view of the same swing, but it has trained on three mixes of readings (camera 14,
 radar 12, ball-only 8), all three written from judgment (A-060 to A-063).
 
@@ -1183,7 +1206,6 @@ profiles in `configs/monitors/`.
 - Some readings are estimates that repeat others. Square marks face angle and dynamic loft as estimated,
   and spin too with a normal ball. Training treats every reading as its own measurement.
 - Consumer club readings are noisier than any of our classes assume (Rapsodo path and attack, about 1.3 deg).
-- Device profiles are not in `configs/monitors/` yet: their form depends on the decisions below.
 
 *Part 2, randomness.* Train on those profiles plus random subsets of readings and a spread of error
 sizes, so a device nobody listed is still familiar ground. The questions were:
@@ -1191,7 +1213,7 @@ sizes, so a device nobody listed is still familiar ground. The questions were:
 - which extra fields to give a slot in the same retrain; a field with no slot cannot be read, and adding one
   later means retraining.
 
-*Decided* (2026-12-26, agreed by the owner; not built):
+*Decided* (2026-12-26, agreed by the owner; built the same day):
 - drop the monitor label. Give each reading a state instead: missing, measured, estimated, or present but
   origin unknown. An unlisted device then needs no label of its own.
 - add apex only. Total and descent angle are nearly fixed by the launch (90 to 99% and 88 to 97% of

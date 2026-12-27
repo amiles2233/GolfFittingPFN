@@ -1,0 +1,9 @@
+# Tier F with sets of readings that training never draws (weight 0 in configs/monitors/profiles.yaml).
+name: F_heldout
+flight: emulator
+mishits: true
+readings: devices
+monitors: {garmin_r50: 0.34, no_spin: 0.33, speed_and_carry: 0.33}
+specs: partial
+club_effects: true
+population: full

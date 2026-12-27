@@ -25,7 +25,7 @@ from golfpfn.models.pfn.transformer import PFN, PFNConfig
 from golfpfn.rng import make_generator
 from golfpfn.sim.measurement import CHANNELS
 from golfpfn.sim.pipeline import Simulator
-from golfpfn.tasks.encoding import decode_context
+from golfpfn.tasks.encoding import CLUB_FEATURES, decode_context
 from golfpfn.tasks.schema import TARGETS
 from golfpfn.units import YARD
 
@@ -119,7 +119,7 @@ def test_identical_context_shots_are_a_point_prediction(fast_sim, model):
 def test_held_out_shot_does_not_leak(fast_sim, model):
     (group,) = groups([session()], fast_sim.catalogue, 5)
     context = group.context.clone()
-    mask, query = leave_one_out(5)[:1], context[:, :1, : model.model.featurizer.spec_mean.numel()]
+    mask, query = leave_one_out(5)[:1], context[:, :1, : len(CLUB_FEATURES)]
     before = model.logits({"context": context, "context_mask": mask, "query": query})
     n_spec = query.shape[-1]
     context[0, 0, n_spec:] = 99.0
@@ -132,7 +132,7 @@ def test_simulated_golfers_look_like_the_real_group(fast_sim):
     (fake,) = simulate(real, fast_sim, 50, make_generator(0))
     assert fake.context.shape == (50, *real[0].context.shape[1:])
     a, b = decode_context(real[0].context), decode_context(fake.context)
-    assert torch.equal(a["spec"][0], b["spec"][0]) and a["monitor"][0, 0] == b["monitor"][0, 0]
-    assert torch.equal(a["mask"][0], b["mask"][0])
+    assert torch.equal(a["spec"][0], b["spec"][0]) and torch.equal(a["known"][0], b["known"][0])
+    assert torch.equal(a["state"][0], b["state"][0])
     carry = b["values"][..., CHANNELS.index("carry")]
     assert torch.equal(carry, fake.outcomes[..., 0])

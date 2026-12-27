@@ -1,0 +1,29 @@
+# Pass marks for the Phase 8 network (scripts/phase8_gate.py). Written and committed before it was
+# trained. Settings and marks, not priors.
+model: phase8_tier_f_train/best.pt
+baseline: phase8_tier_f_train-nocontext/best.pt
+previous: phase7_tier_f_train/best.pt
+advice_config: configs/experiments/phase8_advice.yaml
+sets:
+  new prior: phase8_tier_f-seed20270121            # any launch monitor, unknown specs
+  unseen readings: phase8_tier_f_heldout-seed20270124     # sets of readings never trained on
+  as Phase 7: phase8_tier_f_classes-seed20270123   # what the previous network was trained to read
+  fresh golfers: phase8_advice_fresh-seed20270132  # for the advice calibration
+seed: 20270141
+resamples: 2000
+pass:
+  # Share of true shots inside the 80% interval, for carry, lateral and strokes gained, over changed
+  # candidates of each set, and over every device in it (all candidates).
+  coverage: {new prior: [0.78, 0.82], unseen readings: [0.76, 0.84], as Phase 7: [0.78, 0.82]}
+  coverage_by_device: {new prior: [0.75, 0.85], unseen readings: [0.73, 0.87]}
+  # Share of the best possible gain from picking the highest prediction, new network minus previous, on
+  # the same golfers: lower end of the 95% interval (golfers resampled).
+  choice_against_previous: -0.03
+  # Regret of the network minus that of the no-context baseline on each set: upper end of the 95%
+  # interval, strokes per shot.
+  regret_against_baseline: 0.0
+  # Among changes the calibrated advice gives at least a 65% chance: how far the share that helped may
+  # be from the chance stated, over all, the same head adjusted, and another head.
+  advice_calibration: 0.05
+# Reported, not marked: how much of the best gain the network captures on the new prior. It should
+# be lower than Phase 7's on its own prior, because clubs now differ in ways nobody can know.

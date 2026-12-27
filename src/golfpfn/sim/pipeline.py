@@ -12,6 +12,7 @@ from golfpfn.sim.flight import Flight, FlightParams, fly
 from golfpfn.sim.golfer import Golfers, Population
 from golfpfn.sim.impact import Delivery, ImpactParams, Launch, impact
 from golfpfn.sim.measurement import MONITORS, Monitor, Readings
+from golfpfn.sim.readings import Devices, ReadingPrior
 from golfpfn.sim.surrogate import FlightSurrogate, fly_fast
 
 
@@ -31,7 +32,8 @@ class Simulator:
     impact_params: ImpactParams
     flight_params: FlightParams
     monitors: dict[str, Monitor]
-    # With an emulator, flights carry only positions (Flight.positions); without, the full ODE.
+    readings: ReadingPrior
+    # With an emulator, flights carry only positions and height (Flight.positions); without, all.
     surrogate: FlightSurrogate | None = None
     emulator_only: bool = False  # clamp to the emulator's domain instead of using the ODE outside
 
@@ -47,6 +49,7 @@ class Simulator:
             impact_params=ImpactParams.load(config_dir / "physics"),
             flight_params=FlightParams.load(config_dir / "physics"),
             monitors={m: Monitor.load(m, config_dir / "monitors") for m in MONITORS},
+            readings=ReadingPrior.load(config_dir / "monitors"),
             surrogate=FlightSurrogate.load() if fast or emulator_only else None,
             emulator_only=emulator_only,
         )
@@ -85,6 +88,19 @@ class Simulator:
     ) -> Readings:
         return self.monitors[monitor].measure(
             shots.delivery, shots.launch, shots.flight, club, self.fly, generator
+        )
+
+    def read(
+        self,
+        shots: Shots,
+        devices: Devices,
+        loft: torch.Tensor,
+        kind: str,
+        generator: torch.Generator,
+    ) -> Readings:
+        """What `devices`, one per golfer, report; `loft` is each shot's static loft."""
+        return self.readings.measure(
+            devices, shots.delivery, shots.launch, shots.flight, loft, kind, self.fly, generator
         )
 
 

@@ -6,3 +6,7 @@ edits:
   - {file: monitors/camera.yaml, path: "channels.*.*.value", op: mul, value: 2.0}
   - {file: monitors/radar.yaml, path: "channels.*.*.value", op: mul, value: 2.0}
   - {file: monitors/ball_only.yaml, path: "channels.*.*.value", op: mul, value: 2.0}
+  - {file: monitors/errors.yaml, path: "shot.*.low", op: mul, value: 2.0}
+  - {file: monitors/errors.yaml, path: "shot.*.high", op: mul, value: 2.0}
+  - {file: monitors/errors.yaml, path: "offset.*.low", op: mul, value: 2.0}
+  - {file: monitors/errors.yaml, path: "offset.*.high", op: mul, value: 2.0}

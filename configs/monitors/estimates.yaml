@@ -1,0 +1,21 @@
+# How devices estimate what they do not measure (A-112): least squares in our own simulator, so an
+# estimate is the best guess from the other readings, no better. Angles in rad, speeds in log m/s,
+# spin in log rad/s. Written by scripts/calibrate_estimates.py --write.
+driver_dynamic_loft: {unit: "1", source_id: own-judgment, confidence: guess, values: {const: 0.0473, launch: 0.9810, loft: 0.0087}}
+driver_dynamic_loft_club: {unit: "1", source_id: own-judgment, confidence: guess, values: {const: 0.0413, launch: 1.0084, loft: 0.0076, attack: -0.1369}}
+driver_face_angle: {unit: "1", source_id: own-judgment, confidence: guess, values: {const: 0.0002, side: 0.9831}}
+driver_face_angle_club: {unit: "1", source_id: own-judgment, confidence: guess, values: {const: -0.0021, side: 1.0234, path: -0.0671}}
+driver_spin_rate: {unit: "1", source_id: own-judgment, confidence: guess, values: {const: 4.2082, launch: 0.8580, loft: 0.7712, ball: 0.2817}}
+driver_spin_rate_club: {unit: "1", source_id: own-judgment, confidence: guess, values: {const: 2.9243, launch: 1.7044, loft: 0.5359, ball: 0.5626, attack: -3.4542}}
+driver_spin_axis: {unit: "1", source_id: own-judgment, confidence: guess, values: {const: -0.0013, side: -0.3684}}
+driver_spin_axis_club: {unit: "1", source_id: own-judgment, confidence: guess, values: {const: -0.0476, side: 0.4319, path: -1.3342}}
+driver_smash: {unit: "1", source_id: own-judgment, confidence: guess, values: {const: 0.3384, loft: 0.0620}}
+iron_dynamic_loft: {unit: "1", source_id: own-judgment, confidence: guess, values: {const: -0.0330, launch: 1.1872, loft: 0.1926}}
+iron_dynamic_loft_club: {unit: "1", source_id: own-judgment, confidence: guess, values: {const: -0.0393, launch: 1.3783, loft: 0.0630, attack: -0.3837}}
+iron_face_angle: {unit: "1", source_id: own-judgment, confidence: guess, values: {const: 0.0013, side: 1.0567}}
+iron_face_angle_club: {unit: "1", source_id: own-judgment, confidence: guess, values: {const: -0.0008, side: 1.3716, path: -0.3729}}
+iron_spin_rate: {unit: "1", source_id: own-judgment, confidence: guess, values: {const: 2.0860, launch: 2.1452, loft: 1.4299, ball: 0.7697}}
+iron_spin_rate_club: {unit: "1", source_id: own-judgment, confidence: guess, values: {const: 1.2866, launch: 4.4548, loft: 0.0017, ball: 0.9464, attack: -4.3597}}
+iron_spin_axis: {unit: "1", source_id: own-judgment, confidence: guess, values: {const: 0.0090, side: 0.5099}}
+iron_spin_axis_club: {unit: "1", source_id: own-judgment, confidence: guess, values: {const: -0.0098, side: 3.2960, path: -3.2988}}
+iron_smash: {unit: "1", source_id: own-judgment, confidence: guess, values: {const: 0.4081, loft: -0.2898}}

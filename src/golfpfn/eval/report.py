@@ -34,7 +34,9 @@ from golfpfn.eval.scores import (  # noqa: E402
 )
 from golfpfn.models.pfn.train import Trained  # noqa: E402
 from golfpfn.rng import make_generator  # noqa: E402
-from golfpfn.sim.measurement import MONITORS  # noqa: E402
+from golfpfn.sim.measurement import CHANNELS  # noqa: E402
+from golfpfn.sim.readings import device_names  # noqa: E402
+from golfpfn.tasks.encoding import decode_clubs, decode_context, unchanged  # noqa: E402
 from golfpfn.tasks.generator import SESSIONS  # noqa: E402
 from golfpfn.tasks.schema import TARGETS, TaskBatch  # noqa: E402
 from golfpfn.units import YARD  # noqa: E402
@@ -67,7 +69,7 @@ def strata(batch: TaskBatch, slot_names: list[str]) -> dict[str, torch.Tensor]:
         "18-25 shots": batch.context_mask.sum(-1) >= 18,
     }
     for m in sorted(set(batch.monitor.tolist())):
-        per_task[f"monitor {MONITORS[m]}"] = batch.monitor == m
+        per_task[f"device {device_names()[m]}"] = batch.monitor == m
     if batch.session is not None:
         for d in sorted(set(batch.session.tolist())):
             per_task[f"session: {SESSIONS[d]}"] = batch.session == d
@@ -78,10 +80,24 @@ def strata(batch: TaskBatch, slot_names: list[str]) -> dict[str, torch.Tensor]:
         for label, (lo, hi) in bands.items():
             per_task[label] = (h >= lo) & (h < hi)
         per_task["women"] = batch.female.bool()
-    changed = (batch.query != batch.query[:, :1]).any(-1)
+    seen = decode_context(batch.context)["mask"].any(1)  # (n, C): the session has the reading
+    for label, c_ in (("spin", "spin_rate"), ("carry", "carry"), ("attack angle", "attack_angle")):
+        has = seen[:, CHANNELS.index(c_)]
+        if has.any() and not has.all():
+            per_task |= {f"with {label}": has, f"without {label}": ~has}
+    changed = ~unchanged(batch.query)
+    q = decode_clubs(batch.query)
+    kinds = {
+        "same head, adjusted": q["same_head"] & changed,
+        "another head": ~q["same_head"],
+        "all changes known": q["change_known"].all(-1) & changed,
+        "some changes unknown": ~q["change_known"].all(-1),
+    }
     out = {"all candidates": torch.ones(n, c, dtype=torch.bool), "club A itself": ~changed,
            "changed candidates": changed}  # fmt: skip
     out |= {k: v[:, None].expand(n, c) for k, v in per_task.items()}
+    if kinds["another head"].any():
+        out |= {k: v for k, v in kinds.items() if v.any()}
     return out
 
 

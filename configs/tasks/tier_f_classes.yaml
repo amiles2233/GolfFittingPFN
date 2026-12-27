@@ -1,0 +1,7 @@
+# Tier F as Phases 4 to 7 had it: three monitor classes that report the same readings on every shot,
+# every spec known, no unexplained differences between clubs. To compare networks.
+name: F_classes
+flight: emulator
+mishits: true
+monitors: {camera: 0.4, radar: 0.3, ball_only: 0.3}
+population: full

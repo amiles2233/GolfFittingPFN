@@ -33,8 +33,7 @@ import torch
 from golfpfn.config import load_yaml
 from golfpfn.rng import make_generator
 from golfpfn.sim.club import ClubSpec
-from golfpfn.sim.measurement import MONITORS
-from golfpfn.tasks.encoding import encode_context, spec_features
+from golfpfn.tasks.encoding import encode_clubs, encode_context, spec_features
 from golfpfn.tasks.generator import MAX_FLEX, PERTURBED, Generator, tree_map2
 from golfpfn.tasks.schema import TaskBatch
 
@@ -124,14 +123,16 @@ def session(
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """One golfer's session under `design`: encoded context (k, features) and row mask (k,)."""
     slot, _, groups, shots = swings(gen, latent, query, design, probe_multiple, g)
-    specs = [spec_features(club, 1, slot).expand(n, -1) for club, n in groups]
+    rows = encode_clubs(
+        torch.cat([spec_features(club, 1, slot) for club, _ in groups]),
+        club=torch.arange(len(groups)),
+    )
+    clubs = torch.cat([row.expand(n, -1) for row, (_, n) in zip(rows, groups, strict=True)])
     far = torch.tensor(1.0, dtype=torch.float64)
     reference = gen.sim.catalogue[slot].with_(edge_low=-far, edge_high=far)
     readings = gen.sim.measure(shots, "camera", g, reference)
     k = sum(n for _, n in groups)
-    mask = readings.mask.expand(1, k, readings.values.shape[-1])
-    monitor = torch.tensor([MONITORS.index("camera")])
-    context = encode_context(torch.cat(specs)[None], monitor, readings.values, mask)
+    context = encode_context(clubs[None], readings.values, readings.state)
     return context[0], torch.ones(k, dtype=torch.bool)
 
 

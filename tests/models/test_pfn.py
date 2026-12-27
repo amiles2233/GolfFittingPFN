@@ -4,8 +4,9 @@ import pytest
 import torch
 
 from golfpfn.models.pfn.bars import Bars
-from golfpfn.models.pfn.train import FIELDS, loss_fn
-from golfpfn.models.pfn.transformer import PFN, PFNConfig
+from golfpfn.models.pfn.train import FIELDS, Trained, loss_fn
+from golfpfn.models.pfn.transformer import PFN, Featurizer, PFNConfig
+from golfpfn.tasks.encoding import decode_context
 
 
 @pytest.fixture(scope="module")
@@ -89,11 +90,13 @@ def test_randomized_pit_is_uniform_with_an_atom(atom_bars):
 
 
 def tiny_batch(n=3, k=12, c=4, q=5, seed=0):
+    from golfpfn.sim.measurement import CHANNELS
     from golfpfn.tasks.encoding import CONTEXT_FEATURES, QUERY_FEATURES
 
     g = torch.Generator().manual_seed(seed)
     context = torch.randn(n, k, len(CONTEXT_FEATURES), generator=g)
-    context[..., -14:] = (torch.rand(n, k, 14, generator=g) > 0.2).float()
+    flags = 3 * len(CHANNELS)
+    context[..., -flags:] = (torch.rand(n, k, flags, generator=g) > 0.7).float()
     mask = torch.ones(n, k, dtype=torch.bool)
     mask[0, 9:] = False
     query = torch.randn(n, c, len(QUERY_FEATURES), generator=g)
@@ -149,3 +152,49 @@ def test_a_tiny_model_learns_a_fixed_batch():
         opt.step()
     assert loss.item() < first - 0.3
     assert len(FIELDS) == 4
+
+
+def test_unknown_and_missing_inputs_reach_the_network_as_zeros(task_generator):
+    from golfpfn.tasks.encoding import CLUB_FEATURES, HIDEABLE, SPEC_FIELDS, decode_clubs
+
+    b = task_generator.shard(0)
+    f = Featurizer()
+    f.fit(b.context, b.context_mask, b.query)
+    x, q = f(b.context, b.context_mask, b.query)
+    s, h = len(SPEC_FIELDS), len(HIDEABLE)
+    d = decode_clubs(b.query)
+    assert (q[..., s - h : s][~d["known"]] == 0).all()
+    assert (q[..., s : s + h][~d["change_known"]] == 0).all()
+    assert (q[:, 0, s : s + h] == 0).all()  # club A differs from itself by nothing
+    mask = decode_context(b.context)["mask"]
+    c = len(CLUB_FEATURES)
+    values = x[..., c : c + mask.shape[-1]]
+    assert (values[~mask] == 0).all() and values[mask].abs().mean() == pytest.approx(0.75, abs=0.25)
+
+
+def test_networks_from_before_phase_8_still_run(classes_generator, tmp_path):
+    """Their inputs are rebuilt exactly: specs, monitor class, readings, and what is present."""
+    from golfpfn.models.pfn import layout1
+    from golfpfn.tasks.encoding import SPEC_FIELDS
+
+    b = classes_generator.shard(0)
+    table = layout1.reference_specs()
+    context, query = layout1.convert(b.context, b.context_mask, b.query, table)
+    d, s = decode_context(b.context), len(SPEC_FIELDS)
+    real = b.context_mask
+    assert torch.equal(query, b.query[..., :s]) and torch.equal(context[..., :s], d["spec"])
+    assert torch.equal(
+        context[..., s : s + 3].argmax(-1)[real], b.monitor[:, None].expand_as(real)[real]
+    )
+    assert torch.equal(context[..., s + 3 : s + 17], d["values"][..., :14])
+    assert torch.equal(context[..., s + 17 :] > 0, d["mask"][..., :14])
+
+    net = PFN(PFNConfig(d_model=32, layers=1, heads=4, ff=64, bins=16, layout=1)).eval()
+    Trained(net, [Bars.from_samples(b.targets[..., t], 16) for t in range(5)]).save(
+        tmp_path / "old.pt", {}
+    )
+    saved = torch.load(tmp_path / "old.pt", weights_only=False)
+    del saved["config"]["layout"]  # they did not record one
+    torch.save(saved, tmp_path / "old.pt")
+    trained = Trained.load(tmp_path / "old.pt")
+    assert trained.model.cfg.layout == 1 and trained.logits(b[:4]).isfinite().all()

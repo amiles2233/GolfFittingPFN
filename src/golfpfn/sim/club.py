@@ -9,6 +9,8 @@ from golfpfn.config import CONFIG_DIR, load_tables
 from golfpfn.units import INCH
 
 OUNCE = 0.028349523125  # kg
+_ZERO = torch.zeros((), dtype=torch.float64)
+EFFECTS = ("speed_log", "face", "loft", "strike_toe", "strike_high")
 
 
 @dataclass(frozen=True)
@@ -41,6 +43,12 @@ class ClubSpec:
     shaft_mass: torch.Tensor
     grip_mass: torch.Tensor
     shaft_flex: torch.Tensor  # ordinal steps: R = 0, S = 1, X = 2
+    # What the golfer does differently with this club that no spec explains (A-114).
+    effect_speed_log: torch.Tensor = _ZERO
+    effect_face: torch.Tensor = _ZERO
+    effect_loft: torch.Tensor = _ZERO
+    effect_strike_toe: torch.Tensor = _ZERO
+    effect_strike_high: torch.Tensor = _ZERO
 
     def with_(self, **changes: torch.Tensor | float) -> "ClubSpec":
         """A copy with some fields replaced, e.g. `spec.with_(loft=9 * DEG)`."""

@@ -8,8 +8,15 @@ from golfpfn.ingest.csv_mapping import Mapping, read_csv
 from golfpfn.ingest.schema import ClubRecord, Session, Shot
 from golfpfn.rng import make_generator
 from golfpfn.sim.club import load_catalogue
-from golfpfn.sim.measurement import CHANNELS, MONITORS
-from golfpfn.tasks.encoding import SPEC_FIELDS, decode_context
+from golfpfn.sim.measurement import CHANNELS, STATES
+from golfpfn.tasks.encoding import (
+    CLUB_FEATURES,
+    HIDEABLE,
+    MAX_CLUBS,
+    SPEC_FIELDS,
+    decode_clubs,
+    decode_context,
+)
 from golfpfn.units import DEG, MPH, RPM, YARD
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
@@ -63,34 +70,105 @@ def test_partial_specs_come_from_the_reference(catalogue):
 
 def test_session_encodes_like_the_generator(task_generator, catalogue):
     """Simulated context -> canonical Session -> encoding gives back the same rows."""
-    batch = task_generator.shard(0)[:40]
+    batch = task_generator.shard(0)[:60]
     slots = list(task_generator.experiment.slots)
     for i in range(batch.n):
         d = decode_context(batch.context[i])
         k = int(batch.context_mask[i].sum())
-        clubs, keys, shots = {}, {}, []
+        slot = slots[int(batch.slot[i])]
+        clubs, shots, order = {}, [], {}
         for row in range(k):
-            spec = tuple(d["spec"][row].tolist())
-            if spec not in keys:
-                keys[spec] = f"club{len(keys)}"
-                fields = dict(zip(SPEC_FIELDS, spec, strict=True))
-                fields.pop("is_driver")
-                fields.pop("number")
-                clubs[keys[spec]] = ClubRecord(slot=slots[int(batch.slot[i])], **fields)
+            number = int(d["club"][row])
+            if number not in order:
+                order[number] = len(order)
+                if number and d["same_head"][row]:
+                    changes = dict(zip(HIDEABLE, d["change"][row].tolist(), strict=True))
+                    clubs[f"club{number}"] = ClubRecord(slot=slot, like="club0", changes=changes)
+                else:
+                    given = {
+                        f: d["spec"][row, SPEC_FIELDS.index(f)].item()
+                        for j, f in enumerate(HIDEABLE)
+                        if d["known"][row, j]
+                    }
+                    clubs[f"club{number}"] = ClubRecord(slot=slot, **given)
             values = {
                 c: d["values"][row, j].item() for j, c in enumerate(CHANNELS) if d["mask"][row, j]
             }
-            shots.append(Shot(club=keys[spec], **values))
-        session = Session(
-            golfer_id=str(i),
-            session_id="sim",
-            monitor=MONITORS[int(batch.monitor[i])],
-            clubs=clubs,
-            shots=shots,
-        )
+            shots.append(Shot(club=f"club{number}", **values))
+        state = d["state"][:k].amax(0).tolist()
+        states = {c: STATES[v] for c, v in zip(CHANNELS, state, strict=True) if v}
+        session = Session(golfer_id=str(i), session_id="sim", clubs=clubs, shots=shots,
+                          states=states)  # fmt: skip
         context, rows = session.encode(catalogue, batch.context.shape[1])
+        want = batch.context[i].clone()
+        ids = slice(CLUB_FEATURES.index("club_0"), len(CLUB_FEATURES))
+        # A session numbers its clubs in the order they were hit; the generator shuffles.
+        number = torch.tensor([order[int(c)] for c in d["club"][:k]])
+        want[:k, ids] = torch.nn.functional.one_hot(number, MAX_CLUBS).double()
         assert torch.equal(rows, batch.context_mask[i])
-        assert torch.equal(context, batch.context[i])
+        torch.testing.assert_close(context, want, rtol=0, atol=1e-12)
+
+
+def test_unknown_specs_are_unknown_and_changes_are_known(catalogue):
+    clubs = {
+        "a": ClubRecord(slot="7i", loft=0.55),
+        "bent": ClubRecord(slot="7i", like="a", changes={"lie": 0.02}),
+        "other": ClubRecord(slot="7i", loft=0.50, lie=1.1),
+    }
+    shots = [Shot(club="a", ball_speed=45.0), Shot(club="other", ball_speed=46.0)]
+    s = Session(golfer_id="g", session_id="s", clubs=clubs, shots=shots)
+    rows = s.club_rows(catalogue, "a")
+    a, bent, other = (decode_clubs(rows[k]) for k in ("a", "bent", "other"))
+    loft, lie = HIDEABLE.index("loft"), HIDEABLE.index("lie")
+    assert a["known"].tolist() == [f == "loft" for f in HIDEABLE]
+    assert bent["same_head"] and bent["change_known"].all() and not bent["known"][lie]
+    assert bent["change"][lie].item() == pytest.approx(0.02)
+    assert not other["same_head"] and other["known"][lie] and not other["change_known"][lie]
+    assert other["change"][loft].item() == pytest.approx(-0.05)
+    assert [int(x["club"]) for x in (a, bent, other)] == [0, -1, 1]  # nobody hit "bent"
+
+
+def test_club_records_reject_what_they_cannot_mean():
+    with pytest.raises(ValueError, match="needs `like`"):
+        ClubRecord(slot="7i", changes={"lie": 0.02})
+    with pytest.raises(ValueError, match="unknown changes"):
+        ClubRecord(slot="7i", like="a", changes={"grip": 1.0})
+    with pytest.raises(ValueError, match="not specs of its own"):
+        ClubRecord(slot="7i", like="a", loft=0.5)
+
+
+def test_reading_states_come_from_the_monitor_unless_given(catalogue):
+    shot = Shot(club="a", ball_speed=45.0, carry=120.0, club_speed=33.0)
+    base = {"golfer_id": "g", "session_id": "s", "clubs": {"a": ClubRecord(slot="7i")},
+            "shots": [shot]}  # fmt: skip
+
+    def states(**kw) -> dict[str, str]:
+        row = Session(**base, **kw).reading_states()[0].tolist()
+        return {c: STATES[v] for c, v in zip(CHANNELS, row, strict=True) if v}
+
+    assert set(states().values()) == {"unknown"} and len(states()) == 3
+    assert states(monitor="ball_only_camera") == {
+        "ball_speed": "measured", "carry": "estimated", "club_speed": "estimated"
+    }  # fmt: skip
+    assert states(monitor="ball_only_camera", states={"carry": "measured"})["carry"] == "measured"
+    assert set(states(monitor="Brand New 3000").values()) == {"unknown"}
+
+
+def test_csv_zeros_can_mean_missing_and_summary_rows_are_skipped(tmp_path):
+    path = tmp_path / "x.csv"
+    path.write_text(
+        "Shot,Club,Speed,Attack\n1,Seven,100,0.0\n2,Seven,101,-3.0\nAverage,Seven,100.5,-1.5\n"
+    )
+    mapping = Mapping.model_validate({
+        "monitor": "square_home", "club_column": "Club",
+        "columns": {"Speed": {"field": "ball_speed", "unit": "mph"},
+                    "Attack": {"field": "attack_angle", "unit": "deg", "missing": ["0.0"]}},
+        "skip_rows_where": {"Shot": ["Average", "Deviation"]},
+        "clubs": {"Seven": {"slot": "7i"}, "Up": {"slot": "7i", "like": "Seven"}},
+    })  # fmt: skip
+    (s,) = read_csv(path, mapping)
+    assert [x.attack_angle for x in s.shots] == [None, pytest.approx(-3 * DEG)]
+    assert set(s.clubs) == {"Seven"}
 
 
 def test_crossover_pairs_every_club_with_every_other(catalogue):

@@ -11,7 +11,8 @@ Targets are the monitor's carry and lateral, not true outcomes. Three predictive
 
 Real shots number in the tens, so the same check is run on golfers simulated from the prior with
 the same clubs and shot counts. Where the real scores fall among theirs says whether they are
-surprising. One simulated golfer hits every group; each group has its own monitor offsets.
+surprising. One simulated golfer hits every group; each group has its own monitor offsets. They are
+read by the same device class, or, for any other device, by one that reports the same readings.
 
 This cannot say anything about choosing between clubs: no club was hit in two versions.
 """
@@ -29,9 +30,10 @@ from golfpfn.eval.scores import crps_bars, crps_samples, pit
 from golfpfn.ingest.schema import Session
 from golfpfn.models.pfn.train import Trained
 from golfpfn.sim.club import ClubSpec
-from golfpfn.sim.measurement import MONITORS
+from golfpfn.sim.measurement import CHANNELS, MONITORS
 from golfpfn.sim.pipeline import Simulator
-from golfpfn.tasks.encoding import SPEC_FIELDS, encode_context
+from golfpfn.sim.readings import device_names
+from golfpfn.tasks.encoding import CLUB_FEATURES, decode_context, encode_context
 from golfpfn.tasks.schema import TARGETS
 from golfpfn.units import YARD
 
@@ -107,11 +109,26 @@ def simulate(
     out = []
     for r in real:
         shots = sim.swing(people, r.slot, r.n, g, r.spec)
-        read = sim.measure(shots, r.monitor, g, r.spec)
-        spec = r.context[:1, :1, : len(SPEC_FIELDS)].expand(golfers, r.n, -1)
-        monitor = torch.full((golfers,), MONITORS.index(r.monitor))
-        mask = read.mask.expand(read.values.shape)
-        context = encode_context(spec, monitor, read.values, mask)
+        club = r.context[:1, :1, : len(CLUB_FEATURES)].expand(golfers, r.n, -1)
+        if r.monitor in MONITORS:
+            read = sim.measure(shots, r.monitor, g, r.spec)
+            state = read.state
+        else:
+            # Readings on any shot count as reported; shots that lack them lack them here too.
+            real_state = decode_context(r.context)["state"][0]
+            names = device_names()
+            index = names.index(r.monitor if r.monitor in names else "random")
+            devices = sim.readings.with_labels(
+                real_state.amax(0).expand(golfers, -1), torch.full((golfers,), index), g
+            )
+            loft = r.spec.loft.expand(golfers, r.n)
+            kind = "driver" if r.slot == "driver" else "iron"
+            read = sim.read(shots, devices, loft, kind, g)
+            state = real_state.expand(read.values.shape)
+            if not read.mask[..., [CHANNELS.index(t) for t in OUTCOMES]].all():
+                raise ValueError(f"{r.session} {r.club}: outcomes not simulated")
+            state = torch.where(read.mask, state, 0)
+        context = encode_context(club, read.values, state)
         outcomes = torch.stack([read[t] for t in OUTCOMES], -1)
         out.append(Group(r.session, r.club, r.slot, r.monitor, r.spec, context, outcomes))
     return out
@@ -151,7 +168,7 @@ def score(
     context = group.context[:, None].expand(-1, s, -1, -1).reshape(flat, n, -1)
     mask = masks[None].expand(golfers, -1, -1).reshape(flat, n)
     y = group.outcomes[:, None].expand(-1, s, -1, -1).reshape(flat, n, -1)
-    query = context[:, :1, : len(SPEC_FIELDS)]
+    query = context[:, :1, : len(CLUB_FEATURES)]
     logits = model.logits({"context": context, "context_mask": mask, "query": query})[:, 0]
 
     k = mask.sum(-1, keepdim=True).double()

@@ -1,18 +1,27 @@
 """The canonical session schema. Everything external enters through it, in SI units.
 
-A Session is one golfer on one monitor, with any number of clubs. Club specs may be partial: what
-is missing comes from the catalogue reference for the club's slot. Left-handed sessions are
-mirrored to right-handed on the way in, as the simulator assumes.
+A Session is one golfer on one monitor, with any number of clubs. Any monitor will do: a reading
+says how it was made if anyone knows (`Session.states`). Club specs may be partial: the network is
+told what is unknown, and the simulator takes the catalogue's. Left-handed sessions are mirrored to
+right-handed on the way in, as the simulator assumes.
 """
 
-from typing import Literal, Self
+from typing import Literal, NamedTuple, Self
 
 import torch
 from pydantic import BaseModel, ConfigDict, model_validator
 
 from golfpfn.sim.club import ClubSpec
-from golfpfn.sim.measurement import CHANNELS, MONITORS
-from golfpfn.tasks.encoding import SPEC_FIELDS, club_number, encode_context
+from golfpfn.sim.measurement import CHANNELS, STATES
+from golfpfn.sim.readings import default_states
+from golfpfn.tasks.encoding import (
+    CONTEXT_FEATURES,
+    HIDEABLE,
+    SPEC_FIELDS,
+    club_number,
+    encode_clubs,
+    encode_context,
+)
 
 OUTCOMES = ("total", "total_lateral")  # measured where the ball stopped, when a monitor reports it
 FIELDS = (*CHANNELS, *OUTCOMES)
@@ -25,7 +34,7 @@ class _Strict(BaseModel):
 
 
 class ClubRecord(_Strict):
-    """A club as fitted. SI units; None means the reference value for the slot."""
+    """A club as fitted. SI units; None means unknown, unless the club is `like` another."""
 
     slot: str  # catalogue slot: driver, 4i ... 9i
     loft: float | None = None
@@ -36,12 +45,57 @@ class ClubRecord(_Strict):
     shaft_flex: float | None = None
     face_address: float | None = None  # rad, right of target positive
     cg_toe: float | None = None  # m toward the toe from the face centre
+    # The same head as another club of the session (its label), adjusted: `changes` lists what was
+    # changed and by how much, and everything else is taken to be equal, known or not.
+    like: str | None = None
+    changes: dict[str, float] = {}
+
+    @model_validator(mode="after")
+    def _changes_apply(self) -> Self:
+        if self.changes and self.like is None:
+            raise ValueError("`changes` needs `like`, the club they are changes to")
+        if unknown := set(self.changes) - set(HIDEABLE):
+            raise ValueError(f"unknown changes {sorted(unknown)}; known: {HIDEABLE}")
+        if self.like is not None and self.given():
+            raise ValueError("a club `like` another takes `changes`, not specs of its own")
+        return self
+
+    def given(self) -> dict[str, float]:
+        return {k: v for k in HIDEABLE if (v := getattr(self, k)) is not None}
 
     def resolve(self, catalogue: dict[str, ClubSpec]) -> ClubSpec:
         if self.slot not in catalogue:
             raise ValueError(f"unknown slot {self.slot!r}; known: {sorted(catalogue)}")
-        given = {k: v for k, v in self.model_dump(exclude={"slot"}).items() if v is not None}
-        return catalogue[self.slot].with_(**given)
+        if self.like is not None:
+            raise ValueError("a club `like` another needs its session (resolve_clubs)")
+        return catalogue[self.slot].with_(**self.given())
+
+
+class ResolvedClub(NamedTuple):
+    spec: ClubSpec  # unknown specs are the catalogue's
+    known: list[bool]  # per HIDEABLE
+    head: str  # label of the club this one is an adjustment of, or its own
+
+
+def resolve_clubs(
+    clubs: dict[str, ClubRecord], catalogue: dict[str, ClubSpec]
+) -> dict[str, ResolvedClub]:
+    """Every club, with `like` followed to the head it goes back to."""
+
+    def resolve(label: str, seen: tuple[str, ...] = ()) -> ResolvedClub:
+        record = clubs[label]
+        if record.like is None:
+            known = [getattr(record, f) is not None for f in HIDEABLE]
+            return ResolvedClub(record.resolve(catalogue), known, label)
+        if record.like not in clubs or record.like in (*seen, label):
+            raise ValueError(f"{label!r} is like {record.like!r}, which is not another club here")
+        base = resolve(record.like, (*seen, label))
+        if clubs[base.head].slot != record.slot:
+            raise ValueError(f"{label!r} is like a club of another slot")
+        changed = {k: getattr(base.spec, k) + v for k, v in record.changes.items()}
+        return base._replace(spec=base.spec.with_(**changed))
+
+    return {k: resolve(k) for k in clubs}
 
 
 class Shot(_Strict):
@@ -60,6 +114,7 @@ class Shot(_Strict):
     dynamic_loft: float | None = None
     strike_toe: float | None = None
     strike_high: float | None = None
+    apex: float | None = None
     total: float | None = None
     total_lateral: float | None = None
     partial: bool = False  # a deliberate half or three-quarter swing, not a mishit
@@ -68,7 +123,9 @@ class Shot(_Strict):
 class Session(_Strict):
     golfer_id: str
     session_id: str
-    monitor: Literal["camera", "radar", "ball_only"]
+    monitor: str = "unknown"  # a name from configs/monitors/profiles.yaml gives default states
+    # How readings were made, per channel: measured, estimated or unknown. Overrides the monitor's.
+    states: dict[str, Literal["measured", "estimated", "unknown"]] = {}
     handedness: Literal["R", "L"] = "R"
     clubs: dict[str, ClubRecord]
     shots: list[Shot]
@@ -80,6 +137,8 @@ class Session(_Strict):
         unknown = {s.club for s in self.shots} - self.clubs.keys()
         if unknown:
             raise ValueError(f"shots with clubs not in the session: {sorted(unknown)}")
+        if unknown := self.states.keys() - set(CHANNELS):
+            raise ValueError(f"states for unknown readings: {sorted(unknown)}")
         return self
 
     def right_handed(self) -> "Session":
@@ -107,33 +166,55 @@ class Session(_Strict):
         )
         return values.reshape(-1, len(fields)), mask.reshape(-1, len(fields))
 
+    def reading_states(self) -> torch.Tensor:
+        """(shots, CHANNELS): index into STATES, 0 where a shot lacks the reading."""
+        by_channel = default_states(self.monitor) | self.states
+        state = torch.tensor([STATES.index(by_channel.get(c, "unknown")) for c in CHANNELS])
+        return torch.where(self.values()[1], state, 0)
+
     def spec_rows(self, catalogue: dict[str, ClubSpec]) -> torch.Tensor:
-        """(shots, SPEC_FIELDS): the club spec behind each shot."""
-        specs = {k: c.resolve(catalogue) for k, c in self.clubs.items()}
+        """(shots, SPEC_FIELDS): the club spec behind each shot, the catalogue's where unknown."""
+        specs = self._specs(resolve_clubs(self.clubs, catalogue))
+        labels = list(self.clubs)
+        return specs[[labels.index(s.club) for s in self.shots]].reshape(-1, len(SPEC_FIELDS))
+
+    def _specs(self, resolved: dict[str, ResolvedClub]) -> torch.Tensor:
         rows = [
-            [club_number(self.clubs[s.club].slot)]
-            + [float(getattr(specs[s.club], f)) for f in SPEC_FIELDS[1:]]
-            for s in self.shots
+            [club_number(self.clubs[k].slot)] + [float(getattr(r.spec, f)) for f in SPEC_FIELDS[1:]]
+            for k, r in resolved.items()
         ]
-        return torch.tensor(rows, dtype=torch.float64).reshape(-1, len(SPEC_FIELDS))
+        return torch.tensor(rows, dtype=torch.float64)
+
+    def club_rows(self, catalogue: dict[str, ClubSpec], current: str) -> dict[str, torch.Tensor]:
+        """Each club's input columns, with `current` as club A. Clubs are numbered in the order they
+        were hit; those nobody hit (candidates) have no number."""
+        labels = [current, *(k for k in self.clubs if k != current)]
+        resolved = resolve_clubs(self.clubs, catalogue)
+        specs = self._specs({k: resolved[k] for k in labels})
+        hit = [k for k in dict.fromkeys(s.club for s in self.shots) if k != current]
+        number = [0] + [hit.index(k) + 1 if k in hit else -1 for k in labels[1:]]
+        rows = encode_clubs(
+            specs,
+            torch.tensor([resolved[k].known for k in labels]),
+            torch.tensor([resolved[k].head == resolved[current].head for k in labels]),
+            torch.tensor(number),
+        )
+        return dict(zip(labels, rows, strict=True))
 
     def encode(
-        self, catalogue: dict[str, ClubSpec], max_shots: int
+        self, catalogue: dict[str, ClubSpec], max_shots: int, current: str | None = None
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Context rows padded to max_shots, as the task generator builds them, and the row mask.
 
-        Takes the first max_shots full swings.
+        Takes the first max_shots full swings. Club A is `current`, by default the first club hit.
         """
         full = self.full_swings()
-        n = min(len(full.shots), max_shots)
-        values, mask = full.values()
-        spec = full.spec_rows(catalogue)
-        monitor = torch.tensor(MONITORS.index(self.monitor))
-        padded_values = torch.zeros(max_shots, len(CHANNELS), dtype=torch.float64)
-        padded_mask = torch.zeros(max_shots, len(CHANNELS), dtype=torch.bool)
-        padded_spec = torch.zeros(max_shots, len(SPEC_FIELDS), dtype=torch.float64)
-        padded_values[:n], padded_mask[:n], padded_spec[:n] = values[:n], mask[:n], spec[:n]
-        if n < max_shots:
-            padded_spec[n:] = spec[0] if n else 0.0
-        rows = torch.arange(max_shots) < n
-        return encode_context(padded_spec, monitor, padded_values, padded_mask), rows
+        shots = full.shots[:max_shots]
+        rows = torch.zeros(max_shots, len(CONTEXT_FEATURES), dtype=torch.float64)
+        n = len(shots)
+        if n:
+            full = full.model_copy(update={"shots": shots})
+            clubs = full.club_rows(catalogue, current or shots[0].club)
+            club = torch.stack([clubs[s.club] for s in shots])
+            rows[:n] = encode_context(club, full.values()[0], full.reading_states())
+        return rows, torch.arange(max_shots) < n

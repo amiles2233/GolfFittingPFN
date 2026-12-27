@@ -1,7 +1,8 @@
 """Delivery: golfer + club -> club state at impact, shot by shot.
 
 The golfer's mean delivery is defined with the reference club for the slot. A candidate club moves
-it through that golfer's adaptation coefficients times (candidate spec - reference spec), then
+it through that golfer's adaptation coefficients times (candidate spec - reference spec), plus what
+no spec explains (`ClubSpec.effect_*`), then
 shot-to-shot noise is added.
 """
 
@@ -46,11 +47,14 @@ def mean_delivery(
     d_cg_toe = club.cg_toe - reference.cg_toe
 
     delivery = Delivery(
-        club_speed=speed
-        + a["speed_per_length"] * d_length
-        + a["speed_per_head_mass"] * d_head
-        + a["speed_per_shaft_mass"] * d_shaft
-        + a["speed_per_flex"] * d_flex,
+        club_speed=(
+            speed
+            + a["speed_per_length"] * d_length
+            + a["speed_per_head_mass"] * d_head
+            + a["speed_per_shaft_mass"] * d_shaft
+            + a["speed_per_flex"] * d_flex
+        )
+        * torch.exp(club.effect_speed_log),
         attack_angle=attack
         + a["attack_per_length"] * d_length
         + a["attack_per_shaft_mass"] * d_shaft,
@@ -59,15 +63,21 @@ def mean_delivery(
         + a["loft_passthrough"] * d_loft
         + a["loft_per_head_mass"] * d_head
         + a["loft_per_shaft_mass"] * d_shaft
-        + a["loft_per_flex"] * d_flex,
+        + a["loft_per_flex"] * d_flex
+        + club.effect_loft,
         face_angle=base(golfers.face)
         + a["face_per_length"] * d_length
         + a["face_per_head_mass"] * d_head
         + a["face_per_flex"] * d_flex
         + a["face_passthrough"] * d_face
-        + a["face_per_cg_toe"] * d_cg_toe,
-        strike_toe=base(golfers.strike_toe) + a["strike_toe_per_length"] * d_length,
-        strike_high=base(golfers.strike_high) + a["strike_high_per_length"] * d_length,
+        + a["face_per_cg_toe"] * d_cg_toe
+        + club.effect_face,
+        strike_toe=base(golfers.strike_toe)
+        + a["strike_toe_per_length"] * d_length
+        + club.effect_strike_toe,
+        strike_high=base(golfers.strike_high)
+        + a["strike_high_per_length"] * d_length
+        + club.effect_strike_high,
         lie_error=golfers.lie_error + d_lie + a["lie_per_length"] * d_length,
     )
     log_spread = (

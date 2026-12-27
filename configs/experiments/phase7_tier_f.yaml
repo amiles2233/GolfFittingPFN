@@ -1,7 +1,8 @@
 # Phase 7: held-out evaluation tasks for the Phase 7 PFN on tier_f, with each candidate's true expected
 # strokes gained from 4096 shots. Task settings as phase7_tier_f_train; a new seed. Prior shifts:
 # scripts/generate_tasks.py --shift <name>.
-tier: tier_f
+# `tier_f_classes` is what `tier_f` was until Phase 8.
+tier: tier_f_classes
 seed: 20261230
 tasks_per_shard: 64
 shards: 64

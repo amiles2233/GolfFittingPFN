@@ -1,13 +1,21 @@
 """Shared feature layout for simulated tasks and real sessions.
 
-Everything stays in SI here; standardization belongs to the model (Phase 4). Missing readings are
-zero with their mask bit off.
+Everything stays in SI here; standardization belongs to the model. A context row is a shot: the
+club that hit it, then its readings and the state of each (missing, measured, estimated, or of
+unknown origin). A query row is a club alone, in the same columns.
+
+A club is described by its specs, and by how they differ from club A's, the current club. Either
+may be unknown: nobody weighs a head, but a fitter who adds 4 g to it knows the change exactly. What
+is unknown is zero with its flag off. `same_head` marks club A itself and club A adjusted, whose
+changes are all known; any other club can differ from A in ways no spec shows (A-114). `club_*` says
+which club of the session it is, so shots and questions about the same club can be matched: club_0
+is club A, and a queried club that was not hit has none.
 """
 
 import torch
 
 from golfpfn.sim.club import ClubSpec
-from golfpfn.sim.measurement import CHANNELS, MONITORS
+from golfpfn.sim.measurement import CHANNELS, STATES
 
 # `number` is the club's number (1 for the driver, 4 to 9 for irons): a fitter knows which club a
 # golfer is hitting, and the model needs it to tell a strong 7-iron from a weak 6-iron.
@@ -23,13 +31,22 @@ SPEC_FIELDS = (
     "face_address",
     "cg_toe",
 )
-CONTEXT_FEATURES = (
+HIDEABLE = SPEC_FIELDS[2:]
+MAX_CLUBS = 6  # in one session, club A included
+CLUB_FEATURES = (
     *(f"spec_{f}" for f in SPEC_FIELDS),
-    *(f"monitor_{m}" for m in MONITORS),
-    *(f"value_{c}" for c in CHANNELS),
-    *(f"observed_{c}" for c in CHANNELS),
+    *(f"change_{f}" for f in HIDEABLE),
+    *(f"known_{f}" for f in HIDEABLE),
+    *(f"change_known_{f}" for f in HIDEABLE),
+    "same_head",
+    *(f"club_{i}" for i in range(MAX_CLUBS)),
 )
-QUERY_FEATURES = tuple(f"spec_{f}" for f in SPEC_FIELDS)
+CONTEXT_FEATURES = (
+    *CLUB_FEATURES,
+    *(f"value_{c}" for c in CHANNELS),
+    *(f"{s}_{c}" for s in STATES[1:] for c in CHANNELS),
+)
+QUERY_FEATURES = CLUB_FEATURES
 
 
 def club_number(slot: str) -> float:
@@ -44,23 +61,81 @@ def spec_features(club: ClubSpec, n: int, slot: str) -> torch.Tensor:
     return torch.stack([number, *rest], dim=-1).double()
 
 
-def encode_context(
-    spec: torch.Tensor, monitor: torch.Tensor, values: torch.Tensor, mask: torch.Tensor
+def encode_clubs(
+    spec: torch.Tensor,
+    known: torch.Tensor | None = None,
+    same_head: torch.Tensor | None = None,
+    club: torch.Tensor | None = None,
 ) -> torch.Tensor:
-    """Context rows: spec (..., k, len(SPEC_FIELDS)), monitor index (...,), readings and mask
-    (..., k, len(CHANNELS))."""
-    one_hot = torch.nn.functional.one_hot(monitor.long(), len(MONITORS)).double()
-    one_hot = one_hot[..., None, :].expand(*values.shape[:-1], len(MONITORS))
-    clean = torch.where(mask, values, torch.zeros_like(values))
-    return torch.cat([spec, one_hot, clean, mask.double()], dim=-1)
+    """Rows (..., J, CLUB_FEATURES) for J clubs of which the first is club A.
+
+    `spec` (..., J, SPEC_FIELDS) is the truth; `known` (..., J, HIDEABLE) says which specs anyone
+    knows and `same_head` (..., J) which clubs are club A adjusted (default: everything known).
+    `club` (..., J) is the club's number in the session, -1 for one nobody hit.
+    """
+    shape = spec.shape[:-1]
+    if known is None:
+        known = torch.ones(*shape, len(HIDEABLE), dtype=torch.bool)
+    if same_head is None:
+        same_head = torch.ones(shape, dtype=torch.bool)
+    if club is None:
+        club = torch.full(shape, -1)
+        club[..., 0] = 0
+    if (club >= MAX_CLUBS).any():
+        raise ValueError(f"at most {MAX_CLUBS} clubs in a session")
+    same_head = same_head.clone()
+    same_head[..., 0] = True
+    known_a = known[..., :1, :]
+    known = torch.where(same_head[..., None], known_a, known)
+    change_known = same_head[..., None] | (known & known_a)
+    first = len(SPEC_FIELDS) - len(HIDEABLE)
+    change = spec[..., first:] - spec[..., :1, first:]
+    which = torch.nn.functional.one_hot(club.clamp(min=0), MAX_CLUBS) * (club >= 0)[..., None]
+    return torch.cat([
+        spec[..., :first],
+        torch.where(known, spec[..., first:], 0.0),
+        torch.where(change_known, change, 0.0),
+        known.double(), change_known.double(), same_head[..., None].double(), which.double(),
+    ], -1).double()  # fmt: skip
+
+
+def encode_context(clubs: torch.Tensor, values: torch.Tensor, state: torch.Tensor) -> torch.Tensor:
+    """Context rows: club rows (..., k, CLUB_FEATURES), readings and states (..., k, CHANNELS)."""
+    present = state > 0
+    clean = torch.where(present, values, torch.zeros_like(values))
+    states = [(state == i).double() for i in range(1, len(STATES))]
+    return torch.cat([clubs, clean, *states], dim=-1)
+
+
+def decode_clubs(rows: torch.Tensor) -> dict[str, torch.Tensor]:
+    """Inverse of encode_clubs. `club` is -1 for a club nobody hit."""
+    sizes = [len(SPEC_FIELDS), *[len(HIDEABLE)] * 3, 1, MAX_CLUBS]
+    spec, change, known, change_known, same, which = rows[..., : sum(sizes)].split(sizes, -1)
+    return {
+        "spec": spec,
+        "change": change,
+        "known": known > 0.5,
+        "change_known": change_known > 0.5,
+        "same_head": same[..., 0] > 0.5,
+        "club": torch.where(which.sum(-1) > 0.5, which.argmax(-1), -1),
+    }
 
 
 def decode_context(context: torch.Tensor) -> dict[str, torch.Tensor]:
-    """Inverse of encode_context: spec, monitor index, values and mask."""
-    s, m, c = len(SPEC_FIELDS), len(MONITORS), len(CHANNELS)
-    return {
-        "spec": context[..., :s],
-        "monitor": context[..., s : s + m].argmax(-1),
-        "values": context[..., s + m : s + m + c],
-        "mask": context[..., s + m + c :] > 0.5,
-    }
+    """The clubs (decode_clubs), and readings: values, state and mask (present)."""
+    if context.shape[-1] != len(CONTEXT_FEATURES):
+        raise ValueError(
+            f"{context.shape[-1]} context columns, expected {len(CONTEXT_FEATURES)}: these tasks "
+            "are from an older input layout; generate them again"
+        )
+    c, start = len(CHANNELS), len(CLUB_FEATURES)
+    values = context[..., start : start + c]
+    flags = context[..., start + c :].unflatten(-1, (len(STATES) - 1, c)) > 0.5
+    state = sum(flags[..., i, :].long() * (i + 1) for i in range(len(STATES) - 1))
+    return decode_clubs(context) | {"values": values, "state": state, "mask": state > 0}
+
+
+def unchanged(query: torch.Tensor) -> torch.Tensor:
+    """(..., c) bool: the queried club is club A, or has the same head and no change."""
+    q = decode_clubs(query)
+    return (q["club"] == 0) | (q["same_head"] & (q["change"] == 0).all(-1))
