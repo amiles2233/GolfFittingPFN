@@ -824,7 +824,12 @@ Logged 2026-12-26. Steps 1 to 7 are done the same day; the training run (8) has 
    name the tier `tier_f_classes`, which is what `tier_f` was. The emulator gives peak height too (99%
    within 0.12 yd).
 7. *Before the run. Done.* Marks: `configs/experiments/phase8_marks.yaml`, judged by `scripts/phase8_gate.py`.
-8. *Train.* Tier F took 4.3 h for 100,000 steps. Tier S and its no-context baseline are separate runs.
+   Rehearsed twice on networks given 4% of the training (4,000 steps). The first held only 65% of carries on
+   ball speed with carry alone, because training always gave a launch angle; with launch angle sometimes
+   missing, the second holds 80%, and 77 to 82% over all three unseen mixes and three outcomes. That mix prompted
+   the fix, so it is a weaker test now. Choice on the Phase 7 tasks was 39% of the best gain against Phase 7's
+   49%, so that mark is still open.
+8. *Train.* Tier F took 4.3 h for 100,000 steps in Phase 7; the rehearsals ran at a rate of 5.7 h. Tier S and its no-context baseline are separate runs.
 9. *After.* The Phase 8 gate, the Tier S gate against a new reference posterior, the advice calibration
    (`fit_advice.py configs/experiments/phase8_advice.yaml --write`), then
    CaddieSet and the owner's sessions, which stay tests only. Phase 6's tables are already out of date.
