@@ -3,8 +3,10 @@
     uv run python scripts/calibrate_physics.py            # print
     uv run python scripts/calibrate_physics.py --write    # also update the configs
 
-Aerodynamics: three extension terms (configs/physics/aero.yaml), fitted to carry, apex and landing
-angle of the twelve PGA rows of the TrackMan tour table. Holdout: the eleven LPGA rows.
+Aerodynamics: five extension terms (configs/physics/aero.yaml), fitted to carry, apex and landing
+angle of the twelve PGA rows of the TrackMan tour table, and to the mean carry of 33 amateurs and
+professionals with eight clubs, by sex (benchmarks/shanghai_tune.yaml). Holdout: the eleven LPGA
+rows.
 
 Impact: a normal and a tangential restitution per head type, and for irons the change in
 tangential restitution with obliquity (configs/physics/impact.yaml), fitted to the PGA driver,
@@ -37,8 +39,8 @@ from golfpfn.sim.golfer import Population
 from golfpfn.sim.impact import Delivery, ImpactParams, Launch, impact
 from golfpfn.units import DEG, MPH, RPM, YARD
 
-AERO = ("cd_ext", "cl_ext", "cd_re_ext")
-AERO_PRIOR_SD = np.array([1.0, 1.0, 0.05])
+AERO = ("cd_ext", "cl_ext", "cd_re_ext", "cd_0_ext", "cl_0_ext")
+AERO_PRIOR_SD = np.array([1.0, 1.0, 0.05, 0.02, 0.03])
 IMPACT = (
     "cor_driver",
     "cor_iron",
@@ -71,7 +73,9 @@ def launch_from_table(rows: dict[str, dict[str, float]], names: list[str]) -> La
     )
 
 
-def fit_aero(tour: dict[str, dict[str, float]], params: FlightParams) -> dict[str, float]:
+def fit_aero(
+    tour: dict[str, dict[str, float]], shanghai: dict[str, dict[str, float]], params: FlightParams
+) -> dict[str, float]:
     names = {t: [n for n in tour["carry"] if n.startswith(t)] for t in ("pga", "lpga")}
 
     def errors(theta: np.ndarray, t: str) -> np.ndarray:
@@ -85,14 +89,24 @@ def fit_aero(tour: dict[str, dict[str, float]], params: FlightParams) -> dict[st
             ]
         )
 
+    clubs = list(shanghai["carry"])
+
+    def shanghai_errors(theta: np.ndarray) -> np.ndarray:
+        """Carry, yd. Apex and landing angle are not published."""
+        p = replace(params, aero=params.aero | dict(zip(AERO, theta, strict=True)))
+        f = fly(launch_from_table(shanghai, clubs), p)
+        return (f.carry.numpy() - [shanghai["carry"][n] for n in clubs]) / YARD
+
     scale = np.array([3.0, 2.0, 2.0])[:, None]
     fit = least_squares(
-        lambda q: np.r_[(errors(q, "pga") / scale).ravel(), q / AERO_PRIOR_SD],
-        np.zeros(3),
+        lambda q: np.r_[
+            (errors(q, "pga") / scale).ravel(), shanghai_errors(q) / 3.0, q / AERO_PRIOR_SD
+        ],
+        np.zeros(len(AERO)),
         diff_step=1e-3,
         x_scale=AERO_PRIOR_SD,
     )
-    for label, theta in (("before", np.zeros(3)), ("after", fit.x)):
+    for label, theta in (("before", np.zeros(len(AERO))), ("after", fit.x)):
         for t, role in (("pga", "fit"), ("lpga", "holdout")):
             e = errors(theta, t)
             rms = np.sqrt((e**2).mean(1))
@@ -101,6 +115,10 @@ def fit_aero(tour: dict[str, dict[str, float]], params: FlightParams) -> dict[st
                 f"apex {rms[1]:3.1f} yd, landing {rms[2]:3.1f} deg | "
                 f"driver carry {e[0][0]:+.0f}, 7i carry {e[0][names[t].index(f'{t}_7i')]:+.0f}"
             )
+        e = shanghai_errors(theta)
+        gaps = [e[clubs.index(f"{s}_5i")] - e[clubs.index(f"{s}_9i")] for s in "mf"]
+        print(f"aero {label:6s} 33 golfers (fit) rms: carry {np.sqrt((e**2).mean()):4.1f} yd | "
+              f"5i to 9i gap {gaps[0]:+.1f} men, {gaps[1]:+.1f} women")  # fmt: skip
     return dict(zip(AERO, (float(round(x, 4)) for x in fit.x), strict=True))
 
 
@@ -392,7 +410,10 @@ def main() -> None:
         k: t.si
         for k, t in load_tables(CONFIG_DIR / "benchmarks" / "trackman_tour_2023.yaml").items()
     }
-    aero = fit_aero(tour, FlightParams.load())
+    shanghai = {
+        k: t.si for k, t in load_tables(CONFIG_DIR / "benchmarks" / "shanghai_tune.yaml").items()
+    }
+    aero = fit_aero(tour, shanghai, FlightParams.load())
     print("aero:", aero)
     constants, driver_heights, iron_heights, per_static, nuisance = ImpactFit().run()
     if args.write:

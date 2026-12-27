@@ -8,10 +8,11 @@ mean smash factor of the men's 6-iron groups. The strike heights beyond which a 
 (`fat_height`) or topped (`edge_low`) are set by hand, because they trade off against the unstated
 origin of the report's strike heights. The report gives no mishit rates.
 
-Turf: the three constants of the bounce model, fitted to the mean run of the men's drivers and
-6-irons and of the average PGA drive.
+Turf: how far the turf tilts under a bounce (level and growth with angle), fitted to the mean run
+of the men's drivers and 6-irons and of the average PGA drive.
 
-Holdout: all women's groups, and everyone's spread of total distance.
+Holdout: all women's groups, everyone's spread of total distance, and the USGA's measured run
+against landing angle (configs/benchmarks/usga_run.yaml).
 
 Run after calibrate_population.py and calibrate_physics.py. Fat shots also lower the average ball
 speed that calibrate_physics.py explains, so repeat until they settle; three rounds are enough.
@@ -30,19 +31,20 @@ from golfpfn.config import CONFIG_DIR, load_tables
 from golfpfn.rng import make_generator
 from golfpfn.sim.flight import FlightParams, bounce_and_roll, fly
 from golfpfn.sim.pipeline import Shots, Simulator
-from golfpfn.units import DEG, YARD
+from golfpfn.units import DEG, RPM, YARD
 
 FILES = {"driver": "driver", "6i": "6iron"}
-TURF = ("crater_angle", "crater_exponent", "rolling_resistance")
+TURF = ("crater_angle", "crater_exponent")
 MM = 1e-3
+RUN_LINES = {"usga_2019": (12, 16, 20, 24, 28, 32, 36), "tour": (32, 36, 39, 42, 45)}
 PGA_DRIVE_RUN = 18.0  # yd: 299.9 total (golfmonthly-2024-driving) less 282 carry (TrackMan)
 
 
 class OutcomeFit:
     # Prior centres and sds. Log speed lost per mm of a fat strike.
     fat_start, fat_sd = 0.1, 0.1
-    # Turf: Penner's crater as remembered, and an ordinary fairway.
-    turf_start, turf_sd = np.array([15.4, 1.0, 0.3]), np.array([5.0, 0.7, 0.4])
+    # Turf: Penner's crater.
+    turf_start, turf_sd = np.array([15.4, 1.0]), np.array([5.0, 0.7])
 
     def __init__(self) -> None:
         self.sim = Simulator.load()
@@ -104,7 +106,7 @@ class OutcomeFit:
 
     def run(self, theta: np.ndarray, flight) -> torch.Tensor:
         """Run along the landing direction, yd. `flight` holds landing speed, angle and spin."""
-        values = dict(zip(TURF, (theta[0] * DEG, theta[1], theta[2]), strict=True))
+        values = dict(zip(TURF, (theta[0] * DEG, theta[1]), strict=True))
         params = replace(self.sim.flight_params, ground=self.sim.flight_params.ground | values)
         return bounce_and_roll(*flight, params) / YARD
 
@@ -126,10 +128,24 @@ class OutcomeFit:
             residuals,
             self.turf_start,
             x_scale=self.turf_sd,
-            bounds=([0.0, 0.2, 0.05], [60.0, 4.0, 3.0]),
+            bounds=([0.0, 0.2], [60.0, 4.0]),
             diff_step=0.01,
         )
         return fit.x
+
+    def run_line(
+        self, theta: np.ndarray, name: str, angles: tuple[float, ...]
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Run, yd, modelled and on the USGA's published line, at landing angles in degrees."""
+        table = load_tables(CONFIG_DIR / "benchmarks" / "usga_run.yaml")
+        slope, intercept = (table[k].si[name] for k in ("slope", "intercept"))
+        angle = torch.tensor(angles, dtype=torch.float64) * DEG
+        speed, _, spin = self.pga_landing
+        if name == "usga_2019":
+            speed, spin = torch.full((1,), 82.5 * 0.3048), torch.full((1,), 1800 * RPM)
+        n = len(angles)
+        run = self.run(theta, (speed.double().expand(n), angle, spin.double().expand(n)))
+        return run.numpy(), ((intercept + slope * angle) / YARD).numpy()
 
     @property
     def pga_landing(self) -> tuple[torch.Tensor, ...]:
@@ -169,6 +185,12 @@ def main() -> None:
             )
             print(f"  {role:15s}{slot:8s}{cells}")
     print(f"  PGA drive {fit.run(theta, fit.pga_landing).item():.0f} / {PGA_DRIVE_RUN:.0f}")
+    for name, angles in RUN_LINES.items():
+        run, line = fit.run_line(theta, name, angles)
+        cells = "  ".join(
+            f"{a:.0f} deg {m:.0f} / {p:.0f}" for a, m, p in zip(angles, run, line, strict=True)
+        )
+        print(f"  {name}, holdout: {cells}, rms {np.sqrt(((run - line) ** 2).mean()):.1f}")
     print("fitted:", dict(zip(TURF, map(float, theta), strict=True)))
 
     if args.write:

@@ -51,6 +51,7 @@ rigorous about assumptions.
 
 - `docs/design.md`: locked decisions, modelling assumptions, tier definitions, phase plan.
 - `docs/assumptions.md`, `docs/sources.md`: the assumption ledger and bibliography.
+- `docs/monitors.md`: what real launch monitors report, and how their exports write it.
 - `configs/`: priors, physics, monitors, utility, model, experiments.
 - `src/golfpfn/`: `sim/`, `utility/`, `tasks/`, `models/`, `eval/`, `ingest/`.
 
@@ -60,8 +61,9 @@ Phases 1 (simulator), 2 (strokes gained, flight emulator, task generator, ingest
 (PyMC reference posterior on Tier S), 4 (the PFN on Tier S and Tier F), 5 (evaluation), 6
 (TabPFN comparison) and 7 (multi-club sessions, driver face angle and CG options, PFN retrained)
 are complete. The prior has since been corrected for iron spread ("Iron spread" in
-`docs/design.md`); the PFN predates that and was not retrained. Next steps are in "Future work"
-in `docs/design.md`, after go-ahead. See the phase table and "Known gaps" there too.
+`docs/design.md`); the flight model has been refitted and the
+bounce model corrected ("Flight refit" there); the PFN predates all three and was not retrained. Next steps are in "Next retrain:
+checklist" and "Future work" in `docs/design.md`, after go-ahead. See the phase table and "Known gaps" there too.
 `scripts/calibrate_population.py --write`, `scripts/calibrate_physics.py --write`, then
 `scripts/calibrate_outcomes.py --write`, repeated until they settle, refit the calibrated
 constants. After any change to `configs/physics/{aero,ball,environment,ground}.yaml`, rerun
@@ -74,7 +76,8 @@ experiment's tasks; `scripts/train_pfn.py` trains a PFN from an experiment's `tr
 (Phase 5 writes one report per evaluation set to `runs/phase5_gate/`). `scripts/session_size.py` runs the session-size study
 (the exact Tier S posterior on each session design; about 6 h with 3 workers; see "Session size" in
 `docs/design.md`). `scripts/real_same_club.py` checks the PFN on the real practice sessions in
-git-ignored `data/` (see "Same-club check" in `docs/design.md`). `scripts/fit_advice.py --write`
+git-ignored `data/` (see "Same-club check" in `docs/design.md`). `scripts/public_data.py` checks the simulator,
+flight and PFN against public data in `data/public/` (see "Public data" there). `scripts/fit_advice.py --write`
 refits the advice calibration (`artifacts/advice.json`; needed after changing the network);
 `scripts/recommend.py` gives advice on a real session. `scripts/phase6_tabpfn.py`
 runs TabPFN locally (`uv run --group tabpfn`) or through Prior Labs' API
