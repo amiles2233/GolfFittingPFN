@@ -1,6 +1,8 @@
 # Worst case for distance: club speed raised until simulated drives carry as far as the 33 Shanghai tuning
 # golfers', although that is faster than they swing. Women's loss of speed per stroke halved, as in
 # faster_golfers.
+# Sized against the prior before A-108 (golfers at R22-01's speeds). On today's prior the same factors
+# overshoot the Shanghai golfers.
 description: Club speed raised until drives carry as far as the Shanghai tuning golfers'
 source_id: xiang-2026-tdcs-data
 confidence: guess

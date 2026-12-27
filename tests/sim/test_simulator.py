@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 import torch
 
@@ -11,6 +13,12 @@ from golfpfn.units import DEG, INCH, MPH, YARD
 @pytest.fixture(scope="module")
 def golfers(sim):
     return sim.population.sample(400, make_generator(0))
+
+
+@pytest.fixture(scope="module")
+def study(sim):
+    """Golfers with R22-01's own club speeds, for comparisons with R22-01 (A-108)."""
+    return replace(sim, population=sim.population.of_source("r22"))
 
 
 def test_simulation_is_deterministic(sim):
@@ -35,13 +43,13 @@ CATEGORIES = ((1, 2.5), (2, 9.0), (3, 16.5), (4, 24.5))
 
 
 @pytest.mark.parametrize("sex", ["m", "f"])
-def test_driver_averages_by_skill(sim, r22_driver, sex):
+def test_driver_averages_by_skill(study, r22_driver, sex):
     """Club speed is calibrated to these rows; smash factor and carry are not. Carry is loosest for
     category 4 men, who swing faster than category 3 in the report but not on our smooth curve."""
     for i, handicap in CATEGORIES:
         g = make_generator(2)
-        group = sim.population.sample(800, g, handicap=handicap, female=sex == "f")
-        s, row = sim.swing(group, "driver", 10, g), f"{sex}_{i}"
+        group = study.population.sample(800, g, handicap=handicap, female=sex == "f")
+        s, row = study.swing(group, "driver", 10, g), f"{sex}_{i}"
         speed = s.delivery.club_speed.mean().item()
         assert speed == pytest.approx(r22_driver["club_speed"][row], rel=0.06)
         smash = (s.launch.ball_speed / s.delivery.club_speed).mean().item()
@@ -52,48 +60,45 @@ def test_driver_averages_by_skill(sim, r22_driver, sex):
 
 @pytest.mark.parametrize("slot", ["driver", "6i"])
 @pytest.mark.parametrize("sex,tol", [("m", 0.25), ("f", 0.40)])
-def test_lateral_spread_is_predicted(sim, r22, r22_driver, slot, sex, tol):
+def test_lateral_spread_is_predicted(study, r22, r22_driver, slot, sex, tol):
     """Yards offline were not fitted for anyone, though they chose between model variants
     (design.md, Iron spread). Women have fewer golfers per group, hence their wider band. Pools
     golfers and shots, as the report does. The weakest men (18 yd in the report) only just pass."""
     table = r22 if slot == "6i" else r22_driver
     for i, handicap in CATEGORIES:
         g = make_generator(23)
-        group = sim.population.sample(1000, g, handicap=handicap, female=sex == "f")
-        lateral = sim.swing(group, slot, 8, g).flight.lateral.std().item()
+        group = study.population.sample(1000, g, handicap=handicap, female=sex == "f")
+        lateral = study.swing(group, slot, 8, g).flight.lateral.std().item()
         assert lateral == pytest.approx(table["lateral_sd"][f"{sex}_{i}"], rel=tol)
 
 
 def test_amateur_driving_distance_is_in_the_published_range(sim, arccos):
-    """Independent and loose: on-course totals include mishits, rough and hills. Men only: for women
-    near a 17 handicap Arccos has 178 yd and R22-01, which sets our club speeds, has 137.
-
-    The two disagree for men too: at 17.5 Arccos has 212 yd and R22-01, interpolated, 190. The band
-    was 20 yd until the bounce fix of 2026-12-26 took us from 196 to 192, nearer R22-01."""
-    for handicap in (2.5, 7.5, 12.5, 17.5, 22.5):
-        row, g = f"m_{handicap}", make_generator(3)
-        group = sim.population.sample(500, g, handicap=handicap, female=False)
+    """Independent and loose: on-course totals include mishits, rough and hills. Women stay 17 to
+    23 yd short, hence their wider band; at R22-01's club speeds they were 26 to 44 short."""
+    for row, published in arccos["total"].items():
+        g, female = make_generator(3), row.startswith("f_")
+        group = sim.population.sample(500, g, handicap=float(row[2:]), female=female)
         total = sim.swing(group, "driver", 15, g).flight.total.mean().item() / YARD
-        assert total == pytest.approx(arccos["total"][row] / YARD, abs=25.0)
+        assert total == pytest.approx(published / YARD, abs=27.0 if female else 20.0), row
 
 
 @pytest.mark.parametrize("sex", ["m", "f"])
-def test_iron_ball_speed_by_skill(sim, r22, sex):
+def test_iron_ball_speed_by_skill(study, r22, sex):
     """R22-01 6-irons, every shot. Handicaps are the CONGU category midpoints, tour at -5. Good
     players come out about 0.03 high."""
     for i, handicap in enumerate((-5.0, 2.5, 9.0, 16.5, 24.5)):
         g = make_generator(20)
-        group = sim.population.sample(600, g, handicap=handicap, female=sex == "f")
-        s = sim.swing(group, "6i", 10, g)
+        group = study.population.sample(600, g, handicap=handicap, female=sex == "f")
+        s = study.swing(group, "6i", 10, g)
         smash = (s.launch.ball_speed / s.delivery.club_speed).mean().item()
         assert smash == pytest.approx(r22["smash_factor"][f"{sex}_{i}"], abs=0.04)
 
 
-def test_weakest_golfers_mishit_irons(sim, r22):
+def test_weakest_golfers_mishit_irons(study, r22):
     """Known to fall about a quarter short. Without mishits it fell short by half."""
     g = make_generator(24)
-    group = sim.population.sample(1000, g, handicap=24.5, female=False)
-    flight = sim.swing(group, "6i", 8, g).flight
+    group = study.population.sample(1000, g, handicap=24.5, female=False)
+    flight = study.swing(group, "6i", 8, g).flight
     assert flight.carry.std().item() == pytest.approx(r22["carry_sd"]["m_4"], rel=0.30)
 
 
@@ -120,23 +125,23 @@ def test_fat_shots_cost_speed_with_irons_only(sim):
 
 @pytest.mark.parametrize("slot", ["driver", "6i"])
 @pytest.mark.parametrize("sex", ["m", "f"])
-def test_run_out(sim, r22, r22_driver, slot, sex):
+def test_run_out(study, r22, r22_driver, slot, sex):
     """Mean run in yards. The turf was fitted to men; women are a holdout."""
     table = r22 if slot == "6i" else r22_driver
     for i, handicap in CATEGORIES:
         g = make_generator(27)
-        group = sim.population.sample(1000, g, handicap=handicap, female=sex == "f")
-        f = sim.swing(group, slot, 8, g).flight
+        group = study.population.sample(1000, g, handicap=handicap, female=sex == "f")
+        f = study.swing(group, slot, 8, g).flight
         row = f"{sex}_{i}"
         published = (table["total"][row] - table["carry"][row]) / YARD
         assert (f.total - f.carry).mean().item() / YARD == pytest.approx(published, abs=11.0)
 
 
-def test_iron_delivery_spread(sim, r22):
+def test_iron_delivery_spread(study, r22):
     for i, handicap in CATEGORIES:
         g = make_generator(21)
-        group = sim.population.sample(1000, g, handicap=handicap, female=False)
-        d = sim.swing(group, "6i", 10, g).delivery
+        group = study.population.sample(1000, g, handicap=handicap, female=False)
+        d = study.swing(group, "6i", 10, g).delivery
         for field, column in (
             ("strike_toe", "strike_toe_sd"),
             ("strike_high", "strike_high_sd"),
@@ -284,15 +289,15 @@ def test_swingweight_responds_to_mass_and_length(sim):
 
 
 @pytest.mark.parametrize("sex,tol", [("m", 0.15), ("f", 0.25)])
-def test_iron_ball_speed_and_launch_vary_as_published(sim, r22, sex, tol):
+def test_iron_ball_speed_and_launch_vary_as_published(study, r22, sex, tol):
     """Fat shots were fitted to men's ball speed spread; women are a holdout, hence their wider
     band. Launch angle limits how many shots can be topped. 4000 golfers per group: with 1000, the
     weakest women's launch-angle ratio moved between 1.38 and 1.55 with the seed alone."""
     ratios = {"ball_speed": [], "launch_angle": []}
     for i, handicap in CATEGORIES:
         g = make_generator(28)
-        group = sim.population.sample(4000, g, handicap=handicap, female=sex == "f")
-        launch = sim.swing(group, "6i", 8, g).launch
+        group = study.population.sample(4000, g, handicap=handicap, female=sex == "f")
+        launch = study.swing(group, "6i", 8, g).launch
         for name, r in ratios.items():
             r.append(getattr(launch, name).std().item() / r22[f"{name}_sd"][f"{sex}_{i}"])
     for name, r in ratios.items():

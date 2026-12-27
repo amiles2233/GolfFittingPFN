@@ -62,7 +62,8 @@ Phases 1 (simulator), 2 (strokes gained, flight emulator, task generator, ingest
 (TabPFN comparison) and 7 (multi-club sessions, driver face angle and CG options, PFN retrained)
 are complete. The prior has since been corrected for iron spread ("Iron spread" in
 `docs/design.md`); the flight model has been refitted and the
-bounce model corrected ("Flight refit" there); the PFN predates all three and was not retrained. Next steps are in "Next retrain:
+bounce model corrected ("Flight refit" there); club speed now averages three sources ("Speed spread" there); the
+PFN predates all four and was not retrained. Next steps are in "Next retrain:
 checklist" and "Future work" in `docs/design.md`, after go-ahead. See the phase table and "Known gaps" there too.
 `scripts/calibrate_population.py --write`, `scripts/calibrate_physics.py --write`, then
 `scripts/calibrate_outcomes.py --write`, repeated until they settle, refit the calibrated

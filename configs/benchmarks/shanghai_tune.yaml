@@ -1,7 +1,7 @@
 # Means over the 33 Shanghai golfers we may tune on (configs/experiments/shanghai_split.yaml),
 # before stimulation, by sex and club: each golfer's mean of about 5 valid shots, then the mean over
 # 19 men or 14 women. TrackMan 4. The other 16 golfers are not in here. Data: Xiang et al. 2026,
-# CC BY 4.0.
+# CC BY 4.0. driver_speed, handicap and golfers are by handicap band, driver only.
 # Written by scripts/shanghai_benchmark.py; do not edit by hand.
 
 ball_speed:
@@ -91,3 +91,39 @@ carry:
     f_9i: 116.7
     f_wedge100: 98.3
     f_wedge70: 74.2
+
+driver_speed:
+  unit: 'mph'
+  source_id: xiang-2026-tdcs-data
+  confidence: plausible
+  values:
+    m_0-5: 108.4
+    m_6-10: 101.2
+    m_11-16: 95.7
+    f_0-5: 89.2
+    f_6-10: 87.8
+    f_11-16: 85.2
+
+handicap:
+  unit: 'stroke'
+  source_id: xiang-2026-tdcs-data
+  confidence: plausible
+  values:
+    m_0-5: 1.2
+    m_6-10: 7.4
+    m_11-16: 13.2
+    f_0-5: 2.1
+    f_6-10: 8.3
+    f_11-16: 13.3
+
+golfers:
+  unit: '1'
+  source_id: xiang-2026-tdcs-data
+  confidence: plausible
+  values:
+    m_0-5: 8
+    m_6-10: 7
+    m_11-16: 4
+    f_0-5: 8
+    f_6-10: 3
+    f_11-16: 3

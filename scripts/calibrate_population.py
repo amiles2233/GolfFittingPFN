@@ -3,7 +3,10 @@
     uv run python scripts/calibrate_population.py            # print
     uv run python scripts/calibrate_population.py --write    # also update the configs
 
-Speed: a level and a slope on handicap for each sex, fitted to driver club speed.
+Speed: a level and a slope on handicap for each sex and each of three sources (R22-01, TrackMan
+Combine users, and the Shanghai golfers we may tune on), fitted to driver club speed. Golfers
+follow the average of the three lines, and the spread between the lines is added to the spread
+between golfers (A-108). Everything below is fitted to R22-01 with golfers at R22-01's own speeds.
 
 Spread: the report's standard deviations pool the differences between golfers with their
 shot-to-shot scatter, so only the total is fitted. Shot-to-shot scatter at the reference handicap
@@ -63,7 +66,7 @@ CHANNELS = (
 
 class PopulationFit:
     def __init__(self) -> None:
-        self.pop = Population.load()
+        self.pop = Population.load().of_source("r22")
         self.clubs = load_catalogue()
         self.impact = ImpactParams.load()
         self.r22 = {
@@ -80,16 +83,45 @@ class PopulationFit:
             + [self.pop.skills.tables["trait_sd"]["speed"]]
         )
 
-    def strokes(self, sex: str) -> np.ndarray:
-        """Distance of each R22-01 group from the reference handicap, as the model scales it."""
-        h = torch.tensor(R22_HANDICAP, dtype=torch.float64)
-        return self.pop.skills.from_reference(h, torch.full((5,), sex == "f")).numpy()
+    def strokes(self, sex: str, handicaps=R22_HANDICAP) -> np.ndarray:
+        """Distance of each group from the reference handicap, as the model scales it."""
+        h = torch.tensor(handicaps, dtype=torch.float64)
+        return self.pop.skills.from_reference(h, torch.full((len(h),), sex == "f")).numpy()
 
-    def fit_speed(self, sex: str) -> tuple[float, float, np.ndarray]:
-        """Typical driver speed (m/s), log slope per stroke, and the fitted group speeds."""
-        y = np.log([self.r22["driver"]["club_speed"][f"{sex}_{i}"] for i in range(5)])
-        slope, level = np.polyfit(self.strokes(sex), y, 1)
-        return np.exp(level), slope, np.exp(level + slope * self.strokes(sex))
+    def speed_groups(self, sex: str) -> dict[str, tuple[list, list, list]]:
+        """Handicap, driver club speed (m/s) and weight of each source's groups."""
+        combine, shanghai = (
+            {k: t.si for k, t in load_tables(CONFIG_DIR / "benchmarks" / f"{f}.yaml").items()}
+            for f in ("trackman_combine", "shanghai_tune")
+        )
+        anchors = self.pop.anchors["handicap"]
+        speed = {k.removesuffix("_driver"): v for k, v in combine["club_speed"].items()}
+        rows = [k for k in speed if k.startswith(f"{sex}_")]
+        bands = [k for k in shanghai["golfers"] if k.startswith(f"{sex}_")]
+        r22 = self.r22["driver"]["club_speed"]
+        return {
+            "r22": (list(R22_HANDICAP), [r22[f"{sex}_{i}"] for i in range(5)], [1.0] * 5),
+            "trackman": ([anchors[k] for k in rows], [speed[k] for k in rows], [1.0] * len(rows)),
+            "shanghai": tuple(
+                [shanghai[c][k] for k in bands] for c in ("handicap", "driver_speed", "golfers")
+            ),
+        }
+
+    def fit_speed(self, sex: str) -> dict[str, tuple[float, float]]:
+        """Typical driver speed (m/s) and log slope per stroke, by source and on average."""
+        lines = {}
+        for source, (handicaps, speeds, weights) in self.speed_groups(sex).items():
+            x = self.strokes(sex, handicaps)
+            slope, level = np.polyfit(x, np.log(speeds), 1, w=np.sqrt(weights))
+            lines[source] = (np.exp(level), slope)
+        level, slope = np.mean([(np.log(v), b) for v, b in lines.values()], axis=0)
+        return lines | {"average": (np.exp(level), slope)}
+
+    def source_sd(self, sex: str, lines: dict[str, tuple[float, float]]) -> float:
+        """Root mean square, over handicaps 0-20, of the sd between the sources' lines."""
+        x = self.strokes(sex, np.linspace(0.0, 20.0, 21))
+        y = [np.log(v) + b * x for k, (v, b) in lines.items() if k != "average"]
+        return float(np.sqrt(np.var(y, axis=0, ddof=1).mean()))
 
     def pooled_sd(self, q: np.ndarray, slot: str, sex: str) -> dict[str, np.ndarray]:
         """Standard deviation over golfers and shots, SI, for the five groups."""
@@ -252,11 +284,14 @@ def main() -> None:
 
     fit = PopulationFit()
     speeds = {sex: fit.fit_speed(sex) for sex in ("m", "f")}
-    print("driver club speed, mph, by group (fitted / published)")
-    for sex, (_, slope, predicted) in speeds.items():
-        published = [fit.r22["driver"]["club_speed"][f"{sex}_{i}"] / MPH for i in range(5)]
-        cells = [f"{a / MPH:.0f} / {b:.0f}" for a, b in zip(predicted, published, strict=True)]
-        print(f"  {sex}  " + "   ".join(cells) + f"   slope {slope:.4f} per stroke")
+    between = {sex: fit.source_sd(sex, lines) for sex, lines in speeds.items()}
+    print("driver club speed, mph, by handicap 0 / 5 / 10 / 15 / 20")
+    for sex, lines in speeds.items():
+        x = fit.strokes(sex, [0.0, 5.0, 10.0, 15.0, 20.0])
+        for source, (v, b) in lines.items():
+            cells = " / ".join(f"{s / MPH:.0f}" for s in v * np.exp(b * x))
+            print(f"  {sex} {source:9s} {cells}   slope {b:.4f} per stroke")
+        print(f"  {sex} sd between sources {between[sex]:.3f}")
 
     report(lambda sex: fit.errors(fit.start, sex), fit.r22, "before")
     q = fit.fit_spread()
@@ -285,10 +320,12 @@ def main() -> None:
 
         path = CONFIG_DIR / "prior" / "skills.yaml"
         text = path.read_text()
-        values = {
-            "driver_speed": [f"{speeds[s][0] / MPH:.1f}" for s in "mf"],
-            "speed_log_per_handicap": [f"{speeds[s][1]:.4f}" for s in "mf"],
-        }
+        values = {"speed_source_sd": [f"{between[s]:.3f}" for s in "mf"]}
+        for source in speeds["m"]:
+            prefix = "" if source == "average" else f"{source}_"
+            v, b = zip(*(speeds[s][source] for s in "mf"), strict=True)
+            values[f"{prefix}driver_speed"] = [f"{x / MPH:.1f}" for x in v]
+            values[f"{prefix}speed_log_per_handicap"] = [f"{x:.4f}" for x in b]
         for name, (male, female) in values.items():
             pattern = rf"(?ms)(^{name}:\n.*?values: )\{{[^}}]*\}}"
             text, n = re.subn(pattern, rf"\g<1>{{male: {male}, female: {female}}}", text, count=1)

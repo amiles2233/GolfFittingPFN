@@ -61,7 +61,9 @@ class OutcomeFit:
     def swing(self, slot: str, row: str, fat: float, n: int = 600) -> Shots:
         g = make_generator(5, int(row[2]))
         handicap = R22_HANDICAP[int(row[2])]
-        golfers = self.sim.population.sample(n, g, handicap=handicap, female=row[0] == "f")
+        golfers = self.sim.population.of_source("r22").sample(
+            n, g, handicap=handicap, female=row[0] == "f"
+        )
         golfers = replace(golfers, fat_speed_log_per_height=fat / MM)
         return self.sim.swing(golfers, slot, 8, g)
 

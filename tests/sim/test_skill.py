@@ -75,3 +75,29 @@ def test_worse_golfers_differ_more_from_each_other(sim):
     )
     for name in ("attack", "path", "face", "loft", "strike_toe"):
         assert (getattr(weak, name).std(0) > getattr(good, name).std(0)).all(), name
+
+
+@pytest.mark.parametrize("sex", ["male", "female"])
+def test_club_speed_covers_the_sources(skills, sex):
+    """A-108: the average of three sources, spread widened by how far apart they are."""
+    sources = ("r22", "trackman", "shanghai")
+    lines = [skills.of_source(s).tables for s in sources]
+    for name, tol in (("driver_speed", 2e-3), ("speed_log_per_handicap", 0.02)):
+        logs = [t[name][sex] for t in lines]
+        logs = torch.tensor(logs).abs().log() if name == "driver_speed" else torch.tensor(logs)
+        average = logs.mean().exp() if name == "driver_speed" else logs.mean()
+        assert skills.tables[name][sex] == pytest.approx(average.item(), rel=tol)
+    sd = skills.same_handicap_covariance(sex)[0, 0].sqrt().item()
+    within = skills.tables["trait_sd"]["speed"]
+    assert sd == pytest.approx((within**2 + skills.tables["speed_source_sd"][sex] ** 2) ** 0.5)
+    assert skills.of_source("r22").same_handicap_covariance(sex)[0, 0].sqrt() == pytest.approx(
+        within
+    )
+
+
+def test_sources_disagree_more_about_women(sim):
+    speed = [
+        sim.population.sample(20_000, make_generator(3), handicap=10, female=f).speed[:, 0].log()
+        for f in (True, False)
+    ]
+    assert speed[0].std() > 1.1 * speed[1].std()

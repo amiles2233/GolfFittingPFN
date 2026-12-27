@@ -807,9 +807,9 @@ Logged 2026-12-26. Nothing here is built. In order, since each step changes what
 
 1. *Golfers.* Distances are short and iron gaps about half the real ones ("Public data"; "Do our golfers hit
    it far enough?" below). Scored 2026-12-26: distance does not measurably hurt advice, so it should not hold up
-   the retrain. *Proposed:* widen the spread of club speed to cover both R22-01 and Shanghai, rather than
-   choosing between them, reading only the 33 tuning golfers, and rerun the three calibration scripts. Judge
-   once on the 16 held out and on Arccos.
+   the retrain. *Club speed: done,* 2026-12-26 ("Speed spread" below), reading only the 33 tuning golfers and
+   checked on Arccos. *Still to do:* judge once on the 16 held out, when the other golfer changes (step 2) are
+   in too, since they can be looked at only once.
 2. *Iron gaps and flight.* Checked 2026-12-26 ("Why are our iron gaps narrow?" below). They hardly change the
    advice, since irons get no credit for distance, but they do bias predicted carry. *Flight: done,* same day
    ("Flight refit" there); the emulator and calibrated constants are refitted, the PFN is not. *Still proposed:*
@@ -857,7 +857,7 @@ four candidates on the PFN (local) and on TabPFN-4 through the API with its 10,0
 separately, network time included for the API, tokens per request alongside. Phase 6 recorded only
 batch totals (`tabpfn_seconds` in each run's `metrics.json`), which do not give a per-golfer time.
 
-**Do our golfers hit it far enough?** (logged 2026-12-26, not started.) Settle this before the next retrain.
+**Do our golfers hit it far enough?** (logged 2026-12-26; club speed settled the same day, see "Speed spread" below.)
 Simulated distances fall short of some published ones, women's most of all, and the network learns from
 these golfers. From `scripts/phase1_gate.py` on 2026-12-26 (simulated / published, yd; neither source was
 fitted):
@@ -885,6 +885,33 @@ within 2 yd of published, so club speed by handicap and strike are the first sus
 
 *Done when:* each remaining gap is either inside a stated tolerance or put down to a named difference
 between sources, for women as well as men.
+
+*Speed spread* (2026-12-26, A-108). A third source was already in the repo: TrackMan's Combine averages. The
+three disagree, most of all about women, so golfers now follow their average and the disagreement widens the
+spread. Driver club speed, mph, at handicaps 0 / 10 / 20:
+
+| | R22-01 (used before) | TrackMan | Shanghai, 33 tuning | Now | Added sd, log |
+|---|---|---|---|---|---|
+| Men | 104 / 94 / 87 | 108 / 97 / 90 | 110 / 99 / 91 | 107 / 97 / 90 | 0.027 |
+| Women | 87 / 75 / 66 | 91 / 83 / 77 | 90 / 87 / 84 | 89 / 81 / 75 | 0.078 |
+
+Within a source, golfers of equal handicap still differ by 0.096. Leaving out Shanghai's zero-handicap golfers, mostly
+professionals whose true handicap may be better, moves its level by less than 0.3 mph. Mishits, turf and
+scatter are still fitted to R22-01, now with golfers at R22-01's own speeds (`Population.of_source`), so no
+other constant moved and the emulator stands.
+
+Driving distance on Arccos, never fitted (before / now / Arccos, yd): men 2.5: 239 / 248 / 244, 7.5: 221 / 229 / 234,
+12.5: 206 / 213 / 223, 17.5: 192 / 199 / 212, 22.5: 179 / 185 / 199; women 2.5: 191 / 201 / 220, 7.5: 169 / 185 / 206,
+12.5: 152 / 172 / 195, 17.5: 138 / 161 / 178. The test's band is back to 20 yd for men and now covers women, at 27.
+
+*What is left.* On the 33 tuning golfers club speed is within about 4 mph, except women at handicaps 9-16, still 5 to 8
+slow. Drives carry 13 to 43 yd short: most of these golfers hit up on the ball, with 450 to 750 rpm less spin and a
+better smash factor. That is delivery and strike, not speed.
+
+*The current network on these golfers* (4,096, paired with the scores under "Bounce fix"; not retrained): advice
+captures 41% of the best gain (40% after the bounce fix, 42% on the simulator it was trained on), 20% of changes
+hurt (19%, 19%), 80% intervals hold 79.2% of carries. Women 41% (38%, 41%) with 20% hurting (18%, 17%); drivers are
+the weak spot, where a stated 74% chance of helping comes true 70% of the time.
 
 *Does it matter for advice? Not measurably* (2026-12-26). `scripts/longer_golfers.py` scores
 `phase7_tier_f_train` and its saved advice calibration, both unchanged, on 4,096 golfers from the current prior and

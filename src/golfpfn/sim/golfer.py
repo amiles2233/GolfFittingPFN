@@ -5,7 +5,7 @@ covariance built from their skills (see `skill`), and a set of adaptation coeffi
 delivery responds to club changes.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import torch
@@ -77,6 +77,10 @@ class Population:
             driver_roll=1.0 / clubs["roll_radius"]["driver"],
             iron7_loft=clubs["loft"]["7i"],
         )
+
+    def of_source(self, source: str) -> "Population":
+        """Golfers with one source's club speeds, for comparing the simulator with that source."""
+        return replace(self, skills=self.skills.of_source(source))
 
     def anchor_mean(self, name: str, handicap: torch.Tensor, female: torch.Tensor) -> torch.Tensor:
         """Group mean of a trait, linear in handicap between anchors and flat beyond them."""

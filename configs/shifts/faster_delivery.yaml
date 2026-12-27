@@ -1,6 +1,8 @@
 # faster_golfers, and mean delivery moved toward the same 33 golfers: they hit up with the driver, with less
 # loft and spin, and launch irons higher. One value for both sexes, rounded from a least-squares fit to mean
 # attack angle, launch, spin, club speed and smash factor.
+# Sized against the prior before A-108 (golfers at R22-01's speeds). On today's prior the same factors
+# overshoot the Shanghai golfers.
 description: Club speed and mean delivery moved to the Shanghai tuning golfers'
 source_id: xiang-2026-tdcs-data
 confidence: guess

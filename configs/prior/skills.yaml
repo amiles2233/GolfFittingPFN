@@ -21,14 +21,56 @@ driver_speed:
   unit: mph
   source_id: usga-randa-r22-01
   confidence: plausible
-  note: At the reference handicap. Calibrated to Table 5.
-  values: {male: 93.7, female: 74.8}
+  note: At the reference handicap. Calibrated; the average of the three sources below, in logs, each counting once. A-108.
+  values: {male: 96.5, female: 81.2}
 speed_log_per_handicap:
   unit: 1/stroke
   source_id: usga-randa-r22-01
   confidence: plausible
-  note: At the reference handicap. Calibrated to Table 5.
+  note: At the reference handicap. Calibrated; the average of the three sources below. A-108.
+  values: {male: -0.0087, female: -0.0083}
+speed_source_sd:
+  unit: "1"
+  source_id: usga-randa-r22-01
+  confidence: guess
+  note: Disagreement between the three sources on log club speed at a given handicap, root mean square over handicaps 0-20. Calibrated. Added to the spread between golfers of the same handicap. A-108.
+  values: {male: 0.027, female: 0.078}
+r22_driver_speed:
+  unit: mph
+  source_id: usga-randa-r22-01
+  confidence: plausible
+  note: At the reference handicap. Table 5, five groups. Calibrated.
+  values: {male: 93.7, female: 74.8}
+r22_speed_log_per_handicap:
+  unit: 1/stroke
+  source_id: usga-randa-r22-01
+  confidence: plausible
+  note: At the reference handicap. Table 5, five groups. Calibrated.
   values: {male: -0.0083, female: -0.0134}
+trackman_driver_speed:
+  unit: mph
+  source_id: trackman-parameter-pages
+  confidence: plausible
+  note: At the reference handicap. TrackMan Combine users, five men and four women groups, handicaps 0-20. Calibrated.
+  values: {male: 97.4, female: 82.6}
+trackman_speed_log_per_handicap:
+  unit: 1/stroke
+  source_id: trackman-parameter-pages
+  confidence: plausible
+  note: At the reference handicap. TrackMan Combine users, five men and four women groups, handicaps 0-20. Calibrated.
+  values: {male: -0.0086, female: -0.0080}
+shanghai_driver_speed:
+  unit: mph
+  source_id: xiang-2026-tdcs-data
+  confidence: plausible
+  note: At the reference handicap. 19 men and 14 women, the tuning golfers only (A-106), handicaps 0-16, by handicap band. Calibrated.
+  values: {male: 98.6, female: 86.6}
+shanghai_speed_log_per_handicap:
+  unit: 1/stroke
+  source_id: xiang-2026-tdcs-data
+  confidence: plausible
+  note: At the reference handicap. 19 men and 14 women, the tuning golfers only (A-106), handicaps 0-16, by handicap band. Calibrated.
+  values: {male: -0.0092, female: -0.0035}
 trait_corr:
   unit: "1"
   source_id: own-judgment
@@ -39,5 +81,5 @@ trait_sd:
   unit: "1"
   source_id: own-judgment
   confidence: guess
-  note: Spread between golfers of the same handicap, on a log scale. Speed is calibrated to R22-01; the scatter values are ours, since no source separates golfers from shots.
+  note: Spread between golfers of the same handicap, on a log scale. Speed is calibrated to R22-01, and speed_source_sd is added to it; the scatter values are ours, since no source separates golfers from shots.
   values: {speed: 0.096, contact: 0.2, control: 0.2}
