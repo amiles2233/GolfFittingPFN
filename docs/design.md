@@ -804,7 +804,7 @@ the earlier prior.
 ## Next retrain: checklist
 
 Logged 2026-12-26. All nine steps are done (2026-12-27); results are in "Phase 8 results" below. The new network
-is not yet the default. In order, since each step changed what the next was fitted to.
+is the default since the same day. In order, since each step changed what the next was fitted to.
 
 1. *Golfers.* Distances are short and iron gaps about half the real ones ("Public data"; "Do our golfers hit
    it far enough?" below). Scored 2026-12-26: distance does not measurably hurt advice, so it should not hold up
@@ -831,7 +831,7 @@ is not yet the default. In order, since each step changed what the next was fitt
    the fix, so it is a weaker test now. Choice on the Phase 7 tasks was 39% of the best gain against Phase 7's
    49%, so that mark was still open; the full run passed it (51%).
 8. *Train. Done:* Tier F 5.4 h, Tier S 1.2 h (100,000 steps each), and a no-context baseline for each.
-9. *After. Done, except installing the calibration.* The Phase 8 gate, the Tier S gate against a new reference posterior, the advice calibration
+9. *After. Done.* The Phase 8 gate, the Tier S gate against a new reference posterior, the advice calibration
    (`fit_advice.py configs/experiments/phase8_advice.yaml --write`), then
    CaddieSet and the owner's sessions, which stay tests only. Phase 6's tables are already out of date.
 
@@ -862,7 +862,7 @@ So on real clubs the network's share of the best gain has a ceiling nobody has m
 
 *For real sessions.* A session names its monitor, or states how readings were made, or neither: then they are of
 unknown origin. A spec left out of a club record is unknown. A candidate that is the current club adjusted
-should say so (`like: 8 IRON, changes: {length: 0.0127}`), because if the current club's length is not
+should say so (`slot: 8i, like: 8 IRON, changes: {length: 0.0127}`), because if the current club's length is not
 known, a new length alone says little; the advice then warns. The Garmin R50 file, from a device held out of
 training, loads through `configs/ingest/garmin_r50.yaml`.
 
@@ -893,10 +893,14 @@ they pick the same club in 67% of tasks. Cramér distance (noise-corrected): car
 0.09 and 0.0004 in Phase 7. By session design the shares are 60% against 55% (club A only), 57 and 55 (second club),
 62 and 63 (probe), 64 and 74 (each candidate). The last (104 tasks, regret 0.0094 against 0.0069, SE
 about 0.0015 each) is worth watching: Phase 7 had 71 and 70 there, on different tasks. On the 4,096-task set the
-network gets 68% in that design, as Phase 7 did (67%). The Phase 7 worry about probes did not recur. Sampler: no divergences, smallest effective sample size 746,
-R-hat median 1.011 and worst 1.023, so most tasks miss the strict 1.01 limit, as long sessions did in Phase 7.
+network gets 68% in that design, as Phase 7 did (67%). The Phase 7 worry about probes did not recur. Sampler: no
+divergences, smallest effective sample size 746, R-hat median 1.011 and worst 1.023, so most tasks miss the strict 1.01 limit, as long sessions did in Phase 7.
 
-**Advice calibration** (4,096 fresh golfers, not installed). Where the advice says at least 65% likely to help, it
+**Installed** 2026-12-27, on the owner's go-ahead: `recommend.py`, `artifacts/advice.json`, `real_same_club.yaml` and
+`public_data.yaml` use `phase8_tier_f_train`. The sections above, up to "Iron spread", describe the Phase 7 network.
+To go back, restore those files from git; the old network's file is kept in `runs/`.
+
+**Advice calibration** (4,096 fresh golfers). Where the advice says at least 65% likely to help, it
 says 74% on average and 75% are helped (same head adjusted 75% and 77%; another head 72% and 70%). The chosen rule
 (gain 0.01, chance 65%) advises a change to 30% of golfers and captures 35% of the best gain; 19% of its changes
 hurt, 14% by more than 0.01 strokes. *Weak point:* if golfers adapt to clubs twice as variably as assumed, the

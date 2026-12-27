@@ -5,7 +5,7 @@ itself and on the same golfers under a wider adaptation prior. Prints and writes
 runs/<config>-seed<seed>/. With --write, saves artifacts/advice.json (fitted on the first half only,
 so the report describes the very calibration saved).
 
-uv run python scripts/fit_advice.py configs/experiments/advice.yaml --write
+uv run python scripts/fit_advice.py configs/experiments/phase8_advice.yaml --write
 """
 
 import argparse

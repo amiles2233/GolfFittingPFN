@@ -69,6 +69,12 @@ instead of 78% and keeps 45% of the best gain instead of 52%; 20% of its changes
 27%. Its stated chances come true within a few points, as long as golfers adapt to new clubs as the
 simulator assumes.
 
+**Phase 8** (the current network; `docs/design.md`, "Phase 8 results"). Retrained on corrected golfers, ball flight and
+bounce, to read any launch monitor, unknown specs and heads that differ in ways no spec shows. It passed every mark
+fixed before training. It captures 41% of the best gain on those harder sessions, and 51% on Phase 7's kind, where the
+Phase 7 network gets 49%. On simplified sessions it is again close to exact inference (62% against 64%). The numbers
+above and below are the earlier networks'.
+
 **One real golfer** (`docs/design.md`, "Same-club check on real sessions"). On 64 practice shots by one
 golfer, each predicted from the others with the same club that day, the PFN is slightly better than
 the golfer's own average and spread on carry (CRPS 13.8 against 14.8 yd; paired SE 0.5) and level on
@@ -112,8 +118,8 @@ uv run pytest
 
 Phases 1 (simulator), 2 (strokes gained, flight emulator, task generator, ingestion schema), 3
 (PyMC reference posterior on Tier S), 4 (the PFN), 5 (evaluation) and 6 (comparison with TabPFN,
-an optional dependency) done; Phase 7 (multi-club sessions, driver options, retrained PFN) at its
-gate. Results and open questions are in `docs/design.md`.
+an optional dependency), 7 (multi-club sessions, driver options) and 8 (any launch monitor, unknown specs,
+retrained PFN) are done. Results and open questions are in `docs/design.md`.
 
 ```bash
 uv run python scripts/phase1_gate.py
