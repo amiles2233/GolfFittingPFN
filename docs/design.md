@@ -495,7 +495,7 @@ A, but the Phase 4 PFN had only seen 10-25 shots with club A and, in a fifth of 
 club about one candidate change away. Phase 7 retrains it on the session designs that work, adds
 the two driver adjustments fitters actually make, and fixes the reference sampler for longer
 sessions. The aero gaps from the flight cross-check (long-iron carry A-014, iron descent angle
-A-016; report on branch `flight-crosscheck`, not merged) are left as known limits until real data
+A-016; `docs/flight_crosscheck.md`) are left as known limits until real data
 says whether they move a pick: a smooth carry bias mostly cancels in the differences between nearly
 identical clubs, and fixing descent would put the roll calibration at risk.
 
