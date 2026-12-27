@@ -1,0 +1,6 @@
+# Calibrating the advice (scripts/fit_advice.py): fitted on a random half of the golfers in `run`,
+# tested on the other half, there and in `shifted` (the same golfers, more variable adaptation).
+model: phase7_tier_f_train/best.pt
+run: phase7_tier_f-seed20261230
+shifted: phase7_tier_f-seed20261230-adaptation_wide
+seed: 20261225

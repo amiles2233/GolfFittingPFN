@@ -1,0 +1,16 @@
+# Small Tier S experiment for tests, with every session design.
+tier: tier_s
+seed: 9
+tasks_per_shard: 96
+shards: 1
+slots: {driver: 0.5, 7i: 0.5}
+context_shots: [10, 25]
+p_two_clubs: 0.0
+candidates: 4
+query_shots: 8
+reference_shots: 32
+sessions:
+  single: {weight: 0.25, a: [10, 25]}
+  second: {weight: 0.25, a: [10, 25]}
+  probe: {weight: 0.25, a: [10, 20], probe: [5, 10], multiple: 2.0}
+  candidates: {weight: 0.25, a: [5, 10], each: [3, 6]}

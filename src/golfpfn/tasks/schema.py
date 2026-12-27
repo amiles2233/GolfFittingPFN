@@ -21,8 +21,8 @@ class TaskBatch:
         torch.Tensor
     )  # (n, c, 4) average carry, total, lateral, total lateral, same shots
     slot: torch.Tensor  # (n,) index into the experiment's slot list
-    monitor: torch.Tensor  # (n,) index into MONITORS
-    two_clubs: torch.Tensor  # (n,) bool
+    monitor: torch.Tensor  # (n,) index into sim.readings.device_names; not shown to the network
+    two_clubs: torch.Tensor  # (n,) bool: any club other than club A in the context
     handicap: torch.Tensor  # (n,)
     female: torch.Tensor  # (n,) bool
     hole_length: torch.Tensor  # (n,) driver tasks; NaN for irons
@@ -35,6 +35,8 @@ class TaskBatch:
     # error of the difference between two candidates (the shots are paired across candidates).
     true_sg: torch.Tensor | None = None  # (n, c)
     true_sg_diff_se: torch.Tensor | None = None  # (n, c, c)
+    # Session design, an index into tasks.generator.SESSIONS (None in shards made before it).
+    session: torch.Tensor | None = None  # (n,)
 
     @property
     def n(self) -> int:

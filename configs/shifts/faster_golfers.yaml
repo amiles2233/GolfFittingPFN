@@ -1,0 +1,12 @@
+# Prior shift: club speed raised to that of the 33 Shanghai tuning golfers (handicap 0-16; the holdout was not
+# used). Men 4.7% faster at every handicap. Women 14% faster at the reference handicap with half the loss per
+# stroke; past handicap 16 that is extrapolation, and lands near Arccos' women. A stress test, not a new prior.
+# Sized against the prior before A-108 (golfers at R22-01's speeds). On today's prior the same factors
+# overshoot the Shanghai golfers.
+description: Club speed raised to the Shanghai tuning golfers'
+source_id: xiang-2026-tdcs-data
+confidence: guess
+edits:
+  - {file: prior/skills.yaml, path: driver_speed.values.male, op: mul, value: 1.047}
+  - {file: prior/skills.yaml, path: driver_speed.values.female, op: mul, value: 1.14}
+  - {file: prior/skills.yaml, path: speed_log_per_handicap.values.female, op: mul, value: 0.5}

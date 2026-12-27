@@ -5,7 +5,7 @@ covariance built from their skills (see `skill`), and a set of adaptation coeffi
 delivery responds to club changes.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import torch
@@ -37,7 +37,8 @@ class Golfers:
     shot_corr: torch.Tensor  # (n, 7, 7)
     iron_strike_scale: float
     fat_height: float  # iron strikes above this met the turf before the ball
-    fat_speed_log_per_height: float  # log club speed lost per metre above it
+    fat_log_loss_10mm: float  # log club speed lost by a strike 10 mm above it
+    fat_power: float  # how the loss grows with that distance
     iron_speed_log_per_length: float
     iron_attack_per_length: float
     iron_loft_per_static_loft: float
@@ -78,6 +79,11 @@ class Population:
             iron7_loft=clubs["loft"]["7i"],
         )
 
+    def of_source(self, source: str) -> "Population":
+        """Golfers with one source's driver speed and attack angle, for comparing the simulator with
+        that source."""
+        return replace(self, skills=self.skills.of_source(source))
+
     def anchor_mean(self, name: str, handicap: torch.Tensor, female: torch.Tensor) -> torch.Tensor:
         """Group mean of a trait, linear in handicap between anchors and flat beyond them."""
         result = torch.empty_like(handicap)
@@ -93,6 +99,14 @@ class Population:
             w = (h - x[i - 1]) / (x[i] - x[i - 1])
             result[mask] = y[i - 1] + w * (y[i] - y[i - 1])
         return result
+
+    def amateur(self, handicap: torch.Tensor, female: torch.Tensor) -> torch.Tensor:
+        """0 at tour level or better, 1 at scratch or worse, linear between."""
+        h = self.anchors["handicap"]
+        tour, scratch = (
+            torch.where(female, h[f"f_{k}"], h[f"m_{k}"]).to(handicap) for k in ("tour", "scratch")
+        )
+        return ((handicap - tour) / (scratch - tour)).clamp(0.0, 1.0)
 
     def sample(
         self,
@@ -151,9 +165,25 @@ class Population:
         iron_path = (spec_i.spec.mean + spec_i.spec.sd * variety * z_iron) * spec_i.to_si
 
         path = torch.stack([driver_path, iron_path], dim=-1)
-        face = draw("face_per_path")[:, None] * path + style("face_between")[:, None]
+        # One habit of aiming the face open or closed, showing up more with irons than with driver.
+        driver_face_dev = style("driver_face_between")
+        iron_to_driver = (
+            self.params["iron_face_between"].spec.sd / self.params["driver_face_between"].spec.sd
+        )
+        face_dev = torch.stack([driver_face_dev, iron_to_driver * driver_face_dev], dim=-1)
+        face = draw("face_per_path")[:, None] * path + face_dev
 
-        driver_attack_dev = style("driver_attack_between")
+        # Sources disagree on amateurs' mean driver attack angle: their average is `attack_shift`
+        # from the anchors, and their disagreement widens the spread between golfers.
+        shift, source_sd = (
+            torch.where(is_female, t["female"], t["male"])
+            for t in (self.skills.tables[k] for k in ("attack_shift", "attack_source_sd"))
+        )
+        spec = self.params["driver_attack_between"]
+        amateur = self.amateur(hcp, is_female)
+        z_attack = draw("driver_attack_between") / (spec.spec.sd * spec.to_si)
+        attack_sd = torch.hypot(variety * spec.spec.sd * spec.to_si, amateur * source_sd)
+        driver_attack_dev = amateur * shift + attack_sd * z_attack
         iron_attack_dev = style("iron_attack_between")
         driver_high = mean("driver_strike_high") + style("driver_strike_high_between")
         # Published dynamic loft is at the contact point; take face roll out of the group mean.
@@ -200,7 +230,8 @@ class Population:
             shot_corr=self._shot_correlation(n, generator),
             iron_strike_scale=fixed("iron_strike_scale"),
             fat_height=fixed("fat_height"),
-            fat_speed_log_per_height=fixed("fat_speed_log_per_height"),
+            fat_log_loss_10mm=fixed("fat_log_loss_10mm"),
+            fat_power=fixed("fat_power"),
             iron_speed_log_per_length=fixed("iron_speed_log_per_length"),
             iron_attack_per_length=fixed("iron_attack_per_length"),
             iron_loft_per_static_loft=fixed("iron_loft_per_static_loft"),

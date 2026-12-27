@@ -100,9 +100,14 @@ def test_opengolfcoach_run_out_is_recovered():
 
 def test_libgolf_frame_is_converted():
     row = {
-        "land_x_ft": "30", "land_y_ft": "600", "apex_ft": "90",
-        "land_vx_fps": "0", "land_vy_fps": "50", "land_vz_fps": "-50",
-        "rest_x_ft": "30", "rest_y_ft": "570",
+        "land_x_ft": "30",
+        "land_y_ft": "600",
+        "apex_ft": "90",
+        "land_vx_fps": "0",
+        "land_vy_fps": "50",
+        "land_vz_fps": "-50",
+        "rest_x_ft": "30",
+        "rest_y_ft": "570",
     }
     out = from_libgolf([row])
     assert out["carry"].item() == pytest.approx(600 * FOOT)

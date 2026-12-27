@@ -6,6 +6,10 @@ Generate the sets first (scripts/generate_tasks.py on configs/experiments/phase5
 --shift for each of configs/shifts/), then:
 
 uv run python scripts/phase5_gate.py
+
+The same evaluation for later models: --prefix phase7 reads configs/experiments/phase7_tier_*.yaml
+and phase7_reference.yaml, their task runs, and writes runs/phase7_gate/; pass --pfn, --baseline
+and --reference for that phase's runs.
 """
 
 import argparse
@@ -24,9 +28,9 @@ from golfpfn.eval.shift import load_shift, shift_names  # noqa: E402
 from golfpfn.models.pfn.train import Trained  # noqa: E402
 from golfpfn.tasks.generator import Generator  # noqa: E402
 from golfpfn.tasks.run import load_run  # noqa: E402
+from golfpfn.tasks.schema import TaskBatch  # noqa: E402
 
 RUNS = Path("runs")
-SEEDS = {"s": 20261225, "f": 20261226}
 
 
 def device() -> str:
@@ -43,19 +47,21 @@ def main() -> None:
         "--reference-tasks", type=Path, default=RUNS / "phase5_reference-seed20261222"
     )
     parser.add_argument("--tiers", default="sf")
+    parser.add_argument("--prefix", default="phase5", help="configs and runs: <prefix>_tier_*")
     args = parser.parse_args()
-    out = RUNS / "phase5_gate"
+    out = RUNS / f"{args.prefix}_gate"
     summary: dict = {}
     for tier in args.tiers:
         pfn_run = RUNS / args.pfn.format(tier=tier)
         pfn = Trained.load(pfn_run / args.checkpoint, device())
         base_run = RUNS / args.baseline.format(tier=tier)
         baseline = Trained.load(base_run / "best.pt", device()) if base_run.exists() else None
-        experiment = Path(f"configs/experiments/phase5_tier_{tier}.yaml")
+        experiment = Path(f"configs/experiments/{args.prefix}_tier_{tier}.yaml")
         gen = Generator.load(experiment)
+        seed = gen.experiment.seed
         slot_names = list(gen.experiment.slots)
         for shift in [None, *shift_names()]:
-            name = f"phase5_tier_{tier}-seed{SEEDS[tier]}" + (f"-{shift}" if shift else "")
+            name = f"{args.prefix}_tier_{tier}-seed{seed}" + (f"-{shift}" if shift else "")
             if not (RUNS / name / "tasks").exists():
                 print(f"skipping {name}: not generated")
                 continue
@@ -70,8 +76,14 @@ def main() -> None:
             ]
             if tier == "s" and shift is None and args.reference.exists():
                 saved = torch.load(args.reference / "reference.pt", weights_only=False)["results"]
-                ref_batch = load_run(args.reference_tasks)[saved["task"]]
-                ref_gen = Generator.load(Path("configs/experiments/phase5_reference.yaml"))
+                tasks = args.reference_tasks
+                all_ref = (
+                    load_run(tasks)
+                    if (tasks / "tasks").exists()
+                    else TaskBatch.load(args.reference / "tasks.pt")
+                )  # a reference run made by fit_reference.py keeps its own tasks
+                ref_batch = all_ref[saved["task"]]
+                ref_gen = Generator.load(Path(f"configs/experiments/{args.prefix}_reference.yaml"))
                 print("  against the reference posterior", flush=True)
                 metrics["reference"] = against_reference(pfn, baseline, ref_batch, saved, ref_gen)
             write_report(metrics, out / name, f"Tier {tier.upper()}, {label}", notes)

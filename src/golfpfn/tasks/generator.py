@@ -1,8 +1,13 @@
 """Synthetic fitting tasks drawn from the prior.
 
 A task is one golfer at one slot (driver or an iron). The golfer brings club A, a variant of the
-catalogue reference for the slot, and hits 10 to 25 shots on one monitor; in a fifth of tasks the
-last third of those shots are with a second club. The queries are candidate clubs, variants of
+catalogue reference for the slot, and hits a session on one launch monitor. The tier says how it is
+read (`readings`), whether every spec is known (`specs`) and whether clubs differ in ways no spec
+explains (`club_effects`). The experiment's `sessions`
+mix says what a session holds (`SessionMix`): shots with club A only; club A and, for the last
+third, a second club of candidate size; club A and a probe club far from it in every field; or club
+A and a few shots with each candidate. Without `sessions`, a session is 10 to 25 shots and a share
+`p_two_clubs` of them have the second club. The queries are candidate clubs, variants of
 club A (the first query is club A itself), each with true outcomes of fresh shots and their
 strokes gained on a template hole laid out from the golfer's own averages.
 
@@ -30,12 +35,14 @@ from golfpfn.sim.club import ClubSpec
 from golfpfn.sim.golfer import Golfers
 from golfpfn.sim.measurement import CHANNELS, MONITORS
 from golfpfn.sim.pipeline import Shots, Simulator
+from golfpfn.sim.readings import Devices, device_names
 from golfpfn.sim.tier_s import GaussianPopulation, latents
-from golfpfn.tasks.encoding import encode_context, spec_features
+from golfpfn.tasks.clubs import ClubEffects, SpecKnowledge
+from golfpfn.tasks.encoding import encode_clubs, encode_context, spec_features
 from golfpfn.tasks.schema import TARGETS, TaskBatch
 from golfpfn.utility.holes import Holes
 
-PERTURBED = ("loft", "lie", "length", "head_mass", "shaft_mass")
+PERTURBED = ("loft", "lie", "length", "head_mass", "shaft_mass", "face_address", "cg_toe")
 MAX_FLEX = 2.0  # flex steps run R = 0, S = 1, X = 2 (configs/prior/clubs.yaml)
 
 
@@ -44,7 +51,12 @@ class Tier:
     name: str
     flight: str  # "ode", "emulator" (ODE outside its domain) or "emulator_only" (clamped)
     mishits: bool
-    monitors: dict[str, float]
+    # With readings "classes", the three old monitor classes and their weights; with "devices",
+    # profiles of configs/monitors/profiles.yaml, or None for the weights given there.
+    monitors: dict[str, float] | None = None
+    readings: str = "classes"
+    specs: str = "known"  # or "partial" (configs/tasks/specs_known.yaml)
+    club_effects: bool = False  # configs/prior/club_effects.yaml
     population: str = "full"  # or "gaussian" (sim/tier_s.py)
     population_draws: int = 0
     population_seed: int = 0
@@ -57,10 +69,10 @@ class Tier:
             raise ValueError(f"{name}: unknown flight model {tier.flight!r}")
         if tier.population not in ("full", "gaussian"):
             raise ValueError(f"{name}: unknown population {tier.population!r}")
-        if set(tier.monitors) - set(MONITORS):
-            raise ValueError(
-                f"{name}: unknown monitors {sorted(set(tier.monitors) - set(MONITORS))}"
-            )
+        if tier.readings not in ("classes", "devices") or tier.specs not in ("known", "partial"):
+            raise ValueError(f"{name}: unknown readings or specs option")
+        if tier.readings == "classes" and set(tier.monitors or {"": 0}) - set(MONITORS):
+            raise ValueError(f"{name}: monitors must be among {MONITORS}")
         return tier
 
 
@@ -77,11 +89,13 @@ class Experiment:
     query_shots: int
     reference_shots: int
     # Settings for fitting the Tier S reference model to these tasks (models/bayes/run.py).
-    reference: dict[str, int | str] | None = None
+    reference: dict[str, Any] | None = None
     # Settings for training a PFN on these tasks (models/pfn/train.py).
     training: dict[str, int | float | str | bool] | None = None
     # Evaluation sets: shots per candidate behind true_sg (0 for none).
     truth_shots: int = 0
+    # Session designs and their weights (SessionMix); None for the original single/second mix.
+    sessions: dict[str, dict] | None = None
 
     @classmethod
     def load(cls, path: Path) -> "Experiment":
@@ -118,6 +132,116 @@ class Perturbation:
         expanded = {f.name: getattr(club, f.name).expand(n) for f in dataclasses.fields(club)}
         return ClubSpec(**(expanded | changes))
 
+    def probe(self, club: ClubSpec, n: int, multiple: float, g: torch.Generator) -> ClubSpec:
+        """n probe clubs: every field of `club` moved `multiple` candidate-change sds, up or down
+        at random, and the flex one step (the other way at either end): a club a fitter hands
+        over to see how the golfer reacts to change, not a candidate (A-099)."""
+        kind = "driver" if bool(club.is_driver.reshape(-1)[0]) else "iron"
+        changes: dict[str, torch.Tensor] = {}
+        for name in PERTURBED:
+            sign = torch.where(torch.rand(n, generator=g, dtype=torch.float64) < 0.5, -1.0, 1.0)
+            changes[name] = getattr(club, name) + sign * multiple * self.sd[name][kind]
+        up = torch.rand(n, generator=g, dtype=torch.float64) < 0.5
+        flex = club.shaft_flex + torch.where(up, 1.0, -1.0)
+        changes["shaft_flex"] = torch.where(
+            (flex < 0) | (flex > MAX_FLEX), 2 * club.shaft_flex - flex, flex
+        )
+        expanded = {f.name: getattr(club, f.name).expand(n) for f in dataclasses.fields(club)}
+        return ClubSpec(**(expanded | changes))
+
+
+SESSIONS = ("single", "second", "probe", "candidates")
+
+
+@dataclass(frozen=True)
+class SessionMix:
+    """What a fitting session holds, per design, and how often each design is drawn.
+
+    - single: `a` shots with club A;
+    - second: `a` shots, the last third with a second club, a candidate-sized variant of club A;
+    - probe: `a` shots with club A, then `probe` shots with a probe club (`Perturbation.probe`);
+    - candidates: `a` shots with club A, then `each` shots with each candidate other than club A.
+    Ranges are inclusive [low, high] shot counts.
+    """
+
+    weight: dict[str, float]
+    a: dict[str, tuple[int, int]]
+    probe: tuple[int, int] = (0, 0)
+    probe_multiple: float = 2.0
+    each: tuple[int, int] = (0, 0)
+
+    @classmethod
+    def from_experiment(cls, exp: "Experiment") -> "SessionMix":
+        if exp.sessions is None:
+            p = exp.p_two_clubs
+            return cls(weight={"single": 1 - p, "second": p},
+                       a={"single": exp.context_shots, "second": exp.context_shots})  # fmt: skip
+        unknown = set(exp.sessions) - set(SESSIONS)
+        if unknown:
+            raise ValueError(f"unknown session designs {sorted(unknown)}")
+        spec = exp.sessions
+        mix = cls(
+            weight={k: float(v["weight"]) for k, v in spec.items()},
+            a={k: tuple(v["a"]) for k, v in spec.items()},
+            probe=tuple(spec.get("probe", {}).get("probe", (0, 0))),
+            probe_multiple=float(spec.get("probe", {}).get("multiple", 2.0)),
+            each=tuple(spec.get("candidates", {}).get("each", (0, 0))),
+        )
+        if abs(sum(mix.weight.values()) - 1.0) > 1e-9:
+            raise ValueError("session weights must sum to 1")
+        return mix
+
+    def max_shots(self, candidates: int) -> int:
+        extra = {"probe": self.probe[1], "candidates": (candidates - 1) * self.each[1]}
+        return max(self.a[k][1] + extra.get(k, 0) for k in self.weight)
+
+    def draw(
+        self, m: int, candidates: int, g: torch.Generator
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Each task's design (m,), an index into SESSIONS, and shots per club (m, 3 + c - 1):
+        club A, the second club, the probe club, then each candidate other than club A."""
+        names = list(self.weight)
+        w = torch.tensor([self.weight[k] for k in names], dtype=torch.float64)
+        local = torch.multinomial(w, m, replacement=True, generator=g)
+        design = torch.tensor([SESSIONS.index(k) for k in names])[local]
+
+        def counts(low_high: tuple[int, int]) -> torch.Tensor:
+            low, high = low_high
+            return torch.randint(low, high + 1, (m,), generator=g)
+
+        a = torch.stack([counts(self.a[k]) for k in names], 1).gather(1, local[:, None])[:, 0]
+        probe, each = counts(self.probe), counts(self.each)
+        n = torch.zeros(m, 3 + candidates - 1, dtype=torch.long)
+        is_ = {k: design == SESSIONS.index(k) for k in SESSIONS}
+        second = torch.where(is_["second"], a // 3, 0)
+        n[:, 0] = a - second
+        n[:, 1] = second
+        n[:, 2] = torch.where(is_["probe"], probe, 0)
+        n[:, 3:] = torch.where(is_["candidates"], each, 0)[:, None]
+        return design, n
+
+
+def assemble(parts: list[Any], club_of: torch.Tensor, shot_of: torch.Tensor) -> Any:
+    """Context rows from per-club shot batches: row (i, r) is shot shot_of[i, r] of club
+    club_of[i, r] for golfer i. Parts are Shots trees of shape (m, n_j, ...), or None."""
+    first = next(x for x in parts if x is not None)
+    if isinstance(first, torch.Tensor):
+        rows = torch.arange(club_of.shape[0])[:, None].expand_as(club_of)
+        out = first[rows, torch.zeros_like(shot_of)].clone()
+        for j, x in enumerate(parts):
+            if x is None:
+                continue
+            on = club_of == j
+            out[on] = x[rows[on], shot_of[on]]
+        return out
+    if dataclasses.is_dataclass(first):
+        return type(first)(**{
+            f.name: assemble([None if x is None else getattr(x, f.name) for x in parts],
+                             club_of, shot_of)
+            for f in dataclasses.fields(first)
+        })  # fmt: skip
+    return first
+
 
 def tree_map(fn, obj: Any) -> Any:
     """Apply fn to every tensor in a (nested) frozen dataclass; other fields are kept."""
@@ -150,6 +274,8 @@ class Generator:
     sim: Simulator
     perturb: Perturbation
     holes: Holes
+    knowledge: SpecKnowledge
+    effects: ClubEffects
     gaussian: GaussianPopulation | None = None  # Tier S golfers
 
     @classmethod
@@ -183,6 +309,8 @@ class Generator:
             sim,
             Perturbation.load(config_dir / "tasks" / "candidates.yaml"),
             Holes.load(config_dir / "utility"),
+            SpecKnowledge.load(config_dir / "tasks" / "specs_known.yaml"),
+            ClubEffects.load(config_dir / "prior" / "club_effects.yaml"),
             gaussian,
         )
 
@@ -200,6 +328,29 @@ class Generator:
                 parts.append(dataclasses.replace(part, slot=torch.full((m,), i)))
         batch = TaskBatch.cat(parts)
         return batch[torch.randperm(batch.n, generator=g)]
+
+    def read(
+        self, shots: Shots, loft: torch.Tensor, reference: ClubSpec, kind: str, g: torch.Generator
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Readings (m, k, C), their states, and each session's device, an index into
+        `device_names`."""
+        m, k = loft.shape
+        if self.tier.readings == "devices":
+            d: Devices = self.sim.readings.draw(m, g, self.tier.monitors)
+            r = self.sim.read(shots, d, loft, kind, g)
+            return r.values, r.state, d.name
+        names = list(self.tier.monitors)
+        weight = torch.tensor(list(self.tier.monitors.values()), dtype=torch.float64)
+        local = torch.multinomial(weight, m, replacement=True, generator=g)
+        values = torch.zeros(m, k, len(CHANNELS), dtype=torch.float64)
+        state = torch.zeros(m, k, len(CHANNELS), dtype=torch.long)
+        for j, name in enumerate(names):
+            idx = (local == j).nonzero(as_tuple=True)[0]
+            if len(idx):
+                sub: Shots = tree_map(lambda t, idx=idx: t[idx], shots)
+                r = self.sim.measure(sub, name, g, reference)
+                values[idx], state[idx] = r.values, r.state
+        return values, state, torch.tensor([device_names().index(n) for n in names])[local]
 
     def queries(
         self, golfers: Golfers, slot: str, candidates: list[ClubSpec], g: torch.Generator
@@ -293,7 +444,7 @@ class Generator:
         else:
             golfers = self.gaussian.sample(m, kind, g)
         if not self.tier.mishits:
-            golfers = dataclasses.replace(golfers, fat_speed_log_per_height=0.0)
+            golfers = dataclasses.replace(golfers, fat_log_loss_10mm=0.0)
             far = torch.tensor(1.0, dtype=torch.float64)  # 1 m: no strike reaches an edge
             reference = reference.with_(edge_low=-far, edge_high=far)
 
@@ -302,43 +453,53 @@ class Generator:
             self.perturb(club_a, m, self.perturb.p_candidate, g) for _ in range(exp.candidates - 1)
         ]
         second = self.perturb(club_a, m, self.perturb.p_candidate, g)
+        mix = SessionMix.from_experiment(exp)
+        probe = self.perturb.probe(club_a, m, mix.probe_multiple, g)
 
-        # Context: k shots, the last third with the second club in two-club tasks.
-        k_max = exp.context_shots[1]
-        low, high = exp.context_shots
-        k = torch.randint(low, high + 1, (m,), generator=g)
-        two = torch.rand(m, generator=g, dtype=torch.float64) < exp.p_two_clubs
+        others = [second, probe, *candidates[1:]]
+        same_head = torch.ones(m, 1 + len(others), dtype=torch.bool)
+        if self.tier.club_effects:
+            same_head[:, 1:] = torch.rand(m, len(others), generator=g) < self.knowledge.same_head
+            others = [
+                self.effects.apply(club, ~same_head[:, j], kind, g)
+                for j, club in enumerate(others, 1)
+            ]
+            candidates = [club_a, *others[2:]]
+
+        # Context: club A's shots first, then the other clubs', in the order of `clubs`.
+        clubs = [club_a, *others]
+        design, n_shots = mix.draw(m, exp.candidates, g)
+        k_max = mix.max_shots(exp.candidates)
+        k = n_shots.sum(1)
         row = torch.arange(k_max)
         in_context = row < k[:, None]
-        with_second = two[:, None] & (row >= (k - k // 3)[:, None]) & in_context
-        shots = sim.swing(golfers, slot, k_max, g, club_a)
-        if two.any():
-            shots_b = sim.swing(golfers, slot, k_max, g, second)
-            shots = tree_map2(
-                lambda a, b: torch.where(
-                    with_second.reshape(*with_second.shape, *[1] * (a.dim() - 2)), b, a
-                ),
-                shots,
-                shots_b,
-            )
+        club_of = torch.zeros(m, k_max, dtype=torch.long)
+        shot_of = torch.zeros(m, k_max, dtype=torch.long)
+        for i in range(m):
+            c = torch.repeat_interleave(torch.arange(len(clubs)), n_shots[i])
+            club_of[i, : len(c)] = c
+            shot_of[i, : len(c)] = torch.cat([torch.arange(int(x)) for x in n_shots[i]])
+        parts = [
+            sim.swing(golfers, slot, int(n_shots[:, j].max()), g, club)
+            if n_shots[:, j].max() > 0 else None
+            for j, club in enumerate(clubs)
+        ]  # fmt: skip
+        shots = assemble(parts, club_of, shot_of)
+        two = ((club_of != 0) & in_context).any(1)
 
-        names = list(self.tier.monitors)
-        mix = torch.tensor(list(self.tier.monitors.values()), dtype=torch.float64)
-        monitor_local = torch.multinomial(mix, m, replacement=True, generator=g)
-        monitor = torch.tensor([MONITORS.index(n) for n in names])[monitor_local]
-        values = torch.zeros(m, k_max, len(CHANNELS), dtype=torch.float64)
-        mask = torch.zeros(m, k_max, len(CHANNELS), dtype=torch.bool)
-        for j, name in enumerate(names):
-            idx = (monitor_local == j).nonzero(as_tuple=True)[0]
-            if len(idx):
-                sub: Shots = tree_map(lambda t, idx=idx: t[idx], shots)
-                r = sim.measure(sub, name, g, reference)
-                values[idx] = r.values
-                mask[idx] = r.mask.expand(len(idx), k_max, len(CHANNELS))
-        mask = mask & in_context[..., None]
-        spec_a, spec_b = spec_features(club_a, m, slot), spec_features(second, m, slot)
-        spec = torch.where(with_second[..., None], spec_b[:, None, :], spec_a[:, None, :])
-        context = encode_context(spec, monitor, values, mask)
+        specs = torch.stack([spec_features(c, m, slot) for c in clubs], 1)  # (m, clubs, F)
+        loft = torch.stack([c.loft.expand(m) for c in clubs], 1).gather(1, club_of)
+        values, state, monitor = self.read(shots, loft, reference, kind, g)
+        state = state * in_context[..., None]
+        known = self.knowledge.draw(m, len(clubs), g) if self.tier.specs == "partial" else None
+        # Club A is number 0; the others' numbers mean nothing, so they are shuffled.
+        number = 1 + torch.rand(m, len(clubs) - 1, generator=g).argsort(-1)
+        number = torch.cat([torch.zeros(m, 1, dtype=torch.long), number], 1)
+        number = torch.where((n_shots > 0) | (torch.arange(len(clubs)) == 0), number, -1)
+        rows = encode_clubs(specs, known, same_head, number)
+        shot_clubs = rows[torch.arange(m)[:, None], club_of] * in_context[..., None]
+        context = encode_context(shot_clubs, values, state)
+        query = rows[:, [0, *range(3, len(clubs))]]
 
         # Queries: true outcomes of fresh shots with each candidate, and their strokes gained.
         targets, sg, mean, hole, pin = self.queries(golfers, slot, candidates, g)
@@ -354,13 +515,14 @@ class Generator:
         return TaskBatch(
             context=context,
             context_mask=in_context,
-            query=torch.stack([spec_features(c, m, slot) for c in candidates], dim=1),
+            query=query,
             targets=targets[:, :, :q],
             expected_sg=sg[:, :, q:].mean(-1),
             reference_mean=mean,
             slot=torch.zeros(m, dtype=torch.long),
             monitor=monitor,
             two_clubs=two,
+            session=design,
             handicap=golfers.handicap,
             female=golfers.female,
             hole_length=hole,

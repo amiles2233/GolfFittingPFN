@@ -143,7 +143,11 @@ def main() -> None:
         [
             {"set": k, "club": c, "band": b, "in_scope": bool(s), **r}
             for k, c, b, s, r in zip(
-                kind, conditions.club, conditions.band, conditions.in_scope.tolist(), inputs,
+                kind,
+                conditions.club,
+                conditions.band,
+                conditions.in_scope.tolist(),
+                inputs,
                 strict=True,
             )
         ],
@@ -180,9 +184,7 @@ def main() -> None:
             row |= {"model": model}
             for o in OUTCOMES:
                 row[f"{o}_{DISPLAY[o][0]}"] = out[o][i].item() / DISPLAY[o][1]
-            row["emulator_inside_domain"] = (
-                bool(out["inside"][i]) if model == "emulator" else ""
-            )
+            row["emulator_inside_domain"] = bool(out["inside"][i]) if model == "emulator" else ""
             long_rows.append(row)
     write_csv(run / "outcomes.csv", long_rows)
 
@@ -243,12 +245,11 @@ def main() -> None:
         for row in summary:
             if row["outcome"] != o:
                 continue
-            cells_ = [
-                fmt(row[f"{m}_diff_mean"]) + f" ({row[f'{m}_diff_sd']:.1f})" for m in others
-            ]
+            cells_ = [fmt(row[f"{m}_diff_mean"]) + f" ({row[f'{m}_diff_sd']:.1f})" for m in others]
             lines.append(
                 f"| {row['club']} | {row['band']} | {row['ours_mean']:.1f} | "
-                + " | ".join(cells_) + " |"
+                + " | ".join(cells_)
+                + " |"
             )
     lines += ["", "## Lateral per unit of ours (least squares through the origin)", ""]
     lines += ["| club | band | " + " | ".join(others) + " |", "|" + "---|" * (2 + len(others))]
@@ -256,14 +257,21 @@ def main() -> None:
         if row["outcome"] == "lateral":
             lines.append(
                 f"| {row['club']} | {row['band']} | "
-                + " | ".join(f"{row[f'{m}_slope']:.2f}" for m in others) + " |"
+                + " | ".join(f"{row[f'{m}_slope']:.2f}" for m in others)
+                + " |"
             )
-    lines += ["", "## Published averages", "", "| row | outcome | measured | ours | "
-              + " | ".join(others) + " |", "|" + "---|" * (4 + len(others))]
+    lines += [
+        "",
+        "## Published averages",
+        "",
+        "| row | outcome | measured | ours | " + " | ".join(others) + " |",
+        "|" + "---|" * (4 + len(others)),
+    ]
     for row in bench_rows:
         lines.append(
             f"| {row['row']} | {row['outcome']} | {row['measured']:.1f} | {row['ours']:.1f} | "
-            + " | ".join(f"{row[m]:.1f}" for m in others) + " |"
+            + " | ".join(f"{row[m]:.1f}" for m in others)
+            + " |"
         )
     (run / "summary.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))

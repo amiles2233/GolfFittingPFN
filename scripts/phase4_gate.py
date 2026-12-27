@@ -33,6 +33,7 @@ from phase2_gate import BLUE, INK2, ORANGE, style  # noqa: E402
 from golfpfn.models.bayes.tier_s import predictive  # noqa: E402
 from golfpfn.models.pfn.train import Trained  # noqa: E402
 from golfpfn.rng import make_generator  # noqa: E402
+from golfpfn.tasks.encoding import unchanged  # noqa: E402
 from golfpfn.tasks.generator import Generator  # noqa: E402
 from golfpfn.tasks.schema import TARGETS, TaskBatch  # noqa: E402
 from golfpfn.units import YARD  # noqa: E402
@@ -95,7 +96,7 @@ def compare(tier: str, pfn: Path, base: Path | None) -> list[str]:
         nll["no context"] = baseline.nll(baseline.logits(hidden), valid.targets)
     n, c = valid.n, valid.query.shape[1]
     cand = torch.arange(c).expand(n, c)
-    differs = (valid.query != valid.query[:, :1]).any(-1)
+    differs = ~unchanged(valid.query)
     two = valid.two_clubs[:, None].expand(n, c)
     lines = [f"Tier {tier}: {n} validation tasks, NLL per query shot (lower is better)"]
     lines += table("club A itself", nll, cand == 0)

@@ -1,0 +1,72 @@
+# 96 golfers (79 men, 17 women; mean handicap 5.5, range -5 to 29), 5-iron from natural turf, 1,127 shots
+# with a blade of 25.7 deg loft. Strikes classed by the height of the leading edge at impact, from
+# motion capture: fat if any part of it is below the ground, thin if it meets the ball itself. Tops and shanks were
+# removed. Rows are CONGU categories: 1 (handicap under 6), 2 (6-12), 3+ (over 12).
+
+shots:
+  unit: "1"
+  source_id: corke-2021-mishits
+  confidence: well-established
+  note: Table 4.
+  values: {cat_1: 666, cat_2: 320, cat_3: 141}
+fat:
+  unit: "1"
+  source_id: corke-2021-mishits
+  confidence: well-established
+  note: Table 4, shots.
+  values: {cat_1: 224, cat_2: 98, cat_3: 35}
+thin:
+  unit: "1"
+  source_id: corke-2021-mishits
+  confidence: well-established
+  note: Table 4, shots.
+  values: {cat_1: 17, cat_2: 20, cat_3: 21}
+handicap:
+  unit: stroke
+  source_id: own-judgment
+  confidence: guess
+  note: Typical handicap in each category, chosen to give the published mean of 5.5. The paper does not print them.
+  values: {cat_1: 1, cat_2: 9, cat_3: 18}
+golfers:
+  unit: "1"
+  source_id: corke-2021-mishits
+  confidence: well-established
+  values: {men: 79, women: 17}
+club_speed:
+  unit: mph
+  source_id: own-judgment
+  confidence: guess
+  note: Typical 5-iron club speed in the study, which prints none. Only turns the small changes in club speed below into shares.
+  values: {all: 86}
+static_loft:
+  unit: deg
+  source_id: corke-2021-mishits
+  confidence: well-established
+  note: Table 1.
+  values: {blade: 25.7}
+
+# What a fat strike costs, by depth of the leading edge below the ground. Read off the points of Figs. 5 and 6 by a
+# script: about 195 of the 357 fat shots could be told apart, almost all of the deeper ones. Shallower
+# than 3.5 mm the points overlap too much to average, so those are left out.
+depth:
+  unit: mm
+  source_id: corke-2021-mishits
+  confidence: plausible
+  values: {b_1: 4.2, b_2: 5.7, b_3: 7.5, b_4: 9.7, b_5: 12.3}
+points:
+  unit: "1"
+  source_id: corke-2021-mishits
+  confidence: plausible
+  values: {b_1: 46, b_2: 22, b_3: 23, b_4: 12, b_5: 8}
+efficiency:
+  unit: "1"
+  source_id: corke-2021-mishits
+  confidence: plausible
+  note: Ball speed over club speed, Fig. 6. ground is the typical value with the leading edge just at the ground.
+  values: {ground: 1.39, b_1: 1.281, b_2: 1.250, b_3: 1.185, b_4: 1.168, b_5: 0.931}
+club_speed_change:
+  unit: mph
+  source_id: corke-2021-mishits
+  confidence: plausible
+  note: Against the player's own session mean, Fig. 5.
+  values: {b_1: -1.7, b_2: -2.4, b_3: -2.7, b_4: -3.0, b_5: -7.4}

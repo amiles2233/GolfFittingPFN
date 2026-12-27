@@ -64,7 +64,14 @@ def generate(
     return run, shards * exp.tasks_per_shard / (time.perf_counter() - t0)
 
 
-def load_run(run: Path):
+def load_run(run: Path, tasks: int | None = None):
+    """A run's tasks in shard order; with `tasks`, only the shards holding the first that many."""
     from golfpfn.tasks.schema import TaskBatch
 
-    return TaskBatch.cat([TaskBatch.load(p) for p in sorted((run / "tasks").glob("shard_*.pt"))])
+    batches, n = [], 0
+    for p in sorted((run / "tasks").glob("shard_*.pt")):
+        if tasks is not None and n >= tasks:
+            break
+        batches.append(TaskBatch.load(p))
+        n += batches[-1].n
+    return TaskBatch.cat(batches)

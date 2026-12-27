@@ -1,6 +1,7 @@
 # How clubs in a fitting differ. Club A, the club the golfer brings, differs from the catalogue
 # reference for its slot; each candidate differs from club A. Each spec field changes with
-# probability p_change, independently, by a normal amount; flex moves one step. A-092.
+# probability p_change, independently, by a normal amount; flex moves one step. A-092. Address
+# face angle and CG position change only for drivers (A-098).
 
 p_change:
   unit: "1"
@@ -13,3 +14,5 @@ lie_change_sd: {unit: deg, source_id: own-judgment, confidence: guess, values: {
 length_change_sd: {unit: in, source_id: own-judgment, confidence: guess, values: {driver: 0.75, iron: 0.5}}
 head_mass_change_sd: {unit: g, source_id: own-judgment, confidence: guess, note: "Weight ports and swingweight changes", values: {driver: 5.0, iron: 4.0}}
 shaft_mass_change_sd: {unit: g, source_id: own-judgment, confidence: guess, note: "Iron shafts run from about 60 g graphite to 130 g steel", values: {driver: 10.0, iron: 20.0}}
+face_address_change_sd: {unit: deg, source_id: own-judgment, confidence: guess, note: "Adjustable driver hosels and closed-faced heads, a degree or two; irons are not changed", values: {driver: 1.5, iron: 0.0}}
+cg_toe_change_sd: {unit: mm, source_id: own-judgment, confidence: guess, note: "Draw-biased heads and sliding weights move the CG a few mm toward the heel or toe; irons are not changed", values: {driver: 4.0, iron: 0.0}}

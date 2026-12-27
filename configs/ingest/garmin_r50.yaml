@@ -1,0 +1,19 @@
+# Garmin R50 rows as in `blummer-2025-r50`. Built from that file; not checked against Garmin's own
+# export. The file has no club column, so set `club` for a file of one club's shots.
+monitor: garmin_r50
+club: CLUB
+columns:
+  Club Speed (mph): {field: club_speed, unit: mph}
+  Attack Angle (deg): {field: attack_angle, unit: deg}
+  Club Path (deg): {field: path, unit: deg}
+  Club Face (deg): {field: face_angle, unit: deg}
+  Ball Speed (mph): {field: ball_speed, unit: mph}
+  Launch Angle (deg): {field: launch_angle, unit: deg}
+  Launch Direction (deg): {field: azimuth, unit: deg}
+  Spin Rate (rpm): {field: spin_rate, unit: rpm}
+  Spin Axis (deg): {field: spin_axis, unit: deg}
+  Apex Height (ft): {field: apex, unit: ft}
+  Carry Distance (yards): {field: carry, unit: yd}
+  Carry Deviation Distance (yards): {field: lateral, unit: yd}
+clubs:
+  CLUB: {slot: 7i}

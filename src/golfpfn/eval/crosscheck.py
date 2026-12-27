@@ -197,7 +197,7 @@ def emulator(conditions: Conditions, surrogate: FlightSurrogate) -> dict[str, to
     return {
         "carry": p["carry"],
         "lateral": p["lateral"],
-        "apex": nan,
+        "apex": p["apex"],
         "descent": nan,
         "roll": _signed_roll(p["carry"], p["lateral"], p["total"], p["total_lateral"]),
         "total": p["total"],
@@ -234,6 +234,7 @@ def from_opengolfcoach(outputs: list[dict[str, Any]]) -> dict[str, torch.Tensor]
     Its frame: x downrange, y right, z up. It reports the landing and the straight-line distance
     to where the ball stops, which lies along the landing heading; the stop is recovered from both.
     """
+
     def col(key: str, axis: str | None = None) -> torch.Tensor:
         values = [o[key][axis] if axis else o[key] for o in outputs]
         return torch.tensor(values, dtype=torch.float64)

@@ -55,7 +55,7 @@ def swings(request, sim, gaussian):
     slot = request.param
     g = make_generator(11, len(slot))
     kind = "driver" if slot == "driver" else "iron"
-    golfers = dataclasses.replace(gaussian.sample(N, kind, g), fat_speed_log_per_height=0.0)
+    golfers = dataclasses.replace(gaussian.sample(N, kind, g), fat_log_loss_10mm=0.0)
     far = torch.tensor(1.0, dtype=torch.float64)
     reference = sim.catalogue[slot].with_(edge_low=-far, edge_high=far)
     club = Perturbation.load()(reference, N, 1.0, g)

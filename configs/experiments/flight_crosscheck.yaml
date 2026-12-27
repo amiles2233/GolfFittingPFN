@@ -61,7 +61,6 @@ spin_axis: {dist: uniform, low: -15.0, high: 15.0, unit: deg, source_id: own-jud
 azimuth: {dist: uniform, low: -4.0, high: 4.0, unit: deg, source_id: own-judgment, confidence: guess, note: "Positive starts right"}
 
 # The simulators compared, pinned. Neither is a dependency of this project; see docs/sources.md.
-simulators:
 # Both are given our atmosphere (A-001: sea level, 15 C, dry; density 1.225 kg/m^3). OpenGolfCoach
 # takes it as inputs (its own default is 25 C and 50% humidity); libgolf's default is already a
 # dry standard day (59 F, 29.92 inHg), which the harness uses. Their gravity constants differ from

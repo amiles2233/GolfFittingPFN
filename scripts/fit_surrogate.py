@@ -28,25 +28,26 @@ from golfpfn.sim.surrogate import (
 )
 from golfpfn.units import YARD
 
+REPORTED = ("carry", "lateral", "total", "total_lateral", "apex")
+
 
 def targets(launch: Launch, params: FlightParams) -> torch.Tensor:
     f = fly(launch, params)
     sign = torch.where(launch.spin_axis < 0, -1.0, 1.0)
-    return torch.stack([f.carry, sign * f.lateral, f.total, sign * f.total_lateral], dim=-1)
+    return torch.stack([f.carry, sign * f.lateral, f.total, sign * f.total_lateral, f.apex], dim=-1)
 
 
 def errors(surrogate: FlightSurrogate, launch: Launch, params: FlightParams) -> torch.Tensor:
-    """|emulator - ODE| in yards, columns carry, lateral, total, total lateral."""
+    """|emulator - ODE| in yards, columns REPORTED."""
     f = fly(launch, params)
     p = surrogate.predict(launch)
-    names = ("carry", "lateral", "total", "total_lateral")
-    return torch.stack([(p[k] - getattr(f, k)).abs() / YARD for k in names], dim=-1)
+    return torch.stack([(p[k] - getattr(f, k)).abs() / YARD for k in REPORTED], dim=-1)
 
 
 def report(label: str, e: torch.Tensor) -> None:
     q = torch.tensor([0.5, 0.99, 1.0], dtype=e.dtype)
     print(f"  {label} ({len(e)} launches): median / 99% / max error, yd")
-    for i, name in enumerate(("carry", "lateral", "total", "total lateral")):
+    for i, name in enumerate(REPORTED):
         a, b, c = torch.quantile(e[:, i], q).tolist() if len(e) < 2**24 else (0, 0, 0)
         print(f"    {name:14s}{a:6.2f}{b:7.2f}{c:7.2f}")
 

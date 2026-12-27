@@ -1,7 +1,8 @@
 """Delivery: golfer + club -> club state at impact, shot by shot.
 
 The golfer's mean delivery is defined with the reference club for the slot. A candidate club moves
-it through that golfer's adaptation coefficients times (candidate spec - reference spec), then
+it through that golfer's adaptation coefficients times (candidate spec - reference spec), plus what
+no spec explains (`ClubSpec.effect_*`), then
 shot-to-shot noise is added.
 """
 
@@ -42,13 +43,18 @@ def mean_delivery(
     d_head = club.head_mass - reference.head_mass
     d_shaft = club.shaft_mass - reference.shaft_mass
     d_flex = club.shaft_flex - reference.shaft_flex
+    d_face = club.face_address - reference.face_address
+    d_cg_toe = club.cg_toe - reference.cg_toe
 
     delivery = Delivery(
-        club_speed=speed
-        + a["speed_per_length"] * d_length
-        + a["speed_per_head_mass"] * d_head
-        + a["speed_per_shaft_mass"] * d_shaft
-        + a["speed_per_flex"] * d_flex,
+        club_speed=(
+            speed
+            + a["speed_per_length"] * d_length
+            + a["speed_per_head_mass"] * d_head
+            + a["speed_per_shaft_mass"] * d_shaft
+            + a["speed_per_flex"] * d_flex
+        )
+        * torch.exp(club.effect_speed_log),
         attack_angle=attack
         + a["attack_per_length"] * d_length
         + a["attack_per_shaft_mass"] * d_shaft,
@@ -57,13 +63,21 @@ def mean_delivery(
         + a["loft_passthrough"] * d_loft
         + a["loft_per_head_mass"] * d_head
         + a["loft_per_shaft_mass"] * d_shaft
-        + a["loft_per_flex"] * d_flex,
+        + a["loft_per_flex"] * d_flex
+        + club.effect_loft,
         face_angle=base(golfers.face)
         + a["face_per_length"] * d_length
         + a["face_per_head_mass"] * d_head
-        + a["face_per_flex"] * d_flex,
-        strike_toe=base(golfers.strike_toe) + a["strike_toe_per_length"] * d_length,
-        strike_high=base(golfers.strike_high) + a["strike_high_per_length"] * d_length,
+        + a["face_per_flex"] * d_flex
+        + a["face_passthrough"] * d_face
+        + a["face_per_cg_toe"] * d_cg_toe
+        + club.effect_face,
+        strike_toe=base(golfers.strike_toe)
+        + a["strike_toe_per_length"] * d_length
+        + club.effect_strike_toe,
+        strike_high=base(golfers.strike_high)
+        + a["strike_high_per_length"] * d_length
+        + club.effect_strike_high,
         lie_error=golfers.lie_error + d_lie + a["lie_per_length"] * d_length,
     )
     log_spread = (
@@ -74,9 +88,16 @@ def mean_delivery(
     return delivery, log_spread
 
 
-def fat_loss(strike_high: torch.Tensor, fat_height: float, per_height: float) -> torch.Tensor:
-    """Log speed an iron loses to the turf, growing with how high on the face it meets the ball."""
-    return per_height * (strike_high - fat_height).clamp(min=0.0)
+FAT_DEPTH = 10e-3  # m, the depth at which `fat_log_loss_10mm` is quoted: a unit, not an assumption
+
+
+def fat_loss(
+    strike_high: torch.Tensor, fat_height: float, loss_10mm: float, power: float
+) -> torch.Tensor:
+    """Log speed an iron loses to the turf, growing with how deep it digs: the deeper the leading
+    edge, the higher on the face it meets the ball."""
+    depth = (strike_high - fat_height).clamp(min=0.0)
+    return loss_10mm * (depth / FAT_DEPTH) ** power
 
 
 def deliver(
@@ -102,7 +123,7 @@ def deliver(
     # Drives are teed up, so they are spared.
     on_turf = 1.0 - club.is_driver.expand(golfers.n)[:, None]
     turf_loss = on_turf * fat_loss(
-        strike_high, golfers.fat_height, golfers.fat_speed_log_per_height
+        strike_high, golfers.fat_height, golfers.fat_log_loss_10mm, golfers.fat_power
     )
     return Delivery(
         club_speed=m.club_speed * torch.exp(speed),

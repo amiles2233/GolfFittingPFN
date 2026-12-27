@@ -1,0 +1,5 @@
+# Calibrating the Phase 8 network's advice (scripts/fit_advice.py), as advice.yaml did for Phase 7.
+model: phase8_tier_f_train/best.pt
+run: phase8_tier_f-seed20270121
+shifted: phase8_tier_f-seed20270121-adaptation_wide
+seed: 20270131

@@ -3,6 +3,8 @@ name = "golfpfn"
 version = "0.1.0"
 description = "Prior-data fitted network for golf club fitting (research prototype)"
 readme = "README.md"
+license = "PolyForm-Noncommercial-1.0.0"
+license-files = ["LICENSE.md"]
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "numba>=0.68.1",
@@ -21,6 +23,12 @@ dev = [
     "ruff>=0.6",
     "scipy>=1.18.1",
 ]
+tabpfn = [
+    "tabpfn==10.5.0",
+]
+tabpfn-client = [
+    "tabpfn-client==0.11.6",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -31,6 +39,10 @@ packages = ["src/golfpfn"]
 
 [tool.uv]
 python-preference = "only-managed"
+# TabPFN's local package and Prior Labs' API client pin incompatible scikit-learn versions. Run the
+# client from its own environment: UV_PROJECT_ENVIRONMENT=.venv-tabpfn-client uv run --group
+# tabpfn-client ...
+conflicts = [[{ group = "tabpfn" }, { group = "tabpfn-client" }]]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

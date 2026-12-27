@@ -94,7 +94,7 @@ class Trained:
     @classmethod
     def load(cls, path: Path, device: str = "cpu") -> "Trained":
         saved = torch.load(path, map_location="cpu", weights_only=False)
-        model = PFN(PFNConfig(**saved["config"]))
+        model = PFN(PFNConfig(**({"layout": 1} | saved["config"])))
         model.load_state_dict(saved["state"])
         model.to(device).eval()
         atoms = saved.get("atoms", [None] * len(saved["borders"]))

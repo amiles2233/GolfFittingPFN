@@ -7,7 +7,15 @@ import torch
 
 from golfpfn.rng import make_generator
 from golfpfn.sim.measurement import CHANNELS
-from golfpfn.tasks.encoding import CONTEXT_FEATURES, QUERY_FEATURES, club_number, decode_context
+from golfpfn.tasks.encoding import (
+    CONTEXT_FEATURES,
+    QUERY_FEATURES,
+    SPEC_FIELDS,
+    club_number,
+    decode_clubs,
+    decode_context,
+    unchanged,
+)
 from golfpfn.tasks.generator import Generator
 from golfpfn.tasks.schema import TARGETS, TaskBatch
 
@@ -49,13 +57,19 @@ def test_same_shard_same_tasks_other_shard_other_tasks(task_generator, batch):
     assert not torch.equal(task_generator.shard(1).targets, batch.targets)
 
 
-def test_first_query_is_club_a(batch):
+@pytest.fixture(scope="module")
+def classes(classes_generator):
+    return classes_generator.shard(0)
+
+
+def test_first_query_is_club_a(classes):
+    batch = classes
     d = decode_context(batch.context)
     first_row_spec = d["spec"][:, 0]  # the first context shot is always with club A
-    assert torch.equal(first_row_spec, batch.query[:, 0])
+    assert torch.equal(first_row_spec, batch.query[:, 0, : len(SPEC_FIELDS)])
     one_club = ~batch.two_clubs
-    rows = d["spec"][one_club]
-    assert (rows == batch.query[one_club, 0][:, None]).all()
+    want = batch.query[one_club, 0][:, None, : len(SPEC_FIELDS)]
+    assert (d["spec"][one_club] == want).all(-1)[batch.context_mask[one_club]].all()
 
 
 def test_two_club_tasks_use_a_second_club_for_the_last_third(batch, task_generator):
@@ -64,12 +78,11 @@ def test_two_club_tasks_use_a_second_club_for_the_last_third(batch, task_generat
     assert batch.two_clubs.double().mean().item() == pytest.approx(p, abs=0.1)
     i = batch.two_clubs.nonzero()[0, 0]
     k = int(batch.context_mask[i].sum())
-    second = (d["spec"][i, :k] != batch.query[i, 0]).any(-1)
-    assert second[: k - k // 3].sum() == 0
-    # The second club may match club A by chance in every field; it nearly never does.
+    assert (d["club"][i, : k - k // 3] == 0).all() and (d["club"][i, k - k // 3 : k] > 0).all()
 
 
-def test_monitor_channels_follow_the_monitor(batch):
+def test_monitor_channels_follow_the_monitor(classes):
+    batch = classes
     d = decode_context(batch.context)
     camera = batch.monitor == 0
     toe = CHANNELS.index("strike_toe")
@@ -127,9 +140,10 @@ def test_save_and_load_round_trip(batch, tmp_path):
     assert identical(batch, again)
 
 
-def test_truth_shots_leave_the_task_unchanged_and_tie_identical_clubs(task_generator, batch):
+def test_truth_shots_leave_the_task_unchanged_and_tie_identical_clubs(classes_generator, classes):
     """Evaluation truth comes from its own generator, so the rest of the task is the same; and
     the truth shots are paired across candidates, so a candidate identical to club A ties it."""
+    task_generator, batch = classes_generator, classes
     exp = dataclasses.replace(task_generator.experiment, truth_shots=512)
     with_truth = dataclasses.replace(task_generator, experiment=exp).shard(0)
     stripped = dataclasses.replace(with_truth, true_sg=None, true_sg_diff_se=None)
@@ -138,7 +152,7 @@ def test_truth_shots_leave_the_task_unchanged_and_tie_identical_clubs(task_gener
     se = with_truth.true_sg_diff_se
     assert se.shape == (batch.n, exp.candidates, exp.candidates)
     assert torch.equal(se, se.transpose(1, 2)) and (se.diagonal(dim1=1, dim2=2) == 0).all()
-    same = (batch.query == batch.query[:, :1]).all(-1)[:, 1:]
+    same = unchanged(batch.query)[:, 1:]
     assert same.any()
     gap = with_truth.true_sg[:, 1:] - with_truth.true_sg[:, :1]
     # Exact up to rounding: Tier F's ODE fallback integrates the whole batch together.
@@ -157,3 +171,38 @@ def test_every_shift_applies_and_changes_the_simulator():
         assert load_shift(name)["description"]
         with shifted_configs(name) as configs:
             assert (configs / "physics" / "aero.yaml").exists()
+
+
+def test_unknown_specs_and_other_heads(task_generator):
+    b = task_generator.shard(0)
+    q = decode_clubs(b.query)
+    known, same = q["known"], q["same_head"]
+    assert 0.3 < known.double().mean() < 0.9 and 0.3 < same[:, 1:].double().mean() < 0.7
+    assert (q["spec"][..., 2:][~known] == 0).all()  # nothing leaks through a hidden column
+    assert (q["change"][~q["change_known"]] == 0).all()
+    assert q["change_known"][same].all()  # the same head adjusted: every change is known
+    known_a = known[:, :1]
+    other = ~same[..., None]
+    assert torch.equal(q["change_known"] & other, known & known_a & other)
+    d = decode_context(b.context)
+    # A club's columns are the same on every shot, and club 0 is club A.
+    for i in range(20):
+        k = int(b.context_mask[i].sum())
+        a = b.context[i, :k][d["club"][i, :k] == 0][:, : len(QUERY_FEATURES)]
+        assert (a == b.query[i, 0]).all()
+
+
+def test_devices_vary_and_leave_gaps(task_generator, batch):
+    d = decode_context(batch.context)
+    names = task_generator.sim.readings.weight
+    assert len(set(batch.monitor.tolist())) > 5
+    from golfpfn.sim.readings import device_names
+
+    used = {device_names()[int(m)] for m in batch.monitor}
+    assert all(names[k] > 0 for k in used)  # held-out devices are not drawn
+    for state in (1, 2, 3):
+        assert (d["state"] == state).any()
+    club = CHANNELS.index("club_speed")
+    some = d["mask"][..., club].any(1)
+    gaps = some & (~d["mask"][..., club] & batch.context_mask).any(1)
+    assert gaps.any() and not some.all()

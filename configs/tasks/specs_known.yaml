@@ -1,0 +1,15 @@
+# Which specs a fitter knows (A-115). Read by tiers with `specs: partial`. All own judgment: loft, lie
+# and length are printed or easily measured, head mass and CG almost never known.
+
+p_unknown:
+  unit: "1"
+  source_id: own-judgment
+  confidence: guess
+  note: Chance that a spec of club A is unknown, in sessions where any is
+  values: {loft: 0.2, lie: 0.4, length: 0.2, head_mass: 0.8, shaft_mass: 0.5, shaft_flex: 0.2, face_address: 0.5, cg_toe: 0.8}
+sessions:
+  unit: "1"
+  source_id: own-judgment
+  confidence: guess
+  note: "all_known: share of sessions with every spec known. other_*: chance that another club's spec is unknown when club A's is, or is not. same_head: chance that another club is club A's head adjusted, so that every change is known (A-114)"
+  values: {all_known: 0.25, other_if_unknown: 0.6, other_if_known: 0.1, same_head: 0.5}

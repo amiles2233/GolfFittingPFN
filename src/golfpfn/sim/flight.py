@@ -30,10 +30,11 @@ class Flight:
     total_lateral: torch.Tensor
 
     @classmethod
-    def positions(cls, carry, lateral, total, total_lateral) -> "Flight":
-        """Where the ball lands and stops; trajectory fields are NaN. The emulator gives these."""
+    def positions(cls, carry, lateral, total, total_lateral, apex) -> "Flight":
+        """Where the ball lands and stops and how high it goes; other trajectory fields are NaN.
+        The emulator gives these."""
         nan = torch.full_like(carry, torch.nan)
-        return cls(carry, lateral, nan, nan, nan, nan, nan, total, total_lateral)
+        return cls(carry, lateral, apex, nan, nan, nan, nan, total, total_lateral)
 
 
 @dataclass(frozen=True)
@@ -63,9 +64,9 @@ def drag_lift(
     s = spin_ratio.clamp(max=a["spin_ratio_max"])
     beyond = spin_ratio - s
     cd = a["cd_0"] + a["cd_s"] * s + a["cd_ss"] * s**2 + a["cd_re"] * reynolds
-    cd = cd + a["cd_ext"] * beyond + a["cd_re_ext"] * (reynolds - RE_PIVOT)
+    cd = cd + a["cd_ext"] * beyond + a["cd_re_ext"] * (reynolds - RE_PIVOT) + a["cd_0_ext"]
     cl = a["cl_0"] + a["cl_s"] * s + a["cl_ss"] * s**2 + a["cl_re"] / reynolds**2
-    cl = cl + a["cl_ext"] * beyond
+    cl = cl + a["cl_ext"] * beyond + a["cl_0_ext"]
     return cd, cl.clamp(min=0.0)
 
 
@@ -161,18 +162,21 @@ def bounce_and_roll(
 ) -> torch.Tensor:
     """Distance run after landing, along the landing direction. Negative if the ball spins back.
 
-    Each bounce is an impact with turf that gives way, represented by tilting the surface back
-    toward the ball. The ball leaves the bounce rolling. Air drag between bounces is ignored.
+    Penner (2002): each bounce is an impact with turf that gives way, represented by tilting the
+    surface back toward the ball. The tilt grows with speed and with the impact angle from the
+    vertical, so a steep landing meets less of it. The ball leaves the bounce rolling, and once a
+    bounce is too low to count it only rolls. Air drag between bounces is ignored.
     """
     g, r, ground = params.env["gravity"], params.ball_radius, params.ground
     vx, vz = speed * torch.cos(angle), -speed * torch.sin(angle)
     back = spin.clone()  # positive = backspin
     distance = torch.zeros_like(speed)
+    bouncing = torch.ones_like(speed, dtype=torch.bool)
     for _ in range(max_bounces):
         v = torch.sqrt(vx**2 + vz**2)
-        approach = torch.atan2(-vz, vx.abs().clamp(min=1e-9))
-        steepness = (approach / math.radians(44.4)) ** ground["crater_exponent"]
-        tilt = ground["crater_angle"] * (v / 18.6) * steepness
+        from_vertical = torch.atan2(vx.abs().clamp(min=1e-9), -vz)
+        shallowness = (from_vertical / math.radians(44.4)) ** ground["crater_exponent"]
+        tilt = ground["crater_angle"] * (v / 18.6) * shallowness
         tilt = tilt * torch.sign(vx)
         c, s = torch.cos(tilt), torch.sin(tilt)
         # Components along and perpendicular to the tilted surface (normal leans back by `tilt`).
@@ -182,13 +186,13 @@ def bounce_and_roll(
         e = torch.where(depth > 20.0, torch.full_like(e, ground["bounce_floor"]), e)
         along_out = (5.0 * along - 2.0 * r * back) / 7.0
         normal_out = e * depth
-        vx = along_out * c - normal_out * s
-        vz = along_out * s + normal_out * c
-        back = -along_out / r
-        hop = vz > 0.3
-        distance = distance + torch.where(hop, 2.0 * vx * vz / g, torch.zeros_like(vx))
-        vz = torch.where(hop, -vz, torch.zeros_like(vz))
-        if not hop.any():
+        up = along_out * s + normal_out * c
+        vx = torch.where(bouncing, along_out * c - normal_out * s, vx)
+        back = torch.where(bouncing, -along_out / r, back)
+        bouncing = bouncing & (up > 0.3)  # a hop of about 5 mm, Penner's transition to rolling
+        distance = distance + torch.where(bouncing, 2.0 * vx * up / g, torch.zeros_like(vx))
+        vz = torch.where(bouncing, -up, torch.zeros_like(up))
+        if not bouncing.any():
             break
     # Rolling without slipping: 7/10 v^2 of kinetic energy per unit mass against the resistance.
     return distance + 0.7 * vx * vx.abs() / (ground["rolling_resistance"] * g)

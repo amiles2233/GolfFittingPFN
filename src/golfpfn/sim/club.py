@@ -9,6 +9,8 @@ from golfpfn.config import CONFIG_DIR, load_tables
 from golfpfn.units import INCH
 
 OUNCE = 0.028349523125  # kg
+_ZERO = torch.zeros((), dtype=torch.float64)
+EFFECTS = ("speed_log", "face", "loft", "strike_toe", "strike_high")
 
 
 @dataclass(frozen=True)
@@ -17,7 +19,9 @@ class ClubSpec:
 
     The strike frame has its origin at the face centre: toe-ward and up the face are positive.
     `cg_toe` and `cg_high` locate the point on the face directly in front of the CG (the sweet
-    spot) in that frame; `cg_depth` is how far the CG sits behind the face.
+    spot) in that frame; `cg_depth` is how far the CG sits behind the face. A heel-ward `cg_toe` is
+    a draw-biased head. `face_address` is where the face points when the club is soled, as an
+    adjustable hosel or a closed-faced head sets it.
     """
 
     is_driver: torch.Tensor  # 1.0 for a driver, 0.0 for an iron
@@ -35,9 +39,16 @@ class ClubSpec:
     moi_normal: torch.Tensor  # about the face normal
     face_curvature_h: torch.Tensor  # 1 / bulge radius, 0 for a flat face
     face_curvature_v: torch.Tensor  # 1 / roll radius, 0 for a flat face
+    face_address: torch.Tensor  # face angle at address as soled, right of target positive
     shaft_mass: torch.Tensor
     grip_mass: torch.Tensor
     shaft_flex: torch.Tensor  # ordinal steps: R = 0, S = 1, X = 2
+    # What the golfer does differently with this club that no spec explains (A-114).
+    effect_speed_log: torch.Tensor = _ZERO
+    effect_face: torch.Tensor = _ZERO
+    effect_loft: torch.Tensor = _ZERO
+    effect_strike_toe: torch.Tensor = _ZERO
+    effect_strike_high: torch.Tensor = _ZERO
 
     def with_(self, **changes: torch.Tensor | float) -> "ClubSpec":
         """A copy with some fields replaced, e.g. `spec.with_(loft=9 * DEG)`."""

@@ -99,6 +99,20 @@ def test_gear_effect_grows_with_cg_depth(sim, driver, iron):
     assert side[0] > 1.5 * side[1] > 0
 
 
+def test_draw_bias_is_gear_effect_from_where_the_cg_sits(sim, driver):
+    """On a flat face, moving the CG 4 mm toward the heel is the same impact as striking 4 mm
+    toward the toe: only the strike's offset from the CG matters. With bulge, a heel-ward CG still
+    curves a centred strike left (draw spin) and a toe-ward one right, symmetrically."""
+    flat = driver.with_(face_curvature_h=0.0, face_curvature_v=0.0)
+    biased = hit(sim, flat.with_(cg_toe=flat.cg_toe - 0.004))
+    struck = hit(sim, flat, strike_toe=4.0)
+    for name in ("ball_speed", "launch_angle", "azimuth", "spin_rate", "spin_axis"):
+        assert getattr(biased, name).item() == pytest.approx(getattr(struck, name).item(), rel=1e-9)
+    heel, toe = (hit(sim, driver.with_(cg_toe=driver.cg_toe + d)) for d in (-0.004, 0.004))
+    assert heel.spin_axis < -1 * DEG and toe.spin_axis > 1 * DEG
+    assert heel.spin_axis.item() == pytest.approx(-toe.spin_axis.item(), rel=1e-9)
+
+
 def test_vertical_gear_effect(sim, driver):
     low, centre, high = hit(sim, driver, strike_high=[-10.0, 0.0, 10.0]).spin_rate / RPM
     assert low > centre + 300 and high < centre - 300

@@ -1,0 +1,9 @@
+# Bounce and roll against landing angle (from the ground), as straight lines printed by the USGA and R&A:
+# run = intercept + slope * angle. Not used in calibration.
+#   usga_2019: balls fired at the USGA test range fairway, 10-36 deg, 75-90 ft/s, 1,800 rpm (the report
+#              prints rev/s), slope and intercept from Table 1.
+#   tour:      average over PGA TOUR championships 2016-2018, from ShotLink totals and TrackMan landings;
+#              slope and intercept from section 3.2. Drives land at 39 deg on average.
+
+slope: {unit: "yd/deg", source_id: usga-randa-2021-bounce, confidence: well-established, values: {usga_2019: -1.79, tour: -1.52}}
+intercept: {unit: "yd", source_id: usga-randa-2021-bounce, confidence: well-established, values: {usga_2019: 88.3, tour: 81}}

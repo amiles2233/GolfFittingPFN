@@ -1,6 +1,7 @@
 """The flight emulator against the ODE it stands in for.
 
-Bounds: 99% of carries and totals within 1.5 yd and laterals within 0.5 yd over the domain, and
+Bounds: 99% of carries, totals and peak heights within 1.5 yd and laterals within 0.5 yd over the
+domain, and
 no error over 6 yd anywhere. Launch monitors' own carry error is a few yards, so the emulator is
 well inside measurement noise. Own judgment; the held-out numbers are in scripts/fit_surrogate.py.
 """
@@ -14,7 +15,7 @@ from golfpfn.sim.impact import Launch, spin_vector
 from golfpfn.sim.surrogate import FlightSurrogate, fly_fast, sample_domain
 from golfpfn.units import DEG, RPM, YARD
 
-NAMES = ("carry", "lateral", "total", "total_lateral")
+NAMES = ("carry", "lateral", "total", "total_lateral", "apex")
 
 
 @pytest.fixture(scope="module")

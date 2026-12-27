@@ -3,16 +3,23 @@
     uv run python scripts/calibrate_population.py            # print
     uv run python scripts/calibrate_population.py --write    # also update the configs
 
-Speed: a level and a slope on handicap for each sex, fitted to driver club speed.
+Speed: a level and a slope on handicap for each sex and each of three sources (R22-01, TrackMan
+Combine users, and the Shanghai golfers we may tune on), fitted to driver club speed. Golfers
+follow the average of the three lines, and the spread between the lines is added to the spread
+between golfers (A-108). Mean driver attack angle is averaged over the same three sources, and how
+loft goes with it across golfers comes from the Shanghai ones (A-109). Everything below is fitted to
+R22-01 with golfers at R22-01's own speeds and attack angles.
 
 Spread: the report's standard deviations pool the differences between golfers with their
 shot-to-shot scatter, so only the total is fitted. Shot-to-shot scatter at the reference handicap
 stays at its configured value; what is fitted is its growth with handicap, and how much golfers
 differ. Fitted to the four men's amateur groups with driver and 6-iron. Holdout: all women's groups.
 
-Direction: how closely the face follows the path, between golfers and from shot to shot, is fitted
-by simulating the men's groups through impact and matching the spread of face angle, path, start
-direction and spin axis. Holdout: women, and everyone's lateral spread in yards.
+Direction: how closely the face follows the path, between golfers (driver and irons apart) and from
+shot to shot, is fitted by simulating all eight amateur groups through impact and matching the
+spread of face angle, path, start direction and spin axis. Groups count by how many golfers they
+hold. Women are included because the weakest men's 6-iron row rests on 10 golfers. Holdout:
+everyone's lateral spread in yards.
 
 Run scripts/calibrate_physics.py afterwards, since impact is averaged over strike scatter.
 """
@@ -25,15 +32,15 @@ from dataclasses import replace
 import numpy as np
 import torch
 from calibrate_physics import R22_HANDICAP
-from scipy.optimize import least_squares
+from scipy.optimize import brentq, least_squares
 
 from golfpfn.config import CONFIG_DIR, load_tables
 from golfpfn.rng import make_generator
 from golfpfn.sim.club import load_catalogue
 from golfpfn.sim.delivery import deliver
 from golfpfn.sim.golfer import Population
-from golfpfn.sim.impact import ImpactParams, impact
-from golfpfn.units import MPH
+from golfpfn.sim.impact import Delivery, ImpactParams, impact
+from golfpfn.units import DEG, MPH
 
 GROWTH = ("contact_log_per_handicap", "technique_log_per_handicap")
 BETWEEN = (
@@ -45,7 +52,8 @@ BETWEEN = (
 DIRECTION = {
     "control_log_per_handicap": "value",
     "face_per_path": "mean",
-    "face_between": "sd",
+    "driver_face_between": "sd",
+    "iron_face_between": "sd",
     "corr_path_face": "value",
 }
 CHANNELS = (
@@ -60,7 +68,7 @@ CHANNELS = (
 
 class PopulationFit:
     def __init__(self) -> None:
-        self.pop = Population.load()
+        self.pop = Population.load().of_source("r22")
         self.clubs = load_catalogue()
         self.impact = ImpactParams.load()
         self.r22 = {
@@ -77,16 +85,114 @@ class PopulationFit:
             + [self.pop.skills.tables["trait_sd"]["speed"]]
         )
 
-    def strokes(self, sex: str) -> np.ndarray:
-        """Distance of each R22-01 group from the reference handicap, as the model scales it."""
-        h = torch.tensor(R22_HANDICAP, dtype=torch.float64)
-        return self.pop.skills.from_reference(h, torch.full((5,), sex == "f")).numpy()
+    def strokes(self, sex: str, handicaps=R22_HANDICAP) -> np.ndarray:
+        """Distance of each group from the reference handicap, as the model scales it."""
+        h = torch.tensor(handicaps, dtype=torch.float64)
+        return self.pop.skills.from_reference(h, torch.full((len(h),), sex == "f")).numpy()
 
-    def fit_speed(self, sex: str) -> tuple[float, float, np.ndarray]:
-        """Typical driver speed (m/s), log slope per stroke, and the fitted group speeds."""
-        y = np.log([self.r22["driver"]["club_speed"][f"{sex}_{i}"] for i in range(5)])
-        slope, level = np.polyfit(self.strokes(sex), y, 1)
-        return np.exp(level), slope, np.exp(level + slope * self.strokes(sex))
+    def speed_groups(self, sex: str) -> dict[str, tuple[list, list, list]]:
+        """Handicap, driver club speed (m/s) and weight of each source's groups."""
+        combine, shanghai = (
+            {k: t.si for k, t in load_tables(CONFIG_DIR / "benchmarks" / f"{f}.yaml").items()}
+            for f in ("trackman_combine", "shanghai_tune")
+        )
+        anchors = self.pop.anchors["handicap"]
+        speed = {k.removesuffix("_driver"): v for k, v in combine["club_speed"].items()}
+        rows = [k for k in speed if k.startswith(f"{sex}_")]
+        bands = [k for k in shanghai["golfers"] if k.startswith(f"{sex}_")]
+        r22 = self.r22["driver"]["club_speed"]
+        return {
+            "r22": (list(R22_HANDICAP), [r22[f"{sex}_{i}"] for i in range(5)], [1.0] * 5),
+            "trackman": ([anchors[k] for k in rows], [speed[k] for k in rows], [1.0] * len(rows)),
+            "shanghai": tuple(
+                [shanghai[c][k] for k in bands] for c in ("handicap", "driver_speed", "golfers")
+            ),
+        }
+
+    def fit_speed(self, sex: str) -> dict[str, tuple[float, float]]:
+        """Typical driver speed (m/s) and log slope per stroke, by source and on average."""
+        lines = {}
+        for source, (handicaps, speeds, weights) in self.speed_groups(sex).items():
+            x = self.strokes(sex, handicaps)
+            slope, level = np.polyfit(x, np.log(speeds), 1, w=np.sqrt(weights))
+            lines[source] = (np.exp(level), slope)
+        level, slope = np.mean([(np.log(v), b) for v, b in lines.values()], axis=0)
+        return lines | {"average": (np.exp(level), slope)}
+
+    def source_sd(self, sex: str, lines: dict[str, tuple[float, float]]) -> float:
+        """Root mean square, over handicaps 0-20, of the sd between the sources' lines."""
+        x = self.strokes(sex, np.linspace(0.0, 20.0, 21))
+        y = [np.log(v) + b * x for k, (v, b) in lines.items() if k != "average"]
+        return float(np.sqrt(np.var(y, axis=0, ddof=1).mean()))
+
+    def attack_shift(self, sex: str) -> dict[str, float]:
+        """Mean driver attack angle (rad) of each source's amateurs, less TrackMan's at the same
+        handicap, and the average of the three."""
+        combine, shanghai = (
+            {k: t.si for k, t in load_tables(CONFIG_DIR / "benchmarks" / f"{f}.yaml").items()}
+            for f in ("trackman_combine", "shanghai_tune")
+        )
+        attack = {k.removesuffix("_driver"): v for k, v in combine["attack_angle"].items()}
+        rows = [k for k in attack if k.startswith(f"{sex}_")]
+        x, y = [self.pop.anchors["handicap"][k] for k in rows], [attack[k] for k in rows]
+        r22 = [self.r22["driver"]["attack_angle"][f"{sex}_{i}"] for i in range(1, 5)]
+        bands = [k for k in shanghai["golfers"] if k.startswith(f"{sex}_")]
+        h, a, n = (
+            [shanghai[c][k] for k in bands] for c in ("handicap", "driver_attack", "golfers")
+        )
+        shifts = {
+            "r22": float(np.mean(r22 - np.interp(R22_HANDICAP[1:], x, y))),
+            "trackman": 0.0,
+            "shanghai": float(np.average(a - np.interp(h, x, y), weights=n)),
+        }
+        return shifts | {"average": float(np.mean(list(shifts.values())))}
+
+    def loft_per_attack(self) -> tuple[float, float]:
+        """Loft delivered per degree of attack angle across golfers, and its error: what it takes
+        for our impact model to give the Shanghai golfers' changes in launch and in spin."""
+        path = CONFIG_DIR / "benchmarks" / "shanghai_tune.yaml"
+        table = {k: t.si for k, t in load_tables(path).items()}
+        g = make_generator(4)
+        toe, high = torch.randn(2, 4000, generator=g, dtype=torch.float64) * torch.tensor(
+            [[self.pop.params[f"strike_{k}_shot"].si] for k in ("toe", "high")]
+        )
+        zero = torch.zeros_like(toe)
+
+        def launch(speed: float, attack: float, loft: float) -> np.ndarray:
+            hit = Delivery(
+                club_speed=zero + speed,
+                attack_angle=zero + attack,
+                path=zero,
+                dynamic_loft=zero + loft,
+                face_angle=zero,
+                strike_toe=toe,
+                strike_high=high,
+                lie_error=zero,
+            )
+            out = impact(hit, self.clubs["driver"], self.impact)
+            return np.array([out.launch_angle.mean().item(), out.spin_rate.mean().item()])
+
+        estimates = []
+        for sex in "mf":
+            n = {k: v for k, v in table["golfers"].items() if k.startswith(f"{sex}_")}
+            speed, attack = (
+                np.average([table[c][k] for k in n], weights=list(n.values()))
+                for c in ("driver_speed", "driver_attack")
+            )
+            row, step = f"{sex}_driver", math.radians(1.0)
+            target = table["launch_angle"][row]
+            loft = brentq(lambda x: launch(speed, attack, x)[0] - target, 0.0, 0.6)  # noqa: B023
+            per_attack, per_loft = (
+                (launch(speed, attack + a, loft + b) - launch(speed, attack - a, loft - b))
+                / (2 * step)
+                for a, b in ((step, 0.0), (0.0, step))
+            )
+            for i, name in enumerate(("launch_per_attack", "spin_per_attack")):
+                value = (table[name][row] - per_attack[i]) / per_loft[i]
+                estimates.append((value, table[f"{name}_se"][row] / per_loft[i]))
+        value, se = np.array(estimates).T
+        weight = 1.0 / se**2
+        return float(value @ weight / weight.sum()), float(weight.sum() ** -0.5)
 
     def pooled_sd(self, q: np.ndarray, slot: str, sex: str) -> dict[str, np.ndarray]:
         """Standard deviation over golfers and shots, SI, for the five groups."""
@@ -159,9 +265,15 @@ class PopulationFit:
     # Prior centre for the fit, fixed so that repeated runs agree.
     start = np.array([0.03, 0.02, 1.5, 2.0, 1.3, 0.07])
 
-    # Direction: prior centre and sd of the four fitted parameters, in DIRECTION order.
-    direction_start = np.array([0.03, 0.6, 1.5, 0.4])
-    direction_sd = np.array([0.02, 0.2, 1.0, 0.2])
+    # Direction: prior centre and sd of the fitted parameters, in DIRECTION order.
+    direction_start = np.array([0.03, 0.6, 1.5, 1.5, 0.4])
+    direction_sd = np.array([0.02, 0.2, 1.0, 1.0, 0.2])
+
+    def tolerance(self, slot: str, row: str) -> float:
+        """Log-scale tolerance for a published direction spread: 10% for the model, plus sampling
+        error. A sd over n golfers is known to 1/sqrt(2n), less for the shot-to-shot part, which
+        many shots pin down. The weakest men's 6-iron row rests on 10 golfers, the best on 74."""
+        return math.hypot(0.1, 0.55 / math.sqrt(self.r22[slot]["golfers"][row]))
 
     def with_direction(self, d: np.ndarray) -> Population:
         """The configured population with trial values of the direction parameters."""
@@ -199,22 +311,26 @@ class PopulationFit:
     def fit_direction(self) -> np.ndarray:
         fit = least_squares(
             lambda d: np.r_[
-                np.array(list(self.direction_errors(d, "m").values())) / 0.2,
+                [
+                    e / self.tolerance(slot, f"{sex}_{i}")
+                    for sex in "mf"
+                    for (slot, _, i), e in self.direction_errors(d, sex).items()
+                ],
                 (d - self.direction_start) / self.direction_sd,
             ],
             self.direction_start,
             x_scale=self.direction_sd,
             diff_step=0.02,
-            bounds=([0.0, 0.0, 0.1, 0.0], [0.1, 1.0, 6.0, 0.8]),
+            bounds=([0.0, 0.0, 0.1, 0.1, 0.0], [0.1, 1.0, 6.0, 6.0, 0.8]),
             loss="soft_l1",
             max_nfev=25,
         )
         return fit.x
 
 
-def report(errors, slots, label: str) -> None:
+def report(errors, slots, label: str, women: str = "holdout") -> None:
     print(f"\n{label}: modelled / published spread, geometric mean over handicap categories 1-4")
-    for sex, role in (("m", "men, fit"), ("f", "women, holdout")):
+    for sex, role in (("m", "men, fit"), ("f", f"women, {women}")):
         e = errors(sex)
         by = {}
         for (slot, c, _), v in e.items():
@@ -239,11 +355,22 @@ def main() -> None:
 
     fit = PopulationFit()
     speeds = {sex: fit.fit_speed(sex) for sex in ("m", "f")}
-    print("driver club speed, mph, by group (fitted / published)")
-    for sex, (_, slope, predicted) in speeds.items():
-        published = [fit.r22["driver"]["club_speed"][f"{sex}_{i}"] / MPH for i in range(5)]
-        cells = [f"{a / MPH:.0f} / {b:.0f}" for a, b in zip(predicted, published, strict=True)]
-        print(f"  {sex}  " + "   ".join(cells) + f"   slope {slope:.4f} per stroke")
+    between = {sex: fit.source_sd(sex, lines) for sex, lines in speeds.items()}
+    print("driver club speed, mph, by handicap 0 / 5 / 10 / 15 / 20")
+    for sex, lines in speeds.items():
+        x = fit.strokes(sex, [0.0, 5.0, 10.0, 15.0, 20.0])
+        for source, (v, b) in lines.items():
+            cells = " / ".join(f"{s / MPH:.0f}" for s in v * np.exp(b * x))
+            print(f"  {sex} {source:9s} {cells}   slope {b:.4f} per stroke")
+        print(f"  {sex} sd between sources {between[sex]:.3f}")
+
+    shifts = {sex: fit.attack_shift(sex) for sex in ("m", "f")}
+    attack_sd = {s: float(np.std(list(v.values())[:3], ddof=1)) for s, v in shifts.items()}
+    for sex, v in shifts.items():
+        cells = "  ".join(f"{k} {x / DEG:+.1f}" for k, x in v.items())
+        print(f"driver attack less TrackMan's, deg: {sex} {cells}  sd {attack_sd[sex] / DEG:.1f}")
+    per_attack, error = fit.loft_per_attack()
+    print(f"driver loft per degree of attack angle {per_attack:.2f} +/- {error:.2f}")
 
     report(lambda sex: fit.errors(fit.start, sex), fit.r22, "before")
     q = fit.fit_spread()
@@ -253,7 +380,7 @@ def main() -> None:
 
     d = fit.fit_direction()
     for label, x in (("direction before", fit.direction_start), ("direction after", d)):
-        report(lambda sex, x=x: fit.direction_errors(x, sex), fit.r22, label)
+        report(lambda sex, x=x: fit.direction_errors(x, sex), fit.r22, label, "fit")
     print("\nfitted:", {k: round(float(v), 4) for k, v in zip(DIRECTION, d, strict=True)})
 
     if args.write:
@@ -268,14 +395,22 @@ def main() -> None:
             text = replace_once(text, pattern, f"{value:.2f}")
         for (name, field), value in zip(DIRECTION.items(), d, strict=True):
             text = replace_once(text, rf"(?m)(^{name}: {{.*?\b{field}: )[^,]+", f"{value:.4f}")
+        pattern = r"(?m)(^driver_loft_per_attack: {dist: fixed, value: )[^,]+"
+        text = replace_once(text, pattern, f"{per_attack:.2f}")
         path.write_text(text)
 
         path = CONFIG_DIR / "prior" / "skills.yaml"
         text = path.read_text()
-        values = {
-            "driver_speed": [f"{speeds[s][0] / MPH:.1f}" for s in "mf"],
-            "speed_log_per_handicap": [f"{speeds[s][1]:.4f}" for s in "mf"],
-        }
+        values = {"speed_source_sd": [f"{between[s]:.3f}" for s in "mf"]}
+        values["attack_source_sd"] = [f"{attack_sd[s] / DEG:.2f}" for s in "mf"]
+        for source in shifts["m"]:
+            prefix = "" if source == "average" else f"{source}_"
+            values[f"{prefix}attack_shift"] = [f"{shifts[s][source] / DEG:.2f}" for s in "mf"]
+        for source in speeds["m"]:
+            prefix = "" if source == "average" else f"{source}_"
+            v, b = zip(*(speeds[s][source] for s in "mf"), strict=True)
+            values[f"{prefix}driver_speed"] = [f"{x / MPH:.1f}" for x in v]
+            values[f"{prefix}speed_log_per_handicap"] = [f"{x:.4f}" for x in b]
         for name, (male, female) in values.items():
             pattern = rf"(?ms)(^{name}:\n.*?values: )\{{[^}}]*\}}"
             text, n = re.subn(pattern, rf"\g<1>{{male: {male}, female: {female}}}", text, count=1)

@@ -1,0 +1,40 @@
+# How wrong launch monitors are, across devices (A-111). Each session draws one size per reading,
+# log-uniform between low and high: `shot` is the sd of independent error per shot, `offset` the sd
+# of a constant error for the session. The ranges run from the best lab comparison to consumer
+# devices (docs/monitors.md, "Published error"); that study's devices are from 2015.
+#
+# shared: how far one session's readings are good or bad together (correlation of the draws).
+
+shared: {dist: fixed, value: 0.5, unit: "1", source_id: own-judgment, confidence: guess}
+shot:
+  ball_speed: {dist: uniform, low: 0.3, high: 1.5, unit: mph, source_id: leach-2017-launch-monitors, confidence: guess}
+  launch_angle: {dist: uniform, low: 0.1, high: 1.0, unit: deg, source_id: leach-2017-launch-monitors, confidence: guess}
+  azimuth: {dist: uniform, low: 0.3, high: 1.5, unit: deg, source_id: leach-2017-launch-monitors, confidence: guess}
+  spin_rate: {dist: uniform, low: 40, high: 400, unit: rpm, source_id: leach-2017-launch-monitors, confidence: guess, note: "SkyTrak states 250 without saying what it means"}
+  spin_axis: {dist: uniform, low: 0.7, high: 4.0, unit: deg, source_id: own-judgment, confidence: guess}
+  carry: {dist: uniform, low: 0.7, high: 3.0, unit: yd, source_id: own-judgment, confidence: guess}
+  lateral: {dist: uniform, low: 0.7, high: 3.0, unit: yd, source_id: own-judgment, confidence: guess}
+  apex: {dist: uniform, low: 0.3, high: 2.0, unit: yd, source_id: own-judgment, confidence: guess}
+  club_speed: {dist: uniform, low: 0.6, high: 3.2, unit: mph, source_id: leach-2017-launch-monitors, confidence: guess}
+  attack_angle: {dist: uniform, low: 0.4, high: 2.0, unit: deg, source_id: leach-2017-launch-monitors, confidence: guess}
+  path: {dist: uniform, low: 0.5, high: 2.0, unit: deg, source_id: leach-2017-launch-monitors, confidence: guess}
+  face_angle: {dist: uniform, low: 0.5, high: 3.0, unit: deg, source_id: leach-2017-launch-monitors, confidence: guess}
+  dynamic_loft: {dist: uniform, low: 0.5, high: 3.0, unit: deg, source_id: leach-2017-launch-monitors, confidence: guess}
+  strike_toe: {dist: uniform, low: 1.0, high: 5.0, unit: mm, source_id: own-judgment, confidence: guess}
+  strike_high: {dist: uniform, low: 1.0, high: 5.0, unit: mm, source_id: own-judgment, confidence: guess}
+offset:
+  ball_speed: {dist: uniform, low: 0.1, high: 0.8, unit: mph, source_id: leach-2017-launch-monitors, confidence: guess}
+  launch_angle: {dist: uniform, low: 0.1, high: 0.6, unit: deg, source_id: leach-2017-launch-monitors, confidence: guess}
+  azimuth: {dist: uniform, low: 0.2, high: 1.5, unit: deg, source_id: leach-2017-launch-monitors, confidence: guess}
+  spin_rate: {dist: uniform, low: 20, high: 200, unit: rpm, source_id: leach-2017-launch-monitors, confidence: guess}
+  spin_axis: {dist: uniform, low: 0.3, high: 1.5, unit: deg, source_id: own-judgment, confidence: guess}
+  carry: {dist: uniform, low: 0.5, high: 2.0, unit: yd, source_id: own-judgment, confidence: guess}
+  lateral: {dist: uniform, low: 0.5, high: 3.0, unit: yd, source_id: own-judgment, confidence: guess}
+  apex: {dist: uniform, low: 0.2, high: 1.5, unit: yd, source_id: own-judgment, confidence: guess}
+  club_speed: {dist: uniform, low: 0.4, high: 3.5, unit: mph, source_id: leach-2017-launch-monitors, confidence: guess}
+  attack_angle: {dist: uniform, low: 0.4, high: 3.0, unit: deg, source_id: leach-2017-launch-monitors, confidence: guess}
+  path: {dist: uniform, low: 0.4, high: 1.5, unit: deg, source_id: leach-2017-launch-monitors, confidence: guess}
+  face_angle: {dist: uniform, low: 0.2, high: 1.0, unit: deg, source_id: leach-2017-launch-monitors, confidence: guess}
+  dynamic_loft: {dist: uniform, low: 0.4, high: 3.0, unit: deg, source_id: leach-2017-launch-monitors, confidence: guess}
+  strike_toe: {dist: uniform, low: 1.0, high: 4.0, unit: mm, source_id: own-judgment, confidence: guess}
+  strike_high: {dist: uniform, low: 1.0, high: 4.0, unit: mm, source_id: own-judgment, confidence: guess}

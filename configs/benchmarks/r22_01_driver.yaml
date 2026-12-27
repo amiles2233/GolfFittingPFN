@@ -29,3 +29,6 @@ launch_angle_sd: {unit: "deg", source_id: usga-randa-r22-01, confidence: well-es
 ball_speed: {unit: "mph", source_id: usga-randa-r22-01, confidence: well-established, values: {m_0: 169.0, m_1: 143.8, m_2: 130.6, m_3: 121.9, m_4: 125.6, f_0: 127.6, f_1: 122.2, f_2: 109.6, f_3: 97.0, f_4: 86.8}}
 launch_angle: {unit: "deg", source_id: usga-randa-r22-01, confidence: well-established, values: {m_0: 11.1, m_1: 11.4, m_2: 10.7, m_3: 12.2, m_4: 10.2, f_0: 14.3, f_1: 14.1, f_2: 13.2, f_3: 11.3, f_4: 10.4}}
 spin_rate: {unit: "rpm", source_id: usga-randa-r22-01, confidence: well-established, values: {m_0: 2259, m_1: 3274, m_2: 3313, m_3: 3202, m_4: 3839, f_0: 2872, f_1: 3067, f_2: 2784, f_3: 2671, f_4: 3095}}
+spin_rate_sd: {unit: "rpm", source_id: usga-randa-r22-01, confidence: well-established, values: {m_0: 1120, m_1: 780, m_2: 1140, m_3: 1250, m_4: 1309, f_0: 910, f_1: 1057, f_2: 983, f_3: 909, f_4: 1392}}
+# Golfers behind each row, added up over the projects in Tables 1 and 2 that used this club.
+golfers: {unit: "1", source_id: usga-randa-r22-01, confidence: plausible, values: {m_1: 128, m_2: 124, m_3: 60, m_4: 21, f_1: 25, f_2: 14, f_3: 19, f_4: 22}}

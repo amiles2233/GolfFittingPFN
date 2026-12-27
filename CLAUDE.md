@@ -51,21 +51,41 @@ rigorous about assumptions.
 
 - `docs/design.md`: locked decisions, modelling assumptions, tier definitions, phase plan.
 - `docs/assumptions.md`, `docs/sources.md`: the assumption ledger and bibliography.
+- `docs/monitors.md`: what real launch monitors report, and how their exports write it.
 - `configs/`: priors, physics, monitors, utility, model, experiments.
 - `src/golfpfn/`: `sim/`, `utility/`, `tasks/`, `models/`, `eval/`, `ingest/`.
 
 ## Status
 
 Phases 1 (simulator), 2 (strokes gained, flight emulator, task generator, ingestion schema), 3
-(PyMC reference posterior on Tier S), 4 (the PFN on Tier S and Tier F) and 5 (evaluation) are
-complete. Next: Phase 6 (TabPFN license and feasibility), after go-ahead. See the phase table and "Known gaps" in `docs/design.md`.
+(PyMC reference posterior on Tier S), 4 (the PFN on Tier S and Tier F), 5 (evaluation), 6
+(TabPFN comparison) and 7 (multi-club sessions, driver face angle and CG options, PFN retrained)
+are complete. The prior has since been corrected for iron spread ("Iron spread" in
+`docs/design.md`); the flight model has been refitted and the
+bounce model corrected ("Flight refit" there); club speed now averages three sources ("Speed spread" there); fat
+iron shots now follow a study on turf ("Iron strikes and fat shots" there); driver attack angle averages three
+sources ("Driver delivery" there); the
+Phase 7 PFN predates all six. Phase 8 (any launch monitor, unknown specs, unexplained club
+differences: "What the network is told" there) is trained on the corrected prior and passed every mark
+("Phase 8 results" there), and is the default in `recommend.py`, its calibration and the real-data
+configs. See the phase table and "Known gaps" there too.
 `scripts/calibrate_population.py --write`, `scripts/calibrate_physics.py --write`, then
 `scripts/calibrate_outcomes.py --write`, repeated until they settle, refit the calibrated
-constants. After any change to `configs/physics/{aero,ball,environment,ground}.yaml`, rerun
+constants; then `scripts/calibrate_estimates.py --write` for how devices estimate readings. After any change to `configs/physics/{aero,ball,environment,ground}.yaml`, rerun
 `scripts/fit_surrogate.py` (the emulator refuses to load otherwise). `scripts/generate_tasks.py`
 writes task shards to `runs/`; `scripts/fit_reference.py` fits the Tier S reference to an
 experiment's tasks; `scripts/train_pfn.py` trains a PFN from an experiment's `training` section
 (`--no-context` for the baseline, `--checkpoint-every` to keep checkpoints);
 `scripts/generate_tasks.py --shift <name>` writes evaluation sets under a prior shift from
-`configs/shifts/`; `scripts/phase1_gate.py` to `scripts/phase5_gate.py` print the gate tables
-(Phase 5 writes one report per evaluation set to `runs/phase5_gate/`).
+`configs/shifts/`; `scripts/phase1_gate.py` to `scripts/phase6_gate.py` print the gate tables (`phase5_gate.py --prefix phase7` for Phase 7;
+`phase8_gate.py` judges Phase 8 against `configs/experiments/phase8_marks.yaml`)
+(Phase 5 writes one report per evaluation set to `runs/phase5_gate/`). `scripts/session_size.py` runs the session-size study
+(the exact Tier S posterior on each session design; about 6 h with 3 workers; see "Session size" in
+`docs/design.md`). `scripts/real_same_club.py` checks the PFN on the real practice sessions in
+git-ignored `data/` (see "Same-club check" in `docs/design.md`). `scripts/public_data.py` checks the simulator,
+flight and PFN against public data in `data/public/` (see "Public data" there). `scripts/fit_advice.py --write`
+refits the advice calibration (`artifacts/advice.json`; needed after changing the network);
+`scripts/recommend.py` gives advice on a real session. `scripts/phase6_tabpfn.py`
+runs TabPFN locally (`uv run --group tabpfn`) or through Prior Labs' API
+(`UV_PROJECT_ENVIRONMENT=.venv-tabpfn-client uv run --group tabpfn-client`; spends tokens, uploads
+the tables, quotes first); its Prior Labs API key is read from a git-ignored `.env`.
