@@ -4,6 +4,7 @@ from dataclasses import replace
 import pytest
 import torch
 
+from golfpfn.config import CONFIG_DIR, load_tables
 from golfpfn.sim.flight import bounce_and_roll, drag_lift, fly
 from golfpfn.units import DEG, RPM, YARD
 from helpers import straight_launch, t
@@ -129,6 +130,61 @@ def test_run_is_longer_for_shallow_landings_and_less_spin(sim):
     assert (run.diff() < 0).all()
     less, more = bounce_and_roll(t(25, 25), t(48, 48) * DEG, t(3000, 9000) * RPM, sim.flight_params)
     assert less > more
+
+
+def test_run_does_not_depend_on_the_rest_of_the_batch(sim):
+    """A ball that has stopped bouncing must not be moved by others that have not."""
+    speed, angle, spin = t(6, 27, 24), t(10, 35, 50) * DEG, t(500, 2500, 6000) * RPM
+    together = bounce_and_roll(speed, angle, spin, sim.flight_params)
+    alone = [bounce_and_roll(s, a, w, sim.flight_params) for s, a, w in zip(
+        speed.split(1), angle.split(1), spin.split(1), strict=True)]  # fmt: skip
+    assert torch.allclose(together, torch.cat(alone), rtol=1e-12)
+
+
+def test_bounce_follows_penners_equations(sim):
+    """Penner 2002, eqs. 3 and 5-8, worked by hand for Haake's bounce (p. 934): 18.6 m/s at 44.4 deg
+    from the vertical, 484 rad/s of backspin, turf tilt 15.4 deg. One bounce travels 2 vx vz / g.
+
+    The rebound he prints (4.34 m/s at 34.1 deg) does not follow from his equations, which give
+    4.16 m/s at 41.7 deg; his restitution of 0.14 does.
+    """
+    ground = sim.flight_params.ground | {
+        "crater_angle": 15.4 * DEG, "crater_exponent": 1.0, "rolling_resistance": 1e9}  # fmt: skip
+    params = replace(sim.flight_params, ground=ground)
+    run = bounce_and_roll(t(18.6), t(90 - 44.4) * DEG, t(484.0), params, max_bounces=1)
+    tilt, inside = 15.4 * DEG, (44.4 - 15.4) * DEG
+    depth = 18.6 * math.cos(inside)
+    restitution = 0.510 - 0.0375 * depth + 0.000903 * depth**2
+    assert restitution == pytest.approx(0.14, abs=0.005)
+    along = (5 * 18.6 * math.sin(inside) - 2 * params.ball_radius * 484) / 7
+    vx = along * math.cos(tilt) - restitution * depth * math.sin(tilt)
+    vz = along * math.sin(tilt) + restitution * depth * math.cos(tilt)
+    assert run.item() == pytest.approx(2 * vx * vz / params.env["gravity"], rel=1e-6)
+
+
+def test_run_against_landing_angle_matches_the_usga(sim, tour):
+    """Holdout: straight lines from the USGA and R&A (`usga-randa-2021-bounce`). Bands are ours.
+
+    At 39 deg, where drives land, their courses run from 15 to 37 yd; the tour average line should
+    hold within 7 yd rms over 32-45 deg. Below 24 deg we run short of their 2019 test, a known gap.
+    """
+    lines = {k: v.si for k, v in load_tables(CONFIG_DIR / "benchmarks" / "usga_run.yaml").items()}
+
+    def published(name, angle):
+        return (lines["intercept"][name] + lines["slope"][name] * angle) / YARD
+
+    _, launch, _ = tour_rows(tour, "pga_")
+    drive = fly(launch, sim.flight_params)
+    angle = t(32, 36, 39, 42, 45) * DEG
+    speed, spin = drive.landing_speed[0].expand(5), drive.landing_spin[0].expand(5)
+    run = bounce_and_roll(speed, angle, spin, sim.flight_params) / YARD
+    assert (run - published("tour", angle)).square().mean().sqrt() < 7.0
+
+    angle = t(24, 28, 32, 36) * DEG
+    speed, spin = t(82.5 * 0.3048).expand(4), t(1800 * RPM).expand(4)
+    run = bounce_and_roll(speed, angle, spin, sim.flight_params) / YARD
+    assert (run.diff() < 0).all()
+    assert (run - published("usga_2019", angle)).square().mean().sqrt() < 9.0
 
 
 def test_tour_drive_run_out(sim, tour):

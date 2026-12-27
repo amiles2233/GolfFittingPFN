@@ -974,6 +974,32 @@ current PFN, trained on the old flight, still advises as well on the new one (4,
 captures 44% of the best gain against 42%, 18% of changes hurt against 19%), with 80% carry intervals at 79.1%
 against 80.8%. Results above this paragraph, and the shifts in `longer_golfers.yaml`, used the old flight.
 
+*Bounce fix* (2026-12-26). Our turf tilt grew with the landing angle from the ground. Penner measures it from the
+vertical (p. 934), so steep shots met too much tilt and shallow ones too little; the formula had been
+written from memory. Found by another session comparing open-source simulators, and checked against the
+paper. The old fit hid it with constants far from his: a power of 2.3 and rolling friction of 1.31. Corrected, the
+fit lands near his (17.1 deg against 15.4, power 0.82 against 1) and his rolling friction of 0.131 is kept as
+printed. A ball that has stopped bouncing is now also left alone while others in its batch bounce. Run against
+published, rms yd:
+
+| | Role | Before | After |
+|---|---|---|---|
+| R22-01 men, driver and 6-iron | fit | 4.7 | 2.8 |
+| R22-01 women, driver and 6-iron | held out | 3.6 | 3.5 |
+| PGA TOUR average line, landing at 32-45 deg | held out | 6.9 | 4.7 |
+| USGA 2019 test, landing at 12-36 deg | held out | 19.2 | 13.7 |
+
+Still short of the USGA test on landings below 24 deg (41 yd against 60 at 16 deg), which only low, slow drives make,
+and the tour men's average 6-iron runs 7 yd against 14 (2 before). The dimple project's turf formula, refitted the
+same way, does worse (men 6.4, tour line 12.2).
+
+Men's simulated drives moved away from Arccos's on-course totals (17.5 handicap: 196 to 192 yd against 212) and
+toward R22-01's (190), so that test's band went from 20 to 25 yd. Emulator total distance: 99% within 0.6 yd.
+
+The network learned the old bounce, and on the corrected one its advice captures 40% of the best gain (44% before
+the fix, 42% on the simulator it was trained on), with 19% of changes hurting (18%, 19%). The loss is in irons
+(49% to 45%), and carry forecasts are unaffected. The retrain should recover it.
+
 
 **What do real launch monitors report?** (logged 2026-12-26; Part 1 surveyed, see `docs/monitors.md`; Part 2 not started.) The network should read any
 monitor as a partial view of the same swing, but it has trained on three mixes of readings (camera 14,

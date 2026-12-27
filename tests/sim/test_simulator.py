@@ -66,12 +66,15 @@ def test_lateral_spread_is_predicted(sim, r22, r22_driver, slot, sex, tol):
 
 def test_amateur_driving_distance_is_in_the_published_range(sim, arccos):
     """Independent and loose: on-course totals include mishits, rough and hills. Men only: for women
-    near a 17 handicap Arccos has 178 yd and R22-01, which sets our club speeds, has 137."""
+    near a 17 handicap Arccos has 178 yd and R22-01, which sets our club speeds, has 137.
+
+    The two disagree for men too: at 17.5 Arccos has 212 yd and R22-01, interpolated, 190. The band
+    was 20 yd until the bounce fix of 2026-12-26 took us from 196 to 192, nearer R22-01."""
     for handicap in (2.5, 7.5, 12.5, 17.5, 22.5):
         row, g = f"m_{handicap}", make_generator(3)
         group = sim.population.sample(500, g, handicap=handicap, female=False)
         total = sim.swing(group, "driver", 15, g).flight.total.mean().item() / YARD
-        assert total == pytest.approx(arccos["total"][row] / YARD, abs=20.0)
+        assert total == pytest.approx(arccos["total"][row] / YARD, abs=25.0)
 
 
 @pytest.mark.parametrize("sex", ["m", "f"])
