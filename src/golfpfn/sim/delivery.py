@@ -78,9 +78,16 @@ def mean_delivery(
     return delivery, log_spread
 
 
-def fat_loss(strike_high: torch.Tensor, fat_height: float, per_height: float) -> torch.Tensor:
-    """Log speed an iron loses to the turf, growing with how high on the face it meets the ball."""
-    return per_height * (strike_high - fat_height).clamp(min=0.0)
+FAT_DEPTH = 10e-3  # m, the depth at which `fat_log_loss_10mm` is quoted: a unit, not an assumption
+
+
+def fat_loss(
+    strike_high: torch.Tensor, fat_height: float, loss_10mm: float, power: float
+) -> torch.Tensor:
+    """Log speed an iron loses to the turf, growing with how deep it digs: the deeper the leading
+    edge, the higher on the face it meets the ball."""
+    depth = (strike_high - fat_height).clamp(min=0.0)
+    return loss_10mm * (depth / FAT_DEPTH) ** power
 
 
 def deliver(
@@ -106,7 +113,7 @@ def deliver(
     # Drives are teed up, so they are spared.
     on_turf = 1.0 - club.is_driver.expand(golfers.n)[:, None]
     turf_loss = on_turf * fat_loss(
-        strike_high, golfers.fat_height, golfers.fat_speed_log_per_height
+        strike_high, golfers.fat_height, golfers.fat_log_loss_10mm, golfers.fat_power
     )
     return Delivery(
         club_speed=m.club_speed * torch.exp(speed),

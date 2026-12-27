@@ -408,7 +408,7 @@ class Generator:
         else:
             golfers = self.gaussian.sample(m, kind, g)
         if not self.tier.mishits:
-            golfers = dataclasses.replace(golfers, fat_speed_log_per_height=0.0)
+            golfers = dataclasses.replace(golfers, fat_log_loss_10mm=0.0)
             far = torch.tensor(1.0, dtype=torch.float64)  # 1 m: no strike reaches an edge
             reference = reference.with_(edge_low=-far, edge_high=far)
 

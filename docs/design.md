@@ -81,15 +81,15 @@ is fitted to R22-01; the second is a guess (A-081) and a target for the Phase 5 
 fits both sexes, and holds out everyone's lateral spread in yards. Run it before `calibrate_physics.py`.
 
 **Mishits.** Not a separate mode: they are the tails of the strike distribution. Low on the face
-meets the leading edge (topped); high on an iron's face means the turf came first (fat), which
-costs speed after the monitor has read the club. R22-01 separates the two. Launch angle spreads by
-only 5 deg among its weakest golfers, so few shots are topped, while ball speed spreads by 19 mph,
-so most bad misses are slow, not low. `scripts/calibrate_outcomes.py` fits the cost of a fat shot
-and the turf, and holds out women. Run it last, and repeat all three until they settle.
+meets the leading edge (thin, then topped); high on an iron's face means the turf came first (fat),
+which costs speed after the monitor has read the club. `scripts/calibrate_outcomes.py` fits where
+fat starts and what it costs to a study of 5-irons from turf ("Iron strikes and fat shots" below),
+and the turf to R22-01's men. R22-01's spread of 6-iron carry and ball speed, and its smash factors, are
+holdouts. Run it last, and repeat all three until they settle.
 
 **Calibration** (`scripts/calibrate_physics.py`). Fitted: five aerodynamic extension terms (PGA
 trajectories and, since 2026-12-26, the mean carry of 33 Shanghai golfers; three terms and PGA only before); a normal and a tangential restitution per head type and a factor on iron head
-inertia (men's rows, including R22-01 6-irons); driver strike height per group (its own spin rate,
+inertia (men's rows, including R22-01 6-irons, with TrackMan's tour men striking irons where R22-01's do); driver strike height per group (its own spin rate,
 women's groups included). Held out: LPGA trajectories, women's ball
 speed and launch with driver and 6-iron, Yang 2024 7-irons, Arccos distances.
 `scripts/phase1_gate.py` prints the comparison.
@@ -812,9 +812,10 @@ Logged 2026-12-26. Nothing here is built. In order, since each step changes what
    in too, since they can be looked at only once.
 2. *Iron gaps and flight.* Checked 2026-12-26 ("Why are our iron gaps narrow?" below). They hardly change the
    advice, since irons get no credit for distance, but they do bias predicted carry. *Flight: done,* same day
-   ("Flight refit" there); the emulator and calibrated constants are refitted, the PFN is not. *Still proposed:*
-   widen the prior on mean iron strike height, and look for a source on how often golfers hit irons fat, to
-   which the advice is far more sensitive.
+   ("Flight refit" there); the emulator and calibrated constants are refitted, the PFN is not. *Fat shots: done,*
+   same day ("Iron strikes and fat shots" below). *Not widened:* the prior on mean iron strike height. The study
+   gives the spread of strikes over all golfers together, which ours already matches, and not how much of it is
+   between golfers.
 3. *Monitors.* The design agreed under "What do real launch monitors report?" below. Add one thing the real
    files showed: monitors that compute carry differ from our flight by 6 to 9 yd, while A-063 says they
    match. Give computed carry its own offset per session. This may be part of why the network predicts real
@@ -978,7 +979,8 @@ average over the order) splits the missing 22 yd:
    worth more than doubles. About half of the gap is still open in the last column.
 6. *Fat shots matter much more.* Raising strikes 8 mm without moving `fat_height` (a guess, 8 mm) makes 15% of
    7-irons fat instead of 3%, and the highest prediction falls to 41% of the best gain, with 27% of changes
-   hurting. How often golfers hit it fat deserves a source before iron gaps do.
+   hurting. How often golfers hit it fat deserves a source before iron gaps do. (Found: "Iron strikes and fat
+   shots" below.)
 
 *Flight refit* (2026-12-26). Two offsets for a modern ball, cd_0_ext and cl_0_ext, join the three extension terms
 (A-107), so the constants printed in the patent stay as printed. Fitted to the PGA rows and to
@@ -1027,6 +1029,48 @@ The network learned the old bounce, and on the corrected one its advice captures
 the fix, 42% on the simulator it was trained on), with 19% of changes hurting (18%, 19%). The loss is in irons
 (49% to 45%), and carry forecasts are unaffected. The retrain should recover it.
 
+
+*Iron strikes and fat shots* (2026-12-26, A-084). A source now says how often irons are hit fat:
+`corke-2021-mishits`, 96 golfers and 1,127 5-irons from natural turf with motion capture. About a third of shots
+met the turf at or before the ball, more among good players, and shallow contact cost almost nothing. Ours were
+fat 0.5 to 6% of the time and lost 16% of speed per mm. Now the loss starts at first contact and grows as depth
+to the power 1.5.
+
+| 5-irons by handicap | Under 6 | 6-12 | Over 12 |
+|---|---|---|---|
+| Fat, simulated / study | 33.5 / 33.6% | 30.5 / 30.6% | 26.5 / 24.8% |
+| Thin, simulated / study | 1.5 / 2.6% | 6.8 / 6.2% | 15.0 / 14.9% |
+
+Two numbers, the heights where fat and thin begin, are fitted to these six shares; the spread of strikes by
+handicap is not. Not fitted, and agreeing:
+
+- fat and thin begin 14 mm apart on our face, about 13 mm in the study's charts;
+- a thin strike loses speed as in the study, within about 2%;
+- R22-01's 6-iron smash factors, within 0.01 at every handicap and both sexes.
+
+What disagrees is R22-01's spread of 6-iron carry, once used to fit the cost of a fat shot and now a holdout. Good
+men spread too much (29 yd against 23) and the weakest too little (33 against 48; 37 before). A steeper cost only
+trades one for the other. The test on the weakest men went from 30% to 35%. The study removed tops, shanks and
+outliers and has few weak golfers, so it says least about them.
+
+*A loose end in the physics fit, closed.* TrackMan's tour men had a strike height of their own, which the
+simulator never used. Once turf costs speed, that let the fit make irons too lively (ball speed 3 mph and spin 5
+to 11% high for the simulator's tour men), which a test caught. They now share R22-01's height, and the height
+of turf contact moves with the fitted origin of those heights (now 11 mm above the sweet spot, a guess).
+
+*What it changes.* The 5-iron to 9-iron gap hardly moves: women 23/21/19 yd, men 32/26/25, against 44/35/34 and
+49/45/39. The network, unchanged, on 4,096 golfers, paired (points from the simulator it was trained on, ± se):
+
+| | Trained on | Speed spread | And strikes |
+|---|---|---|---|
+| Share of best gain, advice | 42% | 41% (-1 ± 1) | 41% (-1 ± 1) |
+| Changes that hurt | 19% | 20% (+1 ± 1) | 22% (+3 ± 1) |
+| Changes that hurt, irons | 18% | 19% (+1 ± 1) | 21% (+4 ± 1) |
+| 80% iron carry intervals | 80.5% | 79.0% | 77.6% |
+| Confident changes: stated / helped | 77 / 78% | 77 / 76% | 77 / 75% |
+
+So the retrain matters a little more for irons. Not settled: how the spread of strikes divides between golfers
+and shots, and whether sole and bounce save fat shots (A-086), which now touches a third of iron shots.
 
 **What do real launch monitors report?** (logged 2026-12-26; Part 1 surveyed, see `docs/monitors.md`; Part 2 not started.) The network should read any
 monitor as a partial view of the same swing, but it has trained on three mixes of readings (camera 14,

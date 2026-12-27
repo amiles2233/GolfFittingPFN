@@ -1,10 +1,12 @@
+import math
 from dataclasses import replace
 
 import pytest
 import torch
 
+from golfpfn.config import CONFIG_DIR, load_tables
 from golfpfn.rng import make_generator
-from golfpfn.sim.delivery import deliver, mean_delivery
+from golfpfn.sim.delivery import deliver, fat_loss, mean_delivery
 from golfpfn.sim.golfer import SHOT_CHANNELS
 from golfpfn.sim.measurement import CHANNELS
 from golfpfn.units import DEG, INCH, MPH, YARD
@@ -19,6 +21,13 @@ def golfers(sim):
 def study(sim):
     """Golfers with R22-01's own club speeds, for comparisons with R22-01 (A-108)."""
     return replace(sim, population=sim.population.of_source("r22"))
+
+
+@pytest.fixture(scope="module")
+def corke():
+    """5-iron strikes from turf (`corke-2021-mishits`)."""
+    tables = load_tables(CONFIG_DIR / "benchmarks" / "corke_2021_5iron.yaml")
+    return {name: table.si for name, table in tables.items()}
 
 
 def test_simulation_is_deterministic(sim):
@@ -84,8 +93,7 @@ def test_amateur_driving_distance_is_in_the_published_range(sim, arccos):
 
 @pytest.mark.parametrize("sex", ["m", "f"])
 def test_iron_ball_speed_by_skill(study, r22, sex):
-    """R22-01 6-irons, every shot. Handicaps are the CONGU category midpoints, tour at -5. Good
-    players come out about 0.03 high."""
+    """R22-01 6-irons, every shot. Handicaps are the CONGU category midpoints, tour at -5."""
     for i, handicap in enumerate((-5.0, 2.5, 9.0, 16.5, 24.5)):
         g = make_generator(20)
         group = study.population.sample(600, g, handicap=handicap, female=sex == "f")
@@ -95,11 +103,13 @@ def test_iron_ball_speed_by_skill(study, r22, sex):
 
 
 def test_weakest_golfers_mishit_irons(study, r22):
-    """Known to fall about a quarter short. Without mishits it fell short by half."""
+    """Known to fall about a third short. The cost of a fat shot was once fitted to this spread and
+    fell a quarter short; it now comes from shots on turf (`corke-2021-mishits`), so this is a
+    holdout. A steeper cost would close it, and widen good players' spread too far."""
     g = make_generator(24)
     group = study.population.sample(1000, g, handicap=24.5, female=False)
     flight = study.swing(group, "6i", 8, g).flight
-    assert flight.carry.std().item() == pytest.approx(r22["carry_sd"]["m_4"], rel=0.30)
+    assert flight.carry.std().item() == pytest.approx(r22["carry_sd"]["m_4"], rel=0.35)
 
 
 def test_short_irons_belong_to_weaker_golfers(sim):
@@ -118,9 +128,48 @@ def test_fat_shots_cost_speed_with_irons_only(sim):
     for slot in ("6i", "driver"):
         s = sim.swing(group, slot, 20, g)
         smash = s.launch.ball_speed / s.delivery.club_speed  # monitors read speed before the turf
-        fat = s.delivery.strike_high > group.fat_height + 3e-3
-        ratio = (smash[fat].mean() / smash[~fat].mean()).item()
-        assert ratio < 0.7 if slot == "6i" else ratio > 0.9
+        depth = s.delivery.strike_high - group.fat_height
+        clean = smash[(depth < 0) & (depth > -10e-3)].mean()
+        brushed, dug = ((smash[x].mean() / clean).item() for x in (
+            (depth > 0) & (depth < 2e-3), depth > 10e-3
+        ))  # fmt: skip
+        assert brushed > 0.97  # touching the turf costs almost nothing
+        assert dug < 0.75 if slot == "6i" else dug > 0.9
+
+
+def test_fat_iron_shots_by_handicap(sim, corke):
+    """Share of 5-irons from turf whose leading edge was below the ground at impact, for men and
+    women in the study's mix. One height, `fat_height`, was fitted to all three rows; the band is
+    5 points, about twice the sampling error of the smallest row (141 shots, 12 per golfer). The
+    study's golfers with higher handicaps hit it fat less often, and thin more."""
+    women = corke["golfers"]["women"] / sum(corke["golfers"].values())
+    share = []
+    for row, handicap in corke["handicap"].items():
+        g, fat = make_generator(28), 0.0
+        for female, weight in ((True, women), (False, 1.0 - women)):
+            group = sim.population.sample(1500, g, handicap=handicap, female=female)
+            high = sim.swing(group, "5i", 10, g).delivery.strike_high
+            fat += weight * (high > group.fat_height).double().mean().item()
+        assert fat == pytest.approx(corke["fat"][row] / corke["shots"][row], abs=0.05)
+        share.append(fat)
+    assert share[0] > share[1] > share[2]
+
+
+def test_cost_of_a_fat_shot_grows_with_depth(sim, corke):
+    """Ball speed lost by depth of the leading edge, read off the study's charts, which include the
+    loss from striking high on the face. Within 0.10 of the published efficiency ratio: the points
+    scatter by about that much within a bin."""
+    group = sim.population.sample(10, make_generator(29), handicap=5.0)
+    loft = corke["static_loft"]["blade"]
+    losses = []
+    for row, depth in corke["depth"].items():
+        high = torch.tensor(group.fat_height + depth / math.cos(loft), dtype=torch.float64)
+        loss = fat_loss(high, group.fat_height, group.fat_log_loss_10mm, group.fat_power).item()
+        speed = 1.0 + corke["club_speed_change"][row] / corke["club_speed"]["all"]
+        kept = corke["efficiency"][row] / corke["efficiency"]["ground"] * speed
+        assert math.exp(-loss) == pytest.approx(kept, abs=0.10)
+        losses.append(loss)
+    assert losses == sorted(losses)
 
 
 @pytest.mark.parametrize("slot", ["driver", "6i"])

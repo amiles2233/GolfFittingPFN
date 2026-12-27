@@ -476,7 +476,7 @@ def golfers_from_latent(generator: Any, latent: torch.Tensor):
     names = tuple(gaussian.full.adaptation)
     adaptation = {name: latent[:, n_golfer + 1 + j] for j, name in enumerate(names)}
     golfers = gaussian.golfers(latent[:, :n_golfer], latent[:, n_golfer], adaptation)
-    return dataclasses.replace(golfers, fat_speed_log_per_height=0.0)
+    return dataclasses.replace(golfers, fat_log_loss_10mm=0.0)
 
 
 def predictive(
