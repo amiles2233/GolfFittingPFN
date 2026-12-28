@@ -1,0 +1,18 @@
+# CatBoost comparison: simulated sessions to train on, from the prior the Phase 8 network was trained on,
+# with a new seed. 245 shards x 4096 = 1,003,520 sessions (large shards simulate 8 times faster), stored as summary rows by
+# scripts/boosting.py tables; a run on n sessions uses the first n.
+tier: tier_f
+seed: 20270151
+tasks_per_shard: 4096
+shards: 245
+slots: {driver: 0.4, 4i: 0.1, 5i: 0.1, 6i: 0.1, 7i: 0.1, 8i: 0.1, 9i: 0.1}
+context_shots: [10, 25]   # unused: see sessions
+p_two_clubs: 0.0          # unused: see sessions
+candidates: 4
+query_shots: 16
+reference_shots: 64
+sessions:
+  single: {weight: 0.3, a: [10, 25]}
+  second: {weight: 0.1, a: [10, 25]}
+  probe: {weight: 0.2, a: [10, 25], probe: [5, 15], multiple: 2.0}
+  candidates: {weight: 0.4, a: [5, 15], each: [3, 10]}

@@ -17,6 +17,9 @@ dependencies = [
 ]
 
 [dependency-groups]
+boosting = [
+    "catboost==1.2.10",
+]
 dev = [
     "matplotlib>=3.11.2",
     "pytest>=8.0",

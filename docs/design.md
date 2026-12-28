@@ -413,8 +413,8 @@ the PFN had seen 6.21M (S) and 6.14M (F) sessions, 62 times TabPFN-4's largest t
 **Decision.** Go as a comparison arm: TabPFN is a strong, independent check that the PFN's
 inference is sound, on Tier F too, where no exact reference exists. No-go as a replacement. Even
 at equal accuracy the PFN has learned the simulator once, in its weights, and answers from a
-golfer's swings alone in one local forward pass; TabPFN has to be sent a 100,000-session table with
-every request (tokens, uploads, API terms and a hosted model that can change), and TabPFN-3.5's
+golfer's swings alone in one local forward pass; TabPFN-4 has to re-read its uploaded 100,000-session
+table for every request, unless it is cached (tokens, uploads, API terms and a hosted model that can change), and TabPFN-3.5's
 license is non-commercial and forbids using its outputs to train a competing model. The value is in
 the simulator, the framing and the evaluation; the custom network is how that value is delivered
 cheaply.
@@ -918,6 +918,80 @@ Small gains on carry. With 15 swings the golfer's own average still wins on Cadd
 4 yd short, from 10. The owner's 80% intervals still hold only 69% of shots on both outcomes; with
 our flight's carry, 80% and 77%, so most of that is the export's carry disagreeing with our flight, as before.
 
+## CatBoost and TabPFN-4 comparison (after Phase 8)
+
+**Question.** Is a custom network needed, or would boosted trees on a summary of the session do? Both learn the
+simulator once and then answer from one golfer's session. Rules: `configs/experiments/boosting_marks.yaml`,
+written before any CatBoost model was trained; code: `scripts/boosting.py`; report: runs/boosting/report.md. CatBoost
+is optional (`boosting` group). All golfers are simulated, so this says nothing about whether the simulator is right.
+
+**Encoding** (`tasks/summary.py`). One row per candidate: club A, the candidate's change, the mean and sd of every
+reading for each club's own shots, their differences from club A's, any second or probe club, and all shots together.
+Phase 6's encoding pooled every club but club A and kept the first one's change, which is wrong for the 38% of
+Phase 8 sessions that hit each candidate; it must not be reused on them.
+
+**Models.** *100k rows:* one candidate and one shot per session, as Phase 6 gave TabPFN. *1M sessions:* every candidate,
+labels averaged over the 16 shots the network also learns from; one model predicts the gain over club A, and each
+outcome's 25 quantiles come from a mean, a spread and a shape model. Settings and tree counts were chosen on 4,096
+tuning golfers. The network is scored on the same 25 quantiles.
+
+**Result** on 8,192 fresh golfers from the new prior. In brackets, 95% interval of the difference from the network.
+
+| | Share of best gain | CRPS carry / lateral (yd) / SG | 80% interval holds |
+|---|---|---|---|
+| Network (6.4M sessions) | 39.6% | 9.95 / 7.52 / 0.228 | 81 / 81 / 80% |
+| CatBoost, 6.4M sessions (choice only) | 37.9% (-3.7 to +0.2 points) | | |
+| CatBoost, 1M sessions | 35.9% (-5.7 to -1.7) | 10.06 / 7.56 / 0.235 | 80 / 80 / 80% |
+| CatBoost, 100k rows | 18.2% (-24.3 to -18.6) | 10.40 / 7.78 / 0.237 | 77 / 78 / 79% |
+| Specs only (no-context network) | 22.6% (-19.8 to -14.3) | | |
+
+0. *At the network's own 6.4M sessions the choice gap is unresolved.* CatBoost gets 37.9%, 1.7 points behind, and the
+   interval includes zero but also reaches past the 3-point tie limit. This arm was added after the others were scored
+   (same marks and test golfers; rules in the marks file before training). It got 3,000 trees and used all of them, and
+   its tuning error was still falling slowly (0.0563; the network's is 0.0556), so it may have a little left. On unseen
+   monitors 31.6% (-5.5 to +0.4), on Phase 7's sessions 49.4% (-4.9 to +1.4), both unresolved. Fitting took 65 minutes
+   and simulating the other 5.4M sessions 39. The points below are for 1M sessions.
+1. *The network is ahead,* by the rules: on choice, on carry (1.1%, just past the 1% limit) and on SG (3.1%). Lateral is
+   a tie. Most of the SG gap is in irons. It is CatBoost's, not the summary's: TabPFN-4 ties on the same rows (below).
+2. *But not by much.* CatBoost gets 91% of the network's gain. By session design the gap is widest with a probe club (31%
+   against 40%) and absent with club A only (29% each).
+3. *The gap mixes model and data.* The network saw 6.4 times the sessions. A network fully trained on 256,000
+   (`phase8_trial2`) gets 28%, less than CatBoost on 1M, and CatBoost's error in predicted gain was still falling from
+   100,000 to 300,000 to 1M sessions (0.0599, 0.0589, 0.0577; the network's is 0.0556; tuning golfers; one-off check,
+   script not kept). The 6.4M run confirms it: about half of the 3.7-point gap at 1M was data.
+4. *CatBoost breaks on readings it was not trained on.* On the held-out mixes its 80% intervals hold 76% of carries and
+   70% of laterals. Nearly all of that is one mix, ball speed and carry alone: 53% of laterals, CRPS 13.9 yd against
+   9.5 from specs alone and 9.3 for the network, which holds 79%. It is confidently wrong there. On choice the
+   difference is unresolved (31% against 34%, -5.9 to 0.0). Both models were trained on the same prior.
+5. *On Phase 7's kind of session:* 46.5% against 51.0% (-7.7 to -1.5), carry and lateral ties.
+
+**TabPFN-4** (hosted; run 2026-12-27, rules added to the marks file before the run). One run at one table size, no
+tuning: 100,000 rows, the same ones CatBoost gets. "Gain labels" predict a candidate's strokes gained minus club A's,
+each averaged over 16 shots, and are what its choice is judged on. 8,192 fresh golfers, then the 4,096 on unseen monitors:
+
+| | Share of best gain | Minus network (95%) | CRPS carry / lateral / SG | Unseen monitors: share, CRPS |
+|---|---|---|---|---|
+| Network (6.4M sessions) | 39.6% | | 9.95 / 7.52 / 0.228 | 34%, 10.53 / 8.38 / 0.232 |
+| TabPFN-4, 100k rows | 36.5% | -3.2 (-5.3 to -1.1) | 9.94 / 7.53 / 0.230 | 32%, 10.31 / 8.41 / 0.233 |
+| CatBoost, 1M sessions | 35.9% | -3.7 (-5.7 to -1.7) | 10.06 / 7.56 / 0.235 | 31%, 11.21 / 9.87 / 0.239 |
+| CatBoost, same 100k rows | 27.6% | -12.0 (-14.5 to -9.6) | 10.40 / 7.78 / 0.237 | 25%, 11.05 / 9.49 / 0.240 |
+
+1. *Choice: the network is ahead by about 3 points.* TabPFN-4 ties CatBoost on 1M sessions (+0.6, -1.0 to +2.1) with a
+   tenth of the sessions, and beats it by 9 points on the same rows.
+2. *Shot predictions: a tie with the network* on all three outcomes, with 80% intervals holding 79 to 80%.
+3. *Unseen monitors do not break it.* Its intervals hold 80%, and on ball speed and carry alone, where CatBoost's hold
+   53% of laterals, its hold 82%. On choice it and the network are unresolved (-4.8 to +0.9).
+4. *Labels matter.* Choosing from its predicted shots, as Phase 6 did, gets 32.0%.
+5. *Not tested:* larger tables, and the network on TabPFN-4's data size.
+6. *Cost.* 161,892 tokens a model for 49,152 rows (647,568 in all), 40 to 48 s each. One golfer with four clubs is
+   quoted at 93,008 tokens a model, nearly all of it for the table.
+
+**Decision.** Keep the network. It chooses a little better than TabPFN-4 on 100,000 rows, its lead over CatBoost on
+equal data could be chance, and it answers locally from the golfer's session
+alone; TabPFN-4 needs its 100,000-row table, an account and a hosted model with every request. Calibration on unlisted
+monitors is a reason to prefer it to CatBoost, not to TabPFN-4. Three quite different learners within 4 points say most
+of the value is in the simulator and the summaries, not the transformer. Compare any new network with both.
+
 ## Future work
 
 **How much session does a fitting need: what is left.** "Session size" answers it for the exact
@@ -934,7 +1008,10 @@ running: the model and version, the prompt, whether it may write and run code (r
 cases separately), and the number of tasks. Until it is run, "an LLM cannot do this" is an
 argument, not a result.
 
-**What does one golfer's prediction cost?** (logged 2026-12-23, not run.) Time a single session with
+**What does one golfer's prediction cost?** (logged 2026-12-23, partly run 2026-12-27.) One session with four clubs,
+median of 200 on this Mac's CPU: 2.1 ms for the Phase 8 network (90th percentile 2.2, first call 18) and 2.0 ms for CatBoost
+with its summary. TabPFN-4 is quoted at 93,008 tokens a model, 23,252 with a cached table; its time for one golfer is
+not measured. The original plan: Time a single session with
 four candidates on the PFN (local) and on TabPFN-4 through the API with its 10,000- and
 100,000-session tables: median and 90th percentile over repeated calls, first call reported
 separately, network time included for the API, tokens per request alongside. Phase 6 recorded only

@@ -1,0 +1,51 @@
+# Rules for CatBoost against the Phase 8 network (scripts/boosting.py). Written before any CatBoost
+# model was trained. Settings and marks, not priors.
+#
+# Both models get the same information: what the network is shown (tasks/summary.py summarizes it for
+# CatBoost) and, as labels, the 16 simulated shots per candidate the network learns from. The 64
+# reference shots behind `expected_sg` are not used as labels: the network never saw them.
+model: phase8_tier_f_train/best.pt
+baseline: phase8_tier_f_train-nocontext/best.pt
+train: boosting_train-seed20270151
+tune: boosting_tune-seed20270152      # chooses CatBoost's settings and when to stop
+sets:
+  new prior: boosting_test-seed20270153               # the comparison is decided here
+  unseen readings: phase8_tier_f_heldout-seed20270124 # reported
+  as Phase 7: phase8_tier_f_classes-seed20270123      # reported
+seed: 20270154
+resamples: 4000
+arms:
+  # As Phase 6 gave TabPFN: one row per session, a random candidate and one of its shots.
+  100k rows: {sessions: 100000, one_row: true, distribution: direct}
+  # Every candidate of every session.
+  1M sessions: {sessions: 1000000, one_row: false, distribution: staged}
+  # As many sessions as the network trained on. Added after the other arms were scored and before this
+  # one was trained; club choice only, same marks and settings. It may grow more trees, because 1M
+  # sessions already used 1,140 of 1,200; the number is still chosen on the tuning golfers.
+  6.4M sessions: {sessions: 6400000, one_row: false, kinds: [gain], iterations: 3000}
+targets: [carry, lateral, sg]
+# The predictive distribution is these 25 quantiles, (i - 0.5) / 25, which include 0.10 and 0.90. The
+# network is scored on the same 25 quantiles of its own predictive, so neither gains by it.
+quantiles: 25
+marks:
+  # Share of the best possible gain, CatBoost minus network, on the same golfers, with its 95%
+  # interval over resampled golfers. Tie: the interval lies inside +/- this. Otherwise ahead or behind
+  # if the interval excludes zero, and unresolved if not. The same 3 points as Phase 8's own mark.
+  choice_tie: 0.03
+  # CRPS on changed candidates, relative difference: a tie within this, per target.
+  crps_tie: 0.01
+  # Share of true shots inside the 80% interval, per target: Phase 8's own limits.
+  coverage: [0.78, 0.82]
+# TabPFN-4 through Prior Labs' API, added after CatBoost was scored and before TabPFN-4 was run on
+# these golfers. One run, one table size, no tuning. Its rows are the first 100,000 training sessions,
+# one row each, exactly the rows CatBoost gets in "100k rows": for carry, lateral and sg the label is
+# one shot; for `gain` it is a candidate's strokes gained minus club A's, each averaged over 16 shots.
+# Its club choice is judged on `gain`, as CatBoost's is; the choice from `sg` is reported too. Same marks.
+tabpfn:
+  version: v4
+  model_path: v4_default
+  arm: 100k rows
+  estimators: 8
+  kinds: [gain, carry, lateral, sg]
+  sets: [new prior, unseen readings]
+  max_tokens: 1500000    # refuse to start a model if the day's use plus its quote would pass this
