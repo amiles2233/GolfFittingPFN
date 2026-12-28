@@ -7,7 +7,16 @@ from golfpfn.ingest.schema import ClubRecord, Session, Shot
 from golfpfn.models.pfn.bars import Bars
 from golfpfn.models.pfn.train import Trained
 from golfpfn.models.pfn.transformer import PFN, PFNConfig
-from golfpfn.recommend import N_FEATURES, Calibration, Rule, advise, distance, features
+from golfpfn.recommend import (
+    COUNTS,
+    N_FEATURES,
+    Calibration,
+    Rule,
+    advise,
+    distance,
+    features,
+    shots_with,
+)
 from golfpfn.rng import make_generator
 from golfpfn.sim.club import load_catalogue
 from golfpfn.tasks.encoding import unchanged
@@ -32,7 +41,10 @@ def model(task_generator):
     return Trained(net.eval(), bars)
 
 
-CALIBRATION = Calibration(0.8, 0.9, [-3.0, -0.5, 0.9, 0.0, 0.0, 0.0, 0.2, -0.1, 0.0], 4.0, "none")
+CALIBRATION = Calibration(
+    0.8, 0.9, [-3.0, -0.5, 0.9, 0.0, 0.0, 0.0, 0.2, -0.1, 0.0, -0.1], 4.0, "none",
+    slope_shots=(0.2, 0.1, 0.0),
+)  # fmt: skip
 
 
 def test_fit_recovers_a_known_calibration():
@@ -50,6 +62,7 @@ def test_fit_recovers_a_known_calibration():
     fitted = Calibration.fit(x, predicted, gain, "none")
     assert fitted.slope_driver == pytest.approx(0.8, abs=0.05)
     assert fitted.slope_iron == pytest.approx(0.9, abs=0.05)
+    assert fitted.slope_shots == pytest.approx(CALIBRATION.slope_shots, abs=0.05)
     assert fitted.log_scale == pytest.approx(CALIBRATION.log_scale, abs=0.05)
     assert fitted.df == pytest.approx(4.0, abs=0.5)
     chance = fitted.chance(x, predicted)
@@ -161,3 +174,38 @@ def test_a_network_that_takes_only_known_specs_gets_the_catalogues(model, catalo
     a = advise(session("aaaaaaaaaaa"), "a", {"longer": ClubRecord(slot="8i", length=0.95)}, old,
                CALIBRATION, catalogue)  # fmt: skip
     assert not a.warnings and a.options[0].distance > 0
+
+
+def test_equal_specs_do_not_make_two_heads_one_club(model, catalogue):
+    """Two brands' clubs of the same loft, one hit and one not, are both other clubs than club A."""
+    shots = [Shot(club=c, ball_speed=60.0 + i, carry=200.0 + i) for c in "ab" for i in range(6)]
+    nine = ClubRecord(slot="driver", loft=9 * DEG)
+    clubs = {"a": nine, "b": nine}
+    s = Session(golfer_id="g", session_id="s", clubs=clubs, shots=shots)
+    a = advise(s, "a", {"b": nine, "new": nine}, model, CALIBRATION, catalogue)
+    hit, new = a.options
+    assert (a.shots, hit.shots, new.shots) == (6, 6, 0)
+    assert hit.chance > 0 and new.chance > 0
+    assert hit.high > hit.low and new.high > new.low
+
+
+def test_fewer_shots_with_the_current_club_bring_the_chance_closer_to_even():
+    x = torch.zeros(2, 1, N_FEATURES, dtype=torch.float64)
+    x[:, 0, 0] = 1.0
+    x[:, 0, 9] = torch.tensor([5.0, 20.0]).log1p()
+    for predicted in (0.03, -0.03):
+        few, many = CALIBRATION.chance(x, torch.full((2, 1), predicted))[:, 0]
+        assert abs(few - 0.5) < abs(many - 0.5)
+
+
+def test_features_count_shots_with_each_club(classes_generator):
+    b = classes_generator.shard(0)
+    predicted = torch.zeros(b.n, b.query.shape[1] - 1, dtype=torch.float64)
+    x, _ = features(b.context, b.context_mask, b.query, predicted)
+    counts = x[..., COUNTS].expm1().round()
+    hits = shots_with(b.context, b.context_mask, b.query)
+    assert torch.equal(counts[..., 0], hits[:, :1].expand_as(hits[:, 1:]).double())
+    assert torch.equal(counts[..., 1], hits[:, 1:].double())
+    changed = ~unchanged(b.query)[:, 1:]
+    total = b.context_mask.sum(1, keepdim=True).expand_as(changed)
+    assert torch.equal(counts.sum(-1)[changed], total[changed].double())

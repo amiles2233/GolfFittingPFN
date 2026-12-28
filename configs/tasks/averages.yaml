@@ -1,0 +1,5 @@
+# Averages in place of shots (src/golfpfn/averages.py, A-117, A-118). A club's average becomes that
+# many made-up swings with exactly that average, which is a form the network knows.
+assumed_shots: {dist: fixed, value: 10, unit: "1", source_id: own-judgment, confidence: guess, note: "Swings behind an average whose count nobody gave. More would claim more certainty than we have"}
+most_shots: {dist: fixed, value: 25, unit: "1", source_id: own-judgment, confidence: guess, note: "Made-up swings per club at most: the most the network trained on with one club"}
+sets: {dist: fixed, value: 16, unit: "1", source_id: own-judgment, confidence: guess, note: "Sets of made-up swings the prediction is averaged over, so that the advice does not hang on one draw"}

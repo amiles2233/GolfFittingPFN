@@ -85,7 +85,9 @@ experiment's tasks; `scripts/train_pfn.py` trains a PFN from an experiment's `tr
 git-ignored `data/` (see "Same-club check" in `docs/design.md`). `scripts/public_data.py` checks the simulator,
 flight and PFN against public data in `data/public/` (see "Public data" there). `scripts/fit_advice.py --write`
 refits the advice calibration (`artifacts/advice.json`; needed after changing the network);
-`scripts/recommend.py` gives advice on a real session. `scripts/phase6_tabpfn.py`
+`scripts/recommend.py` gives advice on a real session, or on averages typed into a file ("Averages in place of shots" there; for short sessions see "Advice on few shots");
+after changing the network also run `scripts/fit_advice.py configs/experiments/phase8_advice_averages.yaml --write`, and after changing the
+prior `scripts/fit_patterns.py configs/experiments/patterns.yaml --write` before it. `scripts/phase6_tabpfn.py`
 runs TabPFN locally (`uv run --group tabpfn`) or through Prior Labs' API
 (`UV_PROJECT_ENVIRONMENT=.venv-tabpfn-client uv run --group tabpfn-client`; spends tokens, uploads
 the tables, quotes first); its Prior Labs API key is read from a git-ignored `.env`. `scripts/boosting.py`
