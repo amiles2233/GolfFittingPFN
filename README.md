@@ -8,7 +8,7 @@ simulator of golfer, club, impact, ball flight and launch-monitor noise.
 
 ## Results
 
-**Every result here is on simulated golfers,** except the small check under "One real golfer".
+**Every result here is on simulated golfers,** except the small checks under "One real golfer" and "Real golfers changing clubs".
 Sessions and their true outcomes come from this repository's own simulator. The results show that the network
 does Bayesian inference correctly under that simulator, not that its recommendations are right for
 real players. Details and every number's source: `docs/design.md`, sections Phase 3 to Phase 7.
@@ -85,8 +85,13 @@ lateral. Its 80% intervals held 69-70% of shots. Most of that shortfall comes fr
 carry being longer than our flight model's: with carry recomputed by our flight, they hold 77%.
 This says nothing about choosing between clubs, since no club was hit in two versions.
 
+**Real golfers changing clubs** (`docs/video_screening.md`, "Do the carry ranges hold on these golfers?"). In five club comparisons
+by three golfers, read from public videos that show every shot, the tool saw the first club's shots and predicted the change in
+average carry. Four of five fell in its 80% range. They fit the assumed spread in how golfers adapt about 3 times better than one twice as
+wide. That is encouraging and far from settled, and it tests carry, not strokes.
+
 **Limits.**
-- Almost no real data, and none on changing clubs. The simulator's assumptions (`docs/assumptions.md`) are sourced where possible, but
+- Almost no real data, and only five comparisons on changing clubs, for carry alone. The simulator's assumptions (`docs/assumptions.md`) are sourced where possible, but
   many are judgment calls, and how golfers adapt to a new club has almost no published data.
 - Recommendations are sensitive to that adaptation prior: if golfers adapt twice as variably as
   assumed (Tier F), the PFN's share of the best gain falls from 47% to 21%.

@@ -1133,7 +1133,7 @@ averages of the 64 reference shots are too noisy, with an error of 2 to 4 yd in 
 
 1. *Hitting a club narrows its gap little:* ±4.0 yd before and ±3.7 after, over all candidates. What the shots mostly teach is the golfer.
 2. *Shown averages mislead.* Where both clubs were hit, the difference between the averages on the screen misses the true gap by 7.8 yd, ours by 2.5.
-   This leans on the prior for how much clubs differ, and on simulated golfers.
+   This leans on the prior for how much clubs differ, and on simulated golfers. For the ranges on real ones see the next section.
 3. *From averages* the ranges are ±4.0 yd and hold 79%; with adaptation twice as variable about 62%.
 4. *Drives past about 265 yd* are too poorly told apart; the tool warns.
 
@@ -1166,10 +1166,14 @@ golfer's own club is hidden and one of the others is called club A.
    differ.
 3. *Fast drivers are still off.* In the network's top bin (past about 265 yd) the carry range holds 56 to 77% (about 90 tests a cell), and a
    club not yet hit is put too short. The tool warns.
-4. *If golfers adapt less predictably than assumed,* the ranges hold about 60 to 65%.
+4. *If golfers adapted twice as variably as assumed,* the ranges would hold about 60 to 65%. This is a what-if, not a finding: the real golfers in
+   the videos fit the prior as it is about 3 times better.
 5. *It speaks of the golfer hitting,* not of a viewer who owns one of the clubs.
 
-All of this is on simulated golfers.
+**On real golfers.** The table is on simulated golfers. In the five video comparisons with every shot, from three golfers, four of the gaps in average
+carry fell in the 80% range predicted before the second club was hit, and the fifth was no more than ordinary shot noise. That is some support for
+the carry ranges, and little: about 30 to 50 golfers would settle it. The odds are still checked on simulated golfers only. See "Do the carry
+ranges hold on these golfers?" in `docs/video_screening.md`.
 
 ## Future work
 
