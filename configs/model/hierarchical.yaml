@@ -1,0 +1,62 @@
+# Settings of the simple hierarchical model (models/bayes/hierarchical.py, scripts/hierarchical.py).
+# Settings, not priors: every population value is learned from simulated sessions.
+seed: 20270156
+sessions: 1003520        # the shards of boosting_train, as CatBoost's 1M arm
+raw_shards: 12           # shards whose single shots are kept, for the shape of a shot
+steps: 4000
+learning_rate: 0.02      # Adam, falling to a hundredth of this along a cosine
+pool: 8.0                # shots' worth of the typical scatter mixed into a session's own, for its noise
+shots: shaped            # shaped: standardized training shots; normal: Gaussian shots
+draws: 256               # posterior draws of a golfer
+shots_per_draw: 64
+
+# SI. Least scatter a club is taken to have. A reading that moves less over 3 or more shots is one the device
+# fills in, and the session is taken not to have it; carry is kept, since a golfer who tops every iron has none.
+scatter_floor:
+  carry: 1.0
+  lateral: 1.0
+  ball_speed: 0.1
+  launch_angle: 0.001
+  azimuth: 0.001
+  spin_rate: 1.0
+  spin_axis: 0.005
+  club_speed: 0.1
+  attack_angle: 0.001
+  path: 0.001
+  face_angle: 0.003
+  dynamic_loft: 0.001
+  strike_toe: 0.0005
+  strike_high: 0.0005
+  apex: 0.1
+
+# The versions, by their entry in configs/experiments/boosting_marks.yaml.
+versions:
+  hierarchical:          # two readings, taken as independent within a shot, and an unrestricted population
+    channels: [carry, lateral]
+    batch: 1024
+    rank: null
+    shots_correlate: false
+  hierarchical_all:      # every reading; `rank` columns carry how golfers' 34 levels and 272 responses covary
+    channels: [ball_speed, launch_angle, azimuth, spin_rate, spin_axis, carry, lateral, club_speed,
+               attack_angle, path, face_angle, dynamic_loft, strike_toe, strike_high, apex]
+    batch: 512
+    rank: 48
+    shots_correlate: true
+  hierarchical_all_6m:   # hierarchical_all on 6.4 times the sessions, drawn as often; it starts from the same place
+    channels: [ball_speed, launch_angle, azimuth, spin_rate, spin_axis, carry, lateral, club_speed,
+               attack_angle, path, face_angle, dynamic_loft, strike_toe, strike_high, apex]
+    batch: 512
+    rank: 48
+    shots_correlate: true
+    fit_sessions: 6402048  # the shards of boosting_train, as CatBoost's 6.4M arm; `sessions` sets the scales and start
+    steps: 25600
+  hierarchical_types:    # hierarchical_all with its own noise for log sds, then split into types of golfer
+    channels: [ball_speed, launch_angle, azimuth, spin_rate, spin_axis, carry, lateral, club_speed,
+               attack_angle, path, face_angle, dynamic_loft, strike_toe, strike_high, apex]
+    batch: 512
+    rank: 48
+    shots_correlate: true
+    own_noise: true
+    types: 2             # chosen on the tuning golfers: 36.8% of the best gain, 35.0% with one or with four
+    type_steps: 4000     # after `steps` for the one model they start from
+    fit_sessions: 6402048

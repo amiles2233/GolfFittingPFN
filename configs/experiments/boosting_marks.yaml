@@ -49,3 +49,44 @@ tabpfn:
   kinds: [gain, carry, lateral, sg]
   sets: [new prior, unseen readings]
   max_tokens: 1500000    # refuse to start a model if the day's use plus its quote would pass this
+# A simple hierarchical Bayesian model (models/bayes/hierarchical.py), added after every model above was
+# scored and before this one was written. It sees only the carry and lateral readings and the clubs'
+# specs, not the other 13 readings. It learns the population from the same 1M sessions as CatBoost and
+# then updates on one golfer's session. The same marks apply. Its settings, and whether its shots are
+# normal or shaped like the training shots, are chosen on the tuning golfers. Its choice is the club with
+# the highest expected strokes gained, from its predicted shots scored on the template holes.
+hierarchical:
+  label: Hierarchical Bayes
+  settings: configs/model/hierarchical.yaml
+  sets: [new prior, unseen readings, as Phase 7]
+# The same model reading all 15 channels, added after the two-reading version above was scored (28.7% on
+# the new prior) and before this one was written. It exists because the others see every reading, so the
+# two-reading version was not a fair test of a simple Bayesian model. Everything else holds: the same 1M
+# sessions, marks, test golfers and choice rule; settings are chosen on the tuning golfers and held-out
+# training sessions only, and each test set is scored once.
+hierarchical_all:
+  label: "Hierarchical Bayes, all readings"
+  settings: configs/model/hierarchical.yaml
+  sets: [new prior, unseen readings, as Phase 7]
+# hierarchical_all fitted on as many sessions as the network and the largest CatBoost, added after it was scored
+# (33.6% on the new prior) and before this one was fitted. The model, its settings and its starting point are
+# those of hierarchical_all; only the sessions grow, and the steps with them, so each session is drawn as often.
+# Nothing is tuned. Same marks, test golfers and choice rule; each test set is scored once.
+hierarchical_all_6m:
+  label: "Hierarchical Bayes, all readings, 6.4M sessions"
+  settings: configs/model/hierarchical.yaml
+  sets: [new prior, unseen readings, as Phase 7]
+# The last hierarchical model, added after the three above were scored and before it was written. On the tuning
+# golfers and training-run sessions, hierarchical_all overstated how a club changes the scatter in distance (truth
+# on prediction, slope 0.28), which doubled its iron gains, and its golfers were too neatly normal. So it adds
+# (1) a noise of its own for a log sd, by shot count, not tied to the simulated labels' noise (alone, that changed
+# nothing), with the errors of a club's average and scatter allowed to go together, as one fat shot moves both; and
+# (2) a few types
+# of golfer, each a hierarchical model: a mixture, which allows curves and unusual golfers. Still no golf physics.
+# It may draw on all 6.4M sessions, as the network and the largest CatBoost did. The number of types and the
+# steps are chosen on the tuning golfers (CRPS and share) and the likelihood of held-out sessions only. Same
+# marks, test golfers and choice rule; each test set is scored once, and whatever it scores, no further version follows.
+hierarchical_types:
+  label: "Hierarchical Bayes, types of golfer"
+  settings: configs/model/hierarchical.yaml
+  sets: [new prior, unseen readings, as Phase 7]
