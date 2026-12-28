@@ -88,4 +88,6 @@ refits the advice calibration (`artifacts/advice.json`; needed after changing th
 `scripts/recommend.py` gives advice on a real session. `scripts/phase6_tabpfn.py`
 runs TabPFN locally (`uv run --group tabpfn`) or through Prior Labs' API
 (`UV_PROJECT_ENVIRONMENT=.venv-tabpfn-client uv run --group tabpfn-client`; spends tokens, uploads
-the tables, quotes first); its Prior Labs API key is read from a git-ignored `.env`.
+the tables, quotes first); its Prior Labs API key is read from a git-ignored `.env`. `scripts/boosting.py`
+(`uv run --group boosting`) compares CatBoost and TabPFN-4 with the Phase 8 network ("CatBoost and TabPFN-4 comparison" there; its `tabpfn` step spends API tokens); Phase 6's
+TabPFN encoding is wrong for Phase 8 sessions, so use `golfpfn.tasks.summary` for any table model.

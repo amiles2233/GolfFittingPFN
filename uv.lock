@@ -158,6 +158,28 @@ wheels = [
 ]
 
 [[package]]
+name = "catboost"
+version = "1.2.10"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "graphviz" },
+    { name = "matplotlib" },
+    { name = "numpy" },
+    { name = "pandas", version = "2.3.3", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'group-7-golfpfn-tabpfn-client'" },
+    { name = "pandas", version = "3.1.2", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'group-7-golfpfn-tabpfn' or extra != 'group-7-golfpfn-tabpfn-client'" },
+    { name = "plotly" },
+    { name = "scipy" },
+    { name = "six" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/e9/0e/09e8fa0858570fda88090bc3f441b69c18ea3d6f4a02fd41aa5426c157bf/catboost-1.2.10.tar.gz", hash = "sha256:26ae6d423acaf0e9d8160f2477a990431057ed04522d993c2f42dac62743b4f7", size = 39925863, upload-time = "2026-02-18T16:13:29.092Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/bb/52/f5cd568800c87576012d715481730da93bcc34e609c5c204550a9ad0c067/catboost-1.2.10-cp312-cp312-macosx_11_0_universal2.whl", hash = "sha256:b27115d5b443048f710001c8ac666892dfe03498492310b00466203c91cc30a5", size = 28884278, upload-time = "2026-02-18T16:12:07.659Z" },
+    { url = "https://files.pythonhosted.org/packages/33/ae/d33a8feba68fa810b30d70c660e4a2c62299472c2e1aa34406ccce306d13/catboost-1.2.10-cp312-cp312-manylinux2014_aarch64.whl", hash = "sha256:39234b3692b6c9002b4a2ac529025fc210dd72feb9b621b27d17c65b7d3e9f92", size = 96704178, upload-time = "2026-02-18T16:12:11.229Z" },
+    { url = "https://files.pythonhosted.org/packages/15/6c/08eabe522ac5cefc605ef81f273d77602130739ec7bcdc0ef192aa0a1f07/catboost-1.2.10-cp312-cp312-manylinux2014_x86_64.whl", hash = "sha256:b28f763776e62f50da90dddf73b36399583295032667a7e46fc5c1f2593eb80f", size = 97136498, upload-time = "2026-02-18T16:12:15.339Z" },
+    { url = "https://files.pythonhosted.org/packages/93/e2/f467a133b37eef2b3d8697d46a6e7f0da24bd3643f5475817c473ffc41dc/catboost-1.2.10-cp312-cp312-win_amd64.whl", hash = "sha256:6b8a7ef11d7a89fc547760cfafeee895011a4b92cc1f60d00235ef80a71158ed", size = 100214655, upload-time = "2026-02-18T16:12:20.046Z" },
+]
+
+[[package]]
 name = "certifi"
 version = "2026.11.20"
 source = { registry = "https://pypi.org/simple" }
@@ -261,7 +283,7 @@ name = "cuda-bindings"
 version = "13.5.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "cuda-pathfinder" },
+    { name = "cuda-pathfinder", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32') or (sys_platform == 'emscripten' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn-client')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/03/ed/cebf3832661094e57804f4bb98cccbf756978a12d748f02dacb03f79f786/cuda_bindings-13.5.1-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:956b02834f51bbc18149f1b064ec494027bd30af164cbedcb2f836958ef36ddc", size = 7340228, upload-time = "2026-12-08T01:03:26.951Z" },
@@ -288,30 +310,30 @@ wheels = [
 
 [package.optional-dependencies]
 cudart = [
-    { name = "nvidia-cuda-runtime", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'linux' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client')" },
+    { name = "nvidia-cuda-runtime", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'linux' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client')" },
 ]
 cufft = [
-    { name = "nvidia-cufft", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'linux' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'linux' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client')" },
+    { name = "nvidia-cufft", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'linux' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'linux' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client')" },
 ]
 cufile = [
     { name = "nvidia-cufile", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'linux' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client')" },
 ]
 cupti = [
-    { name = "nvidia-cuda-cupti", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'linux' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client')" },
+    { name = "nvidia-cuda-cupti", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'linux' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client')" },
 ]
 cusparse = [
-    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'linux' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'linux' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client')" },
+    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'linux' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'linux' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client')" },
 ]
 nvjitlink = [
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'linux' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'linux' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client')" },
 ]
 nvrtc = [
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'linux' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client')" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'linux' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client')" },
 ]
 nvtx = [
-    { name = "nvidia-nvtx", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'linux' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client')" },
+    { name = "nvidia-nvtx", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform != 'linux' and sys_platform != 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'linux' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client')" },
 ]
 
 [[package]]
@@ -404,6 +426,9 @@ dependencies = [
 ]
 
 [package.dev-dependencies]
+boosting = [
+    { name = "catboost" },
+]
 dev = [
     { name = "matplotlib" },
     { name = "pytest" },
@@ -429,6 +454,7 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
+boosting = [{ name = "catboost", specifier = "==1.2.10" }]
 dev = [
     { name = "matplotlib", specifier = ">=3.11.2" },
     { name = "pytest", specifier = ">=8.0" },
@@ -467,6 +493,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/d2/b9/a886af65554d7822b539db9ca002a09f7a46e46f89954340e5cbf744fa7d/google_crc32c-1.9.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:9d97071f0e4d2b148a17c090a64c613ea28b89bd29332c7c4a2233423f1ae3d2", size = 39751, upload-time = "2026-12-04T01:26:45.733Z" },
     { url = "https://files.pythonhosted.org/packages/4d/35/0e41f0f35471ac3cedbc40e18963df05cdd46f8c2fb5939b500c3c0b123b/google_crc32c-1.9.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:b2372ace4ce7947677e4fed33d779f6453f8f924ba55091ece544048c026a02d", size = 38207, upload-time = "2026-12-04T01:26:44.805Z" },
     { url = "https://files.pythonhosted.org/packages/ce/e9/28b2dc36dd795941e40846109e9770f3cb7c8b93333ceab6ebd0c6842d7f/google_crc32c-1.9.1-cp312-cp312-win_amd64.whl", hash = "sha256:0064698c7e3610f6ddbe957095891bea4b17cc74a72fa0f080c91938eb823f90", size = 35834, upload-time = "2026-12-04T01:26:43.835Z" },
+]
+
+[[package]]
+name = "graphviz"
+version = "0.21"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/f8/b3/3ac91e9be6b761a4b30d66ff165e54439dcd48b83f4e20d644867215f6ca/graphviz-0.21.tar.gz", hash = "sha256:20743e7183be82aaaa8ad6c93f8893c923bd6658a04c32ee115edb3c8a835f78", size = 200434, upload-time = "2025-06-15T09:35:05.824Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/91/4c/e0ce1ef95d4000ebc1c11801f9b944fa5910ecc15b5e351865763d8657f8/graphviz-0.21-py3-none-any.whl", hash = "sha256:54f33de9f4f911d7e84e4191749cac8cc5653f815b06738c54db9a15ab8b1e42", size = 47300, upload-time = "2025-06-15T09:35:04.433Z" },
 ]
 
 [[package]]
@@ -917,7 +952,7 @@ name = "nvidia-cublas"
 version = "13.4.3.11"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cuda-nvrtc" },
+    { name = "nvidia-cuda-nvrtc", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32') or (sys_platform == 'emscripten' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn-client')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/87/a1/539b16c54e3f0d15e4739ac4e2855fe022b370d963dd1e3264992353e5d9/nvidia_cublas-13.4.3.11-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:6dcd22a3f6e7feaef1a22bfa98faa101c85673b4986926064f1c220437ea038e", size = 513053856, upload-time = "2026-10-28T16:04:38.534Z" },
@@ -970,7 +1005,7 @@ name = "nvidia-cudnn-cu13"
 version = "9.28.1.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cublas" },
+    { name = "nvidia-cublas", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32') or (sys_platform == 'emscripten' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn-client')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/08/b2/e50ec98e7d746d194aafab84dfb5a49b29ba1934441ddc613833ea0bdac7/nvidia_cudnn_cu13-9.28.1.4-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:759b6a4919951ed8ec603dec97b96f6a6396c8269b95b3d345526e2471fb433d", size = 597008823, upload-time = "2026-11-06T21:49:26.555Z" },
@@ -984,7 +1019,7 @@ name = "nvidia-cufft"
 version = "12.2.0.57"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-nvjitlink" },
+    { name = "nvidia-nvjitlink", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32') or (sys_platform == 'emscripten' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn-client')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/07/8d/f650e6d527f9d22b5ded906c000eaebb037721c06d4ecd906df62f300979/nvidia_cufft-12.2.0.57-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:1ed438568ae1088ba2c25789d10205d4104b8b140b7bd942e39a787947a0fb74", size = 218244742, upload-time = "2026-07-16T09:47:08.76Z" },
@@ -1006,9 +1041,9 @@ name = "nvidia-cusolver"
 version = "12.2.0.11"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cublas" },
-    { name = "nvidia-cusparse" },
-    { name = "nvidia-nvjitlink" },
+    { name = "nvidia-cublas", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32') or (sys_platform == 'emscripten' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn-client')" },
+    { name = "nvidia-cusparse", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32') or (sys_platform == 'emscripten' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn-client')" },
+    { name = "nvidia-nvjitlink", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32') or (sys_platform == 'emscripten' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn-client')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/df/9e6b603f1d64040ce3e076e9bce1b78e2d588d0aabc9783f351cecd861ab/nvidia_cusolver-12.2.0.11-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:8be097fca28de6be0990ab216ee9b804dd51077e1d1d83acf6c9850650bdc64d", size = 250383075, upload-time = "2026-07-16T09:50:16.355Z" },
@@ -1021,7 +1056,7 @@ name = "nvidia-cusparse"
 version = "12.7.10.12"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-nvjitlink" },
+    { name = "nvidia-nvjitlink", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32') or (sys_platform == 'emscripten' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn-client')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/35/abbd278fb6d039fcfb5175efa10a21007a11878bec59920d84854b47d766/nvidia_cusparse-12.7.10.12-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:597eff2cd83e3ab1d1e3a0dce9c9c879d77cf64ec2659bfdb5af6a5d02e7aaa9", size = 169043093, upload-time = "2026-07-16T09:51:37.058Z" },
@@ -1073,7 +1108,7 @@ name = "nvidia-nvshmem-cu13"
 version = "3.8.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cuda-cccl" },
+    { name = "nvidia-cuda-cccl", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32') or (sys_platform == 'emscripten' and extra == 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn-client')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/49/a3/a17ee2e50d4cdf0a18716d8ded8be8248430f768c87f6807d431681645c2/nvidia_nvshmem_cu13-3.8.0-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:8120175024f52a64323cfc5d645e95ac7345f1ee243a998d140ce19163285294", size = 181881399, upload-time = "2026-09-22T19:28:14.298Z" },
@@ -1182,7 +1217,7 @@ resolution-markers = [
 ]
 dependencies = [
     { name = "numpy", marker = "extra == 'group-7-golfpfn-tabpfn' or extra != 'group-7-golfpfn-tabpfn-client'" },
-    { name = "python-dateutil" },
+    { name = "python-dateutil", marker = "extra == 'group-7-golfpfn-tabpfn' or extra != 'group-7-golfpfn-tabpfn-client'" },
     { name = "tzdata", marker = "(sys_platform == 'emscripten' and extra == 'group-7-golfpfn-tabpfn') or (sys_platform == 'emscripten' and extra != 'group-7-golfpfn-tabpfn-client') or (sys_platform == 'win32' and extra == 'group-7-golfpfn-tabpfn') or (sys_platform == 'win32' and extra != 'group-7-golfpfn-tabpfn-client') or (extra == 'group-7-golfpfn-tabpfn' and extra == 'group-7-golfpfn-tabpfn-client')" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/8e/1c/c72c50f6da0283a55096f004c67ecf8f4523eae4dc97fe2b124332ba58f6/pandas-3.1.2.tar.gz", hash = "sha256:66c6613dbc2b5e47c1e716d8b74e78849e19ec8ef61b60d4752e725bf61e758b", size = 5939817, upload-time = "2026-11-30T17:15:19.293Z" }
@@ -1239,6 +1274,19 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/b8/8d/c3b0840a40572d99481fdec63432d5c628be59b9757f1c94252c6196a8b6/platformdirs-4.16.0.tar.gz", hash = "sha256:95b650a05a7ff99a7b1dc618e19ae3fd4711431d0bd42fef3ece7d4014b6a2ef", size = 90767, upload-time = "2026-12-18T00:04:30.806Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/f3/6a/0fa5bfa0587d7d9285b6d07bfbd1b27bd73cfd934119bd58998e77550c4d/platformdirs-4.16.0-py3-none-any.whl", hash = "sha256:b1e850499b77dd0c1d949a34c72f54efa964c59e66eb94bcc9ea05ceeb33dc18", size = 95660, upload-time = "2026-12-18T00:04:29.487Z" },
+]
+
+[[package]]
+name = "plotly"
+version = "7.3.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "narwhals" },
+    { name = "packaging" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/72/66/540ab3c6129c5a345a6259b31057488f215cecfccae35c4ce8f94c6436ba/plotly-7.3.0.tar.gz", hash = "sha256:5e7383be226e870a05d0fded519221073d4c28576fe798cf9b8dd209150924d6", size = 6660170, upload-time = "2026-12-23T20:30:41.767Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e1/b3/1bb7b65d04080486c19069a2011dbb0efac4e6e427bb3b8d3f26e2d36626/plotly-7.3.0-py3-none-any.whl", hash = "sha256:b8f1723ead232c788fd26f1d49d2635d99f0040fc3b4a2544c4d90c490af6e95", size = 9670549, upload-time = "2026-12-23T20:30:38.649Z" },
 ]
 
 [[package]]

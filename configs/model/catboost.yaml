@@ -1,0 +1,14 @@
+# CatBoost settings for scripts/boosting.py, chosen on the tuning golfers (boosting_tune), never on a
+# test set. Settings, not priors. Unnamed ones are CatBoost 1.2.10's defaults.
+seed: 20270155
+choice:     # RMSE on strokes gained; the number of trees is chosen on the tuning golfers
+  iterations: 1200
+  params: {depth: 6, learning_rate: 0.08, l2_leaf_reg: 3.0, rsm: 0.5, border_count: 128}
+direct:     # the 25 quantiles of a target in one MultiQuantile model
+  iterations: 400
+  params: {depth: 6, learning_rate: 0.15, l2_leaf_reg: 3.0, rsm: 0.3, border_count: 64}
+staged:     # mean, then spread, then the 25 quantiles of what is left; the last two on held-out sessions
+  held_out: 0.2
+  mean: {iterations: 1000, patience: 60, params: {depth: 8, learning_rate: 0.15, rsm: 0.3, border_count: 128}}
+  spread: {iterations: 300, params: {depth: 6, learning_rate: 0.1, rsm: 0.5, border_count: 128}}
+  shape: {iterations: 60, rows: 200000, params: {depth: 4, learning_rate: 0.2, rsm: 0.3, border_count: 64}}
