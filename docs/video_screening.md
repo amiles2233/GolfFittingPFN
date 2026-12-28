@@ -1,0 +1,200 @@
+# Video screening
+
+Can public fitting and club-test videos give real golfers hitting two or more known clubs in one
+session? Rules written 2026-12-27, before the search. One video had been read by then (Embers Golf,
+`m1HpEDqrdNU`); it suggested the rules, so it is reported apart from the 20.
+
+## Choosing the 20
+
+1. Candidates come from fixed searches (listed with the results), taken in the order YouTube returns
+   them, not by title claims or by which club won.
+2. At most 4 videos per channel, so that one tester cannot dominate.
+3. Full videos of 5 minutes or more, where a golfer hits at least two clubs of the same kind
+   (driver, or the same iron) in one session. Putters, wedges, balls and swing lessons are out.
+4. A video opened and found not to fit rule 3 is replaced, and listed as such.
+
+## Judging each
+
+Judged from what is on screen, never from the title, description or spoken claims.
+
+- **Shots**: `all` (every shot's carry can be read or worked out from a shot list or running
+  averages), `some` (individual shots shown, but not all), `summary` (averages only), `none`.
+- **Clubs known**: loft stated for each club, and whether they are one head adjusted or different.
+- **Dropped shots**: whether the screen shows shots left out of the averages.
+
+Grades:
+
+- **A, usable**: `all` shots, at least 5 per club for two clubs, loft of both known.
+- **B, partly usable**: `some` shots with at least 5 per club readable, or `all` with 3 or 4 per club
+  or a loft missing. Selection by the editor cannot be ruled out.
+- **C, not usable**: anything else, summary averages included.
+
+Decision, fixed in advance: build the dataset if at least 8 of 20 are A; at 3 to 7, look at which
+channels they come from first; at 2 or fewer, stop.
+
+## Results (2026-12-27)
+
+**1 A, 2 B, 17 C. By the rule fixed above: stop.** The one A comes from the channel and one of the
+golfers of the video already read, so it adds no new golfer.
+
+Searches, in order, three from each (two from the sixth, whose other results were not club tests):
+(1) driver fitting same head different loft launch monitor; (2) full driver fitting trackman every
+shot amateur golfer; (3) full iron fitting launch monitor data 7 iron comparison; (4) embers golf
+driver fitting; (5) rick shiels driver test vs; (6) peter finch golf club test launch monitor;
+(7) old driver vs new driver gcquad shot by shot data. Replaced under rule 4: `KR104ymN_-0` (2nd
+Swing, talk only) and `eFAFcaUP5iY` (H.I.T, awards show).
+
+| Search | Video | Channel | Shots on screen | Grade |
+|---|---|---|---|---|
+| 1 | `lqCKoi14QLU` | Tour Fitting Golf | A few of about 11 over three lofts, then averages | C |
+| 1 | `sVZCXWPxZvQ` | 2nd Swing Golf | 7 per loft (9, 10.5, 12). Rows show flight and face readings, not carry; every shot is a dot on a plot of total and side | B |
+| 1 | `vKDFXGYcrjc` | Embers Golf | Averages, a few shots | C |
+| 2 | `LMW9wMCFQek` | H.I.T Golf | Featured shots | C |
+| 2 | `_5DfJDdnSPI` | PureForm Golf | Averages, dispersion plot | C |
+| 2 | `O8UVbTkHTu4` | Up & Down Golf | Averages, one shot | C |
+| 3 | `s6NZvIWKwyU` | 2nd Swing Golf | A few per iron on the bay screen, lofts not seen | C |
+| 3 | `tS85E1ftcfw` | trottiegolf | None | C |
+| 3 | `nFV969hLlqU` | Precision Golf | One or two per iron | C |
+| 4 | `uZ2jaztOnC8` | Embers Golf | Averages, a few shots | C |
+| 4 | `dGsMN-RCW_A` | Embers Golf | Full carry list, two golfers. Lofts stated for one: Elyte at 9.5 (5 shots), G440 K at 9.5 (7) | A |
+| 4 | `q0Hpnw0-8VA` | Embers Golf | None (shaft talk) | C |
+| 5 | `c8z2k9YdC0I` | H.I.T Golf | Averages | C |
+| 5 | `QWL2C6tmp4s` | Rick Shiels Golf | Averages | C |
+| 5 | `CAtBRAQlZlM` | H.I.T Golf | Averages, a few shots | C |
+| 6 | `8gljg6VZrU8` | Peter Finch Golf | Rankings only | C |
+| 6 | `YdFjtf62NXQ` | Peter Finch Golf | Featured shots | C |
+| 7 | `HWP-Pib-RWs` | H.I.T Golf | Averages, a few shots | C |
+| 7 | `ZNNaS3dCfhY` | Pretty Good Golf | Full readings after each shot shown, about 5 per driver, lofts on screen | B |
+| 7 | `wi1mShYKBGQ` | New Nine Golf | Averages, a few shots | C |
+
+1. *Averages are the norm, and they cannot be checked.* Where they could be, they did not match the
+   shots. Pretty Good Golf's five shots with the oldest driver average 238 yd carry; its table says
+   244. In `dGsMN-RCW_A` one golfer's list for a driver shrank from 13 shots to 11 between screens,
+   with others greyed out. In `m1HpEDqrdNU` the averages kept the 10 longest of 26 shots.
+2. *Limits.* Frames were sampled every 5 to 20 seconds, then closer where data showed, so a table on
+   screen for a few seconds could have been missed. Search order is YouTube's, for one signed-in
+   account. Lofts in the A row are as spoken, from the automatic transcript.
+
+## Embers Golf only (rules written 2026-12-27, before looking)
+
+A set of worked examples, not a database: mostly two golfers, so it cannot test whether our odds
+hold for golfers in general. The stop decision above stands.
+
+- *Which videos*: their 30 newest uploads, all of them, whatever the title; shorts excluded.
+- *Which qualify*: grade A as above (every carry listed, at least 5 shots per club for two clubs,
+  both lofts known). Near misses are listed with the reason.
+- *Which shots*: every shot ever seen on a list, including any later deleted or greyed out. The
+  comparison is all shots with one club against all shots with the other.
+- *Reported for each*: the video's own averages, ours over all shots with a standard error, and the
+  network's prediction from the first club's shots, whichever way they point.
+
+### Results: Embers, and two channels added on request
+
+The same rules were applied to the 30 newest uploads of Elite Fit Golf (@EFGMC) and trottiegolf, added
+while the Embers check was under way. Every thumbnail (one per 5 to 10 seconds) was searched for
+bright table screens, then those were read at full resolution.
+
+| Channel | Videos | A | Notes |
+|---|---|---|---|
+| Embers Golf | 30 | 3 | Two were already read; `q2LafJO36uU` is new. Same two golfers. Most of the rest show averages only |
+| Elite Fit Golf | 30 | 2 | `vPghbzuKIBc`, `wnFZ7jWdF0U`. One golfer, alternating clubs; in the first he says he keeps every shot, and all 24 are there |
+| trottiegolf | 30 | 0 | Outdoor fittings with a few readings overlaid on single shots |
+
+Near misses:
+- `0bODI6NhHoM` (Embers, Tour Edge): every carry for three golfers, one of them new, but lofts never given.
+- `neoCJhnV9Zg` (Elite Fit): the same irons bent 2 degrees weaker, the cleanest known change found, but
+  only 2 to 4 shots a setting where the table was readable. By its averages the 5-iron carried the same at both speeds; the
+  pitching wedge lost 1 and 4 yd.
+- `s9ZPHUOcYe8` (Elite Fit): seven driver builds, about 30 shots in all, mostly shown as averages.
+
+Average carry, second club minus first, in yards. "All shots" counts every shot seen, with its
+standard error. The network saw only the first club's shots.
+
+| Video | Golfer | Change | Video says | All shots | Network |
+|---|---|---|---|---|---|
+| `m1HpEDqrdNU` | Trevor | Elyte driver, 10.5 to 9 | +11.3 | +5.3 ± 5.3 | +1.9 |
+| `q2LafJO36uU` | Tayte | McLaren 7-iron, Series 1 (34) to 3 (31) | -1 | +3.6 ± 4.2 | +5.0 |
+| `vPghbzuKIBc` | Elite Fit | Srixon 7-iron, ZXi7 (32) to ZXi5+ (29.5) | +5.1 | +5.1 ± 2.3 | +5.2 |
+| `vPghbzuKIBc` | Elite Fit | Srixon 7-iron, ZXi7 (32) to ZXiR (28.5) | +10.3 | +10.3 ± 3.9 | +7.1 |
+| `wnFZ7jWdF0U` | Elite Fit | Titleist GTS2 to GTS3, both 9 | -9 | -8.9 ± 5.2 | -2.2 |
+| `dGsMN-RCW_A` | Trevor | Elyte to Ping G440 K, both 9.5 | not read | -1.8 ± 6.5 | none: carry alone |
+
+1. *The network's changes agree with the shots*, all within 1.3 standard errors. This is weak
+   evidence: five comparisons, three golfers, two of them sharing the ZXi7 shots, and for the irons it
+   amounts to about 2 yd per degree of loft, which a simple rule would also give.
+2. *Its carries are too short*, for irons as well as drivers: by 9 yd (ZXi7), 19 yd (Series 1), 16 yd
+   (GTS2) and 20 yd (Elyte).
+3. *Carry alone breaks it.* It guesses about 165 yd for drives averaging 252. Every monitor it was
+   trained on also reports ball speed. (The advice tool now leaves such shots out.) One such shot among eight moved the Elyte
+   prediction from +1.9 to +0.1 yd. Such shots were left out above.
+4. *Dropped shots again changed an answer.* For Tayte's McLaren irons the final averages left out one
+   shot with the Series 1 and two of the longer ones with the Series 3, for being offline. They put the
+   Series 1 a yard ahead; all shots put the Series 3 ahead.
+
+*Sources and inferences.* McLaren lofts are as spoken, and match golfmonthly.com and mygolfspy.com.
+Srixon lofts are not in the video: they are published figures found by web search (todays-golfer.com,
+golfmonthly.com, golfdigest.com), not checked against Srixon's own chart. One GTS2 shot was never shown and
+was worked out from the table's averages. Shots are in git-ignored `data/public/youtube/`, with the
+script that makes this table.
+
+## Averages, with help from the transcripts (2026-12-27)
+
+The advice tool now takes averages ("Averages in place of shots" in `design.md`), so videos graded C for showing
+only averages were gone back to. Lofts, shafts and shot counts came from the automatic transcripts, as spoken, and can be
+misheard. The current club is the golfer's own, or the first one hit. Carry in yards; "Before" is the network's
+expected change from the first club alone, before it sees the others.
+
+| Video | Golfer | From, to | Averages shown | Before | Chance it helps | Advice |
+|---|---|---|---|---|---|---|
+| `CAtBRAQlZlM` | H.I.T Golf | Titleist GTS3, TaylorMade Qi4D, both 9 | -1 | -6 | 31% | keep |
+| | | to Takomo D2, 9 | -7 | -6 | 33% | keep |
+| `c8z2k9YdC0I` | Rick Shiels | Cobra OPTM, Ping G440 K, both 9 | -2 | -7 | 25% | keep |
+| | | to Callaway Quantum Max, 9 | +5 | -7 | 26% | keep |
+| | | to Mizuno JPX One, 9 | -5 | -7 | 32% | keep |
+| | | to TaylorMade Qi4D Max, 9 | -3 | -7 | 29% | keep |
+| `HWP-Pib-RWs` | H.I.T Golf | Qi4D Max, SIM2 Max, both 9 | +8 | -3 | 34% | keep |
+| `QWL2C6tmp4s` | Rick Shiels | Paradym 2023, Big Bertha 1991, both 10 | -22 | -4 | 21% | keep |
+| `uZ2jaztOnC8` | Tayte | Qi10 Max, Triple Diamond Max 9 | +16 | -2 | 57% | keep |
+| `vKDFXGYcrjc` | Tayte | same head, 60 g shaft to 50 g | +3 | +1 | 48% | keep |
+| `_5DfJDdnSPI` | Matt | Cobra 10.5, TaylorMade M2 9.5 | not shown | +1 | 55% | keep |
+
+1. *It never advises a change here.* Its bar is 65%, and most pairs are different heads of equal loft, about which specs say nothing.
+2. *"Before" is poor for these golfers.* Carries above about 265 yd fall in the network's one wide top bin, so its distances
+   for Shiels and H.I.T are not usable; the chances do not depend on them.
+3. *Shots are left out openly.* PureForm's fitter says each driver got about eight shots and the best half dozen were kept.
+4. *Two could not be used.* New Nine Golf set its monitor to 3,400 ft of elevation, which adds carry. Trevor's half of
+   `vKDFXGYcrjc` compares two 60 g X shafts that differ in ways no input describes.
+5. *Earlier Titleist result corrected.* GTS2 to GTS3 (`wnFZ7jWdF0U`) gives 41%, not "no difference": the tool had counted two
+   heads of the same loft as one club.
+
+Request files are in git-ignored `data/public/youtube/averages/`; `compare_averages.py` beside them makes this table.
+
+## How many comparisons would test the tool? (2026-12-27)
+
+Simulated (one-off run, script not kept): fresh simulated golfers each hit two clubs, the network sees only the first club's
+shots, and its predicted change is compared with the difference between the two averages. The table gives the number of comparisons,
+each from a different golfer, for an 80% chance of showing (two-sided 5%) that predictions and outcomes are related at all.
+
+| Test | 5 shots a club | 8 shots | 16 shots |
+|---|---|---|---|
+| Carry change, any pair | 507 | 443 | 358 |
+| Expected strokes gained | 1,965 | 1,446 | 576 |
+| Leaning calls (65% or more either way) right more than half the time | 5,250 | 1,332 | 405 |
+
+The last row counts leaning calls only, which are 45%, 39% and 32% of comparisons.
+
+1. *Pairs whose loft differs by 1 deg or more need far fewer.* Carry at 8 shots: 134 for drivers 1 to 2 deg apart, 155 for irons 2 to
+   4 deg apart, against 365 and 667 with no loft change. Bootstrap 80% ranges are wide (86 to 170, 97 to 187).
+2. *Right looks like luck.* At 8 shots leaning calls said 73%, were truly right 68% of the time, and agreed with
+   the averages shown 54% of the time.
+3. *Overconfident on few shots, since fixed.* The same calls at 5 shots said 74% and were right 65%; at 16, 73% and 74%. See "Advice
+   on few shots" in `design.md`. This table was made before that fix, which makes strong calls rarer.
+4. *Shots dropped unevenly cost little here:* 472 instead of 443 at 8 shots.
+5. *It rests on the simulator* being right about how much clubs matter and how much shots vary. Several comparisons from one golfer
+   count for less than the same number from different golfers.
+
+About 80 videos screened gave 4 comparisons with every shot and 1 deg or more of loft change, from 3 golfers.
+
+**Chances after the few-shots fix** (2026-12-27), for the videos with every shot, from the first club's shots: Elyte 9 deg 60%
+(was 63%), McLaren Series 3 39% (35%), ZXi5+ 43% (40%), ZXiR 40% (36%), GTS3 41% (38%). The advice is still to keep the first club
+in every video. The averages table above has the new chances.

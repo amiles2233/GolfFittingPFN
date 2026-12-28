@@ -120,6 +120,29 @@ class Shot(_Strict):
     partial: bool = False  # a deliberate half or three-quarter swing, not a mishit
 
 
+class ClubAverage(_Strict):
+    """A club's readings averaged over its shots, where the shots themselves are not known."""
+
+    mean: dict[str, float]  # per channel, signed for left and right
+    sd: dict[str, float] = {}  # shot to shot, where stated
+    shots: int | None = None  # behind the average
+    dropped: bool | None = None  # bad shots were left out; None: nobody said
+
+    @model_validator(mode="after")
+    def _readable(self) -> Self:
+        if unknown := (self.mean.keys() | self.sd.keys()) - set(CHANNELS):
+            raise ValueError(f"unknown readings {sorted(unknown)}; known: {CHANNELS}")
+        if "ball_speed" not in self.mean:
+            raise ValueError("an average needs ball speed: the network never trained without it")
+        if extra := self.sd.keys() - self.mean.keys():
+            raise ValueError(f"spreads without an average: {sorted(extra)}")
+        if any(v < 0 for v in self.sd.values()):
+            raise ValueError("a spread cannot be negative")
+        if self.shots is not None and self.shots < 1:
+            raise ValueError("an average of no shots")
+        return self
+
+
 class Session(_Strict):
     golfer_id: str
     session_id: str
@@ -129,6 +152,8 @@ class Session(_Strict):
     handedness: Literal["R", "L"] = "R"
     clubs: dict[str, ClubRecord]
     shots: list[Shot]
+    # Clubs whose shots are not known. golfpfn.averages.rebuild turns them into shots.
+    averages: dict[str, ClubAverage] = {}
     handicap: float | None = None
     female: bool | None = None
 
@@ -137,6 +162,10 @@ class Session(_Strict):
         unknown = {s.club for s in self.shots} - self.clubs.keys()
         if unknown:
             raise ValueError(f"shots with clubs not in the session: {sorted(unknown)}")
+        if unknown := self.averages.keys() - self.clubs.keys():
+            raise ValueError(f"averages of clubs not in the session: {sorted(unknown)}")
+        if both := self.averages.keys() & {s.club for s in self.shots}:
+            raise ValueError(f"clubs with both shots and an average: {sorted(both)}")
         if unknown := self.states.keys() - set(CHANNELS):
             raise ValueError(f"states for unknown readings: {sorted(unknown)}")
         return self
@@ -148,7 +177,13 @@ class Session(_Strict):
             s.model_copy(update={k: -getattr(s, k) for k in MIRRORED if getattr(s, k) is not None})
             for s in self.shots
         ]
-        return self.model_copy(update={"handedness": "R", "shots": shots})
+        averages = {
+            k: a.model_copy(
+                update={"mean": {c: -v if c in MIRRORED else v for c, v in a.mean.items()}}
+            )
+            for k, a in self.averages.items()
+        }
+        return self.model_copy(update={"handedness": "R", "shots": shots, "averages": averages})
 
     def only(self, clubs: list[str]) -> "Session":
         return self.model_copy(update={"shots": [s for s in self.shots if s.club in clubs]})
@@ -208,6 +243,8 @@ class Session(_Strict):
 
         Takes the first max_shots full swings. Club A is `current`, by default the first club hit.
         """
+        if self.averages:
+            raise ValueError("a session with averages needs golfpfn.averages.rebuild first")
         full = self.full_swings()
         shots = full.shots[:max_shots]
         rows = torch.zeros(max_shots, len(CONTEXT_FEATURES), dtype=torch.float64)

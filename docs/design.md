@@ -902,7 +902,7 @@ To go back, restore those files from git; the old network's file is kept in `run
 
 **Advice calibration** (4,096 fresh golfers). Where the advice says at least 65% likely to help, it
 says 74% on average and 75% are helped (same head adjusted 75% and 77%; another head 72% and 70%). The chosen rule
-(gain 0.01, chance 65%) advises a change to 30% of golfers and captures 35% of the best gain; 19% of its changes
+(gain 0.01, chance 65%; before "Advice on few shots") advises a change to 30% of golfers and captures 35% of the best gain; 19% of its changes
 hurt, 14% by more than 0.01 strokes. *Weak point:* if golfers adapt to clubs twice as variably as assumed, the
 80% intervals for the gain hold only 63%, though the stated chances still hold (74% and 73%).
 
@@ -991,6 +991,71 @@ equal data could be chance, and it answers locally from the golfer's session
 alone; TabPFN-4 needs its 100,000-row table, an account and a hosted model with every request. Calibration on unlisted
 monitors is a reason to prefer it to CatBoost, not to TabPFN-4. Three quite different learners within 4 points say most
 of the value is in the simulator and the summaries, not the transformer. Compare any new network with both.
+
+## Averages in place of shots (after Phase 8)
+
+**Question.** Fitting reports, launch monitor screens, videos and other online tools give averages. The network reads
+shots. How should it take an average? Decided by the owner 2026-12-27: one network, fed swings made up from the
+average, not a second network.
+
+**How.** `averages.py` turns a club's average into swings with exactly that average (A-117). The prediction is averaged
+over 16 sets of them. `ingest/typed.py` reads numbers typed in golfers' units, as averages, shots or a mix;
+`scripts/recommend.py` takes such a file. Advice from averages has its own calibration, `artifacts/advice_averages.json`,
+and `advise` refuses the wrong one. Shots without ball speed are now left out and an average without it is refused,
+because the network never trained without ball speed and is badly wrong there.
+
+**Why not enter the average as one shot.** On 8,192 fresh golfers (one-off runs, scripts not kept): every shot captures
+40% of the best gain, the average as one shot 19%, specs with no shots 23%, and made-up swings from averages alone 36%.
+Letting readings move together left the choice unchanged and moved the share of carries inside the 80% range from 74% to 79%.
+
+**Calibration** (`fit_advice.py` with `phase8_advice_averages.yaml`; fitted on 2,048 golfers, tested on 2,048). Where the
+advice says at least 65% likely to help, it says 73% on average and 74% are helped. That holds whether or not spreads or
+counts were stated, and when shots were silently dropped (72% and 74%). The rule advises a change to 25% of golfers and
+captures 27% of the best gain; from full shots it is 27% and 34%. With adaptation twice as variable the chances are too
+high (74% stated, 67% helped) and the 80% intervals hold 62%. These are after the change in "Advice on few shots".
+
+**Real shots** (`scripts/fit_patterns.py`, runs/patterns-seed20270162). Half of a club's shots predict the other half, on 14
+CaddieSet clubs: CRPS for carry 10.9 yd from the shots, 11.5 from their average; the 80% range holds 77% and 63%. So on real golfers
+distance ranges from averages are too narrow. The tool does not print them.
+
+**A longer average is mostly luck.** For simulated golfers who hit two drivers with different heads (3 to 25 shots a club), when the second averaged
+5 to 10 yd longer its true carry was 0.7 yd longer on average, and it helped 54% of them (309 cases). At 10 yd or more: 3.4 yd
+and 58% (296). This rests on our prior for how much heads differ (A-114), which is a guess.
+
+**Two faults found on real files.**
+1. *Two heads with the same stated specs counted as one club,* so a rival driver of the same loft got no gain and no chance.
+   Fixed: a candidate is a club of the session only by name, or as the same adjustment of the same head.
+2. *The network cannot tell long drives apart.* Its top carry bin runs from 267 to 372 yd, so drives truly averaging 276 yd
+   are predicted at 320 (52 simulated golfers above 172 mph ball speed). Below 155 mph there is no bias. The advice is not affected: strokes are
+   predicted separately, and for the 100 golfers above 165 mph, where it said 65% or more, 71% stated was 70% helped (37 clubs). Give the top of the range more bins
+   at the next retrain, along with averages and carry-only sessions.
+
+## Advice on few shots (after Phase 8)
+
+**Fault.** The chances were too far from even when few shots were hit, above all with the current club alone. The network's
+predicted gains are too large there (true gain is 0.7 of the prediction at 5 shots, 1.0 on whole sessions), and the
+calibration did not count shots with the current club or let the size of a prediction shrink. It was fitted on whole sessions only.
+
+**Change.** In `recommend.py`, the multiple applied to a prediction now grows with the shots hit with the current club, the
+candidate and other clubs, and the scale also sees the current club's shots. `fit_advice.py` fits on whole sessions and on
+the same ones cut short (A-119). The network is unchanged. The form was chosen among eight on the held-out half
+and on `boosting_tune`; counting only the current club's shots left 72% stated against 66% right at 5 shots.
+
+**Test** on 2,048 golfers used for none of that (`phase8_advice_fresh`, one-off run). "Said" and "right" are over strong calls, a
+chance of at least 65% that the candidate helps, or that it does not.
+
+| Shots known | Before: said, right | After: said, right | Changes advised: before, after | Of them helped: before, after |
+|---|---|---|---|---|
+| Current club only, 5 | 74%, 64% | 71%, 69% | 26%, 10% | 67%, 76% |
+| Current club only, 8 | 73%, 67% | 71%, 72% | 21%, 11% | 75%, 78% |
+| Current club only, 16 | 73%, 69% | 72%, 71% | 19%, 14% | 75%, 79% |
+| Every club, 5 each | 74%, 71% | 74%, 76% | 37%, 27% | 72%, 77% |
+| Every club, 8 each | 74%, 73% | 74%, 75% | 31%, 25% | 76%, 78% |
+| Whole session | 74%, 74% | 75%, 74% | 28%, 28% | 77%, 79% |
+
+From averages, 5 shots with the current club only: 73%, 67% before and 71%, 71% after. The cost is fewer changes advised on short
+sessions. With adaptation twice as variable the chances are still too high in places (cut sessions: 72% stated, 71% helped from shots,
+72% and 66% from averages).
 
 ## Future work
 
