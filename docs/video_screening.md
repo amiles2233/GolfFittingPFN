@@ -218,3 +218,34 @@ about ±2 to 5 yd (one standard error). The clubs were alternated in the Srixon 
 
 The stronger-lofted irons go farther and the odds still lean against them: irons are scored on hitting a set distance, so extra carry earns
 nothing by itself.
+
+## Do the carry ranges hold on these golfers? (2026-12-28)
+
+The golfers in these videos are real and change clubs, so they test what the simulator assumes about how golfers adapt. For each
+comparison with every shot, the network sees the first club's shots only and gives the second club's gap in carry with its 80% range.
+Every such comparison with the first club hit is here except those whose shots show carry alone, which the network cannot read
+(the Ping G440 K in `dGsMN-RCW_A`, and the three Exotics comparisons in `0bODI6NhHoM`, whose lofts are never given either).
+One of the Elyte 10.5's eight carries was worked out from the averages shown.
+
+| Golfer | Change | Shots | Predicted gap, yd (80% range) | Shots averaged (± 1 SE) | Inside |
+|---|---|---|---|---|---|
+| Trevor | Elyte driver, 10.5 to 9 | 8 / 26 | +2 (-2 to +7) | +5.3 ± 5.3 | yes |
+| Tayte | McLaren Series 1 to 3 | 7 / 7 | +5 (-6 to +16) | +3.6 ± 4.2 | yes |
+| EFGMC | Srixon ZXi7 to ZXi5+ | 8 / 8 | +5 (-6 to +16) | +5.1 ± 2.3 | yes |
+| EFGMC | Srixon ZXi7 to ZXiR | 8 / 8 | +7 (-6 to +20) | +10.3 ± 3.9 | yes |
+| EFGMC | Titleist GTS2 to GTS3 | 8 / 7 | 0 (-7 to +6) | -8.9 ± 5.2 | no |
+
+1. *Four of five are inside.* The ranges are for the true gap and the averages carry shot noise besides, so somewhat fewer than 80% should be.
+   With that noise counted the GTS3 is 1.2 standard deviations out, which is ordinary.
+2. *They favor the adaptation prior as it is over one twice as variable, by about 3 to 1.* If golfers adapted twice as variably the 80% ranges
+   would hold about 61% and would need to be 1.5 times as wide ("Club tests, head to head" in `design.md`); the likelihood of these five gaps is
+   3.2 times higher under the ranges as they are. Counting one golfer's two Srixon gaps as related leaves 3.0 to 3.2. Without the Srixon video it is
+   1.6 to 1.
+3. *If anything the ranges are too wide:* half the width fits about 4 times better. Five gaps cannot settle that.
+4. *It is five gaps from three golfers,* one of whom gives three. About 30 like these, each from a different golfer, would tell the two apart with
+   an 80% chance, and 50 with a 93% chance (5% false alarms). That is fewer than in "How many comparisons would test the tool?" because it asks
+   only whether the ranges are the right width.
+5. *It is about carry, not strokes.* The videos do not show which club truly saves strokes, so the odds of helping are still checked on simulated
+   golfers only.
+
+`data/public/youtube/check_ranges.py` (git-ignored, like the shots) makes these numbers.
