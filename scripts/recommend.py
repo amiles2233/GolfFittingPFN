@@ -9,6 +9,9 @@ video, as averages or shot by shot (src/golfpfn/ingest/typed.py has every field)
                    average: {ball_speed: 139, launch: 14.2, spin: 3400, carry: 232}}
       Elyte 9: {type: driver, like: Elyte 10.5, changes: {loft: -1.5}}
 
+Leave `current` out when no club is the golfer's own, as in a club test: every two clubs are then
+put head to head, with odds for either.
+
 Or the name of an exported session and the clubs to compare:
 
     notes: data/golftec/sessions.yaml
@@ -32,23 +35,70 @@ from golfpfn.ingest.schema import ClubRecord, Session
 from golfpfn.ingest.shots_history import HistoryMapping, read_sessions
 from golfpfn.ingest.typed import read_typed
 from golfpfn.models.pfn.train import Trained
-from golfpfn.recommend import ARTIFACT, AVERAGES, Advice, Calibration, advise
+from golfpfn.recommend import (
+    ARTIFACT,
+    AVERAGES,
+    CLUB_TESTS,
+    CLUB_TESTS_AVERAGES,
+    Advice,
+    Calibration,
+    ClubTests,
+    Comparison,
+    Option,
+    Scale,
+    advise,
+    compare,
+)
 from golfpfn.runs import RUNS
 from golfpfn.sim.club import load_catalogue
+from golfpfn.units import YARD
+
+HEAD_TO_HEAD = (
+    "Scale by chance of being better: 80% and up likely, 65-80% leans toward it, 35-65% neutral."
+)
+LEGEND = (
+    "Scale by chance of helping: under 20% likely hurts, 20-35% leans toward hurting, "
+    "35-65% neutral, 65-80% leans toward helping, 80% and up likely helps."
+)
 
 
-def text(a: Advice) -> str:
+def text(a: Advice | Comparison) -> str:
     def swings(club: str, n: int) -> str:
+        if not n:
+            return "not hit"
         return f"{n} swings made up from its average" if club in a.averaged else f"{n} full swings"
 
-    lines = [f"Current club: {a.current} ({swings(a.current, a.shots)})", ""]
-    for o in sorted(a.options, key=lambda o: -o.expected):
-        lines.append(
-            f"  {o.name}: expected {o.expected:+.3f} strokes a shot "
-            f"(80% range {o.low:+.3f} to {o.high:+.3f}), {o.chance:.0%} chance it helps; "
-            f"{swings(o.name, o.shots) if o.shots else 'not hit'}"
-        )
-    lines += ["", "Advice: " + (f"change to {a.pick}" if a.pick else f"keep {a.current}")]
+    def odds(o: Option) -> list[str]:
+        if o.words == "the same club":
+            return []
+        return [
+            f"    {o.chance:.0%} chance it helps. By size: helps {o.better:.0%}, about the same "
+            f"{o.same:.0%}, hurts {o.worse:.0%}",
+            f"    expected {o.expected:+.3f} strokes a shot, "
+            f"80% range {o.low:+.3f} to {o.high:+.3f}",
+        ]
+
+    lines = []
+    if isinstance(a, Advice):
+        lines += [f"Current club: {a.current} ({swings(a.current, a.shots)})", ""]
+        for o in sorted(a.options, key=lambda o: -o.chance):
+            lines += [f"  {o.name}: {o.words} ({swings(o.name, o.shots)})", *odds(o)]
+    else:
+        lines += ["No current club: every two clubs head to head", ""]
+        lines += [f"  {k}: {swings(k, n)}" for k, n in a.shots.items()] + [""]
+        for k, o in a.pairs:
+            yd = [f"{v / YARD:+.0f}" for v in o.carry]
+            lines.append(f"  {k} against {o.name}: {o.words}")
+            if o.words == "the same club":
+                continue
+            lines += [
+                f"    {1 - o.chance:.0%} chance {k} is better, {o.chance:.0%} {o.name}. By size: "
+                f"{k} {o.worse:.0%}, about the same {o.same:.0%}, {o.name} {o.better:.0%}",
+                f"    {o.name} carries {yd[0]} yd against {k}, 80% range {yd[1]} to {yd[2]}",
+            ]
+    margin = Scale.load().margin
+    lines += ["", LEGEND if isinstance(a, Advice) else HEAD_TO_HEAD]
+    lines += [f"About the same: within {margin:g} strokes a shot, {100 * margin:g} in 100 shots."]
     if a.averaged:
         lines.append("Based on averages, not every shot; the odds allow for that.")
     lines += [f"Warning: {w}" for w in a.warnings]
@@ -78,16 +128,15 @@ def main() -> None:
         session, current, candidates = exported(request)
     checkpoint = RUNS / args.model
     # Averages of another kind of club are no evidence here, and need no other calibration.
-    slot = session.clubs[current].slot
+    slot = session.clubs[current or next(iter(session.clubs))].slot
     averaged = any(session.clubs[k].slot == slot for k in session.averages)
-    advice = advise(
-        session,
-        current,
-        candidates,
-        Trained.load(checkpoint),
-        Calibration.load(checkpoint, AVERAGES if averaged else ARTIFACT),
-        load_catalogue(),
-    )
+    model = Trained.load(checkpoint)
+    if current is None:
+        tests = ClubTests.load(checkpoint, CLUB_TESTS_AVERAGES if averaged else CLUB_TESTS)
+        advice = compare(session, model, tests, load_catalogue())
+    else:
+        calibration = Calibration.load(checkpoint, AVERAGES if averaged else ARTIFACT)
+        advice = advise(session, current, candidates, model, calibration, load_catalogue())
     print(text(advice))
 
 

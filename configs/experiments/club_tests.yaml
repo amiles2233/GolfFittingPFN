@@ -1,0 +1,10 @@
+# Calibrating the Phase 8 network for club tests, where no club is the golfer's own
+# (scripts/fit_club_tests.py, A-122).
+model: phase8_tier_f_train/best.pt
+fit: advice_fit-seed20280101           # those of its 16,384 golfers who hit two candidates
+run: club_tests_check-seed20280104     # tested on these
+shifted: club_tests_check-seed20280104-adaptation_wide
+seed: 20280105
+draws: 4          # club tests per golfer: other pairs of clubs, every second one cut short
+short: [3, 12]    # at most this many shots with each club, drawn per session (A-119)
+p_other: 0.5      # chance that a third or fourth club of the test is in the session too

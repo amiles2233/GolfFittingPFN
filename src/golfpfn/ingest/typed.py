@@ -1,6 +1,6 @@
 """Numbers typed in from a launch monitor screen, a fitting report or a video.
 
-    current: Elyte 10.5
+    current: Elyte 10.5                 # leave out in a club test: no club is the golfer's own
     monitor: unknown                    # optional: a name from configs/monitors/profiles.yaml
     clubs:
       Elyte 10.5:
@@ -21,8 +21,8 @@
           - {ball_speed: 140, launch: 13, spin: 2900, carry: 236}
 
 Units are the ones golfers use (READINGS and SPECS below). Right is positive, so an average offline
-distance must be the signed one. Every club but `current` is a candidate. A spec left out is
-unknown.
+distance must be the signed one. Every club but `current` is a candidate; without `current`, every
+club needs shots or an average. A spec left out is unknown.
 """
 
 from pathlib import Path
@@ -89,7 +89,7 @@ class TypedClub(_Strict):
 
 
 class TypedSession(_Strict):
-    current: str
+    current: str | None = None
     clubs: dict[str, TypedClub]
     monitor: str = "unknown"
     handedness: str = "R"
@@ -102,12 +102,14 @@ def _si(values: dict[str, float], names: dict[str, tuple[str, str]]) -> dict[str
     return {names[k][0]: v * to_si(names[k][1]) for k, v in values.items()}
 
 
-def read_typed(data: dict[str, Any] | Path, name: str = "typed") -> tuple[Session, str, list[str]]:
-    """The session, the current club, and the candidates: every other club."""
+def read_typed(
+    data: dict[str, Any] | Path, name: str = "typed"
+) -> tuple[Session, str | None, list[str]]:
+    """The session, the current club if there is one, and the candidates: every other club."""
     if isinstance(data, Path):
         data, name = load_yaml(data), data.stem
     typed = TypedSession.model_validate(data)
-    if typed.current not in typed.clubs:
+    if typed.current is not None and typed.current not in typed.clubs:
         raise ValueError(f"current club {typed.current!r} is not among {sorted(typed.clubs)}")
     shots, averages = [], {}
     for label, club in typed.clubs.items():

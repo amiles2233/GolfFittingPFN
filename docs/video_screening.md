@@ -141,31 +141,33 @@ script that makes this table.
 
 The advice tool now takes averages ("Averages in place of shots" in `design.md`), so videos graded C for showing
 only averages were gone back to. Lofts, shafts and shot counts came from the automatic transcripts, as spoken, and can be
-misheard. The current club is the golfer's own, or the first one hit. Carry in yards; "Before" is the network's
-expected change from the first club alone, before it sees the others.
+misheard. Redone after "Advice as a scale" in
+`design.md`: where the golfer owns none of the clubs, the two are put head to head ("Club tests, head to head" there). Carry shown and odds are for the second club against
+the first; helps and hurts mean that the second is better or worse by at least 0.01 strokes a shot.
 
-| Video | Golfer | From, to | Averages shown | Before | Chance it helps | Advice |
+| Video | Golfer | From, to | Carry shown, yd | Chance it helps | Helps / same / hurts | Scale |
 |---|---|---|---|---|---|---|
-| `CAtBRAQlZlM` | H.I.T Golf | Titleist GTS3, TaylorMade Qi4D, both 9 | -1 | -6 | 31% | keep |
-| | | to Takomo D2, 9 | -7 | -6 | 33% | keep |
-| `c8z2k9YdC0I` | Rick Shiels | Cobra OPTM, Ping G440 K, both 9 | -2 | -7 | 25% | keep |
-| | | to Callaway Quantum Max, 9 | +5 | -7 | 26% | keep |
-| | | to Mizuno JPX One, 9 | -5 | -7 | 32% | keep |
-| | | to TaylorMade Qi4D Max, 9 | -3 | -7 | 29% | keep |
-| `HWP-Pib-RWs` | H.I.T Golf | Qi4D Max, SIM2 Max, both 9 | +8 | -3 | 34% | keep |
-| `QWL2C6tmp4s` | Rick Shiels | Paradym 2023, Big Bertha 1991, both 10 | -22 | -4 | 21% | keep |
-| `uZ2jaztOnC8` | Tayte | Qi10 Max, Triple Diamond Max 9 | +16 | -2 | 57% | keep |
-| `vKDFXGYcrjc` | Tayte | same head, 60 g shaft to 50 g | +3 | +1 | 48% | keep |
-| `_5DfJDdnSPI` | Matt | Cobra 10.5, TaylorMade M2 9.5 | not shown | +1 | 55% | keep |
+| `_5DfJDdnSPI` | Matt, own club | Cobra 10.5, TaylorMade M2 9.5 | not shown | 54% | 35 / 38 / 27 | neutral, either way |
+| `uZ2jaztOnC8` | Tayte, own club | Qi10 Max, Triple Diamond Max 9 | +16 | 55% | 36 / 37 / 27 | neutral, either way |
+| `vKDFXGYcrjc` | Tayte, own shaft | same head, 60 g shaft to 50 g | +3 | 48% | 9 / 80 / 10 | neutral, little difference |
+| `CAtBRAQlZlM` | H.I.T Golf | Titleist GTS3, TaylorMade Qi4D, both 9 | -1 | 56% | 34 / 42 / 24 | neutral, either way |
+| | | Titleist GTS3, Takomo D2 | -7 | 49% | 25 / 49 / 27 | neutral, either way |
+| `HWP-Pib-RWs` | H.I.T Golf | Qi4D Max, SIM2 Max, both 9 | +8 | 53% | 29 / 46 / 25 | neutral, either way |
+| `QWL2C6tmp4s` | Rick Shiels | Paradym 2023, Big Bertha 1991, both 10 | -22 | 31% | 19 / 28 / 53 | leans toward the Paradym |
+| `c8z2k9YdC0I` | Rick Shiels | Cobra OPTM, Ping G440 K, both 9 | -2 | 56% | 34 / 42 / 24 | neutral, either way |
+| | | Cobra OPTM, Callaway Quantum Max | +5 | 48% | 25 / 48 / 27 | neutral, either way |
+| | | Cobra OPTM, Mizuno JPX One | -5 | 52% | 28 / 47 / 25 | neutral, either way |
+| | | Cobra OPTM, TaylorMade Qi4D Max | -3 | 53% | 28 / 47 / 25 | neutral, either way |
 
-1. *It never advises a change here.* Its bar is 65%, and most pairs are different heads of equal loft, about which specs say nothing.
-2. *"Before" is poor for these golfers.* Carries above about 265 yd fall in the network's one wide top bin, so its distances
-   for Shiels and H.I.T are not usable; the chances do not depend on them.
+1. *All but the 1991 driver are neutral.* The pairs left out, between the later clubs of a test, are neutral too (42 to 55%). Most are different heads of equal
+   loft, about which specs say nothing. The first version of this table called the first club hit the golfer's own and gave odds of 21 to 34% in
+   the club tests; that was mostly the label.
+2. *Its distances are poor for these golfers.* Carries above about 265 yd fall in the network's one wide top bin, so they are
+   not usable for Shiels and H.I.T; the chances do not depend on them.
 3. *Shots are left out openly.* PureForm's fitter says each driver got about eight shots and the best half dozen were kept.
 4. *Two could not be used.* New Nine Golf set its monitor to 3,400 ft of elevation, which adds carry. Trevor's half of
    `vKDFXGYcrjc` compares two 60 g X shafts that differ in ways no input describes.
-5. *Earlier Titleist result corrected.* GTS2 to GTS3 (`wnFZ7jWdF0U`) gives 41%, not "no difference": the tool had counted two
-   heads of the same loft as one club.
+5. *Earlier Titleist result corrected.* The tool had counted GTS2 and GTS3 (`wnFZ7jWdF0U`), two heads of one loft, as one club.
 
 Request files are in git-ignored `data/public/youtube/averages/`; `compare_averages.py` beside them makes this table.
 
@@ -195,6 +197,24 @@ The last row counts leaning calls only, which are 45%, 39% and 32% of comparison
 
 About 80 videos screened gave 4 comparisons with every shot and 1 deg or more of loft change, from 3 golfers.
 
-**Chances after the few-shots fix** (2026-12-27), for the videos with every shot, from the first club's shots: Elyte 9 deg 60%
-(was 63%), McLaren Series 3 39% (35%), ZXi5+ 43% (40%), ZXiR 40% (36%), GTS3 41% (38%). The advice is still to keep the first club
-in every video. The averages table above has the new chances.
+## Odds for the videos with every shot (2026-12-27)
+
+From every shot that has ball speed, each pair head to head; helps means the second club is better. The Elyte row is a prediction from the 10.5's shots alone,
+because the 9's show only carry.
+
+| Change | Carry, all shots, yd | Chance it helps | Helps / same / hurts | Scale |
+|---|---|---|---|---|
+| Elyte driver, 10.5 to 9 | +5.3 | 61% | 35 / 46 / 19 | neutral, either way |
+| Titleist GTS2 to GTS3, both 9 | -8.9 | 43% | 23 / 44 / 33 | neutral, either way |
+| Srixon ZXi7 to ZXi5+ | +5.1 | 30% | 27 / 7 / 67 | leans toward the ZXi7 |
+| Srixon ZXi7 to ZXiR | +10.3 | 27% | 24 / 6 / 70 | leans toward the ZXi7 |
+| Srixon ZXi5+ to ZXiR | +5.2 | 42% | 37 / 10 / 53 | neutral, either way |
+| McLaren Series 1 to 3 | +3.6 | 22% | 20 / 5 / 75 | leans toward the Series 1 |
+
+`scripts/replay.py` tells these club by club ("Replaying a fitting club by club" in `design.md`). From the ZXi7's shots alone it puts the ZXi5+ at
++5 yd (80% range -6 to +16) and the ZXiR at +7 (-6 to +20); they then averaged +5 and +10. For the McLaren Series 3 it says +5 (-6 to +16) and
+the shots averaged +4; for the GTS3 0 (-7 to +6), and -9, outside the range. The ranges are for the true gap, which 8 shots a club show only to
+about ±2 to 5 yd (one standard error). The clubs were alternated in the Srixon video; the replay takes them one at a time.
+
+The stronger-lofted irons go farther and the odds still lean against them: irons are scored on hitting a set distance, so extra carry earns
+nothing by itself.

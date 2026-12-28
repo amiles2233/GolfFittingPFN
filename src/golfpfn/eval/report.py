@@ -247,7 +247,7 @@ def against_reference(
             m = gen64.holes.driver_multiple
             hole = m[torch.randint(len(m), (d,), generator=g)].double()
         ones = torch.ones(d, c, 4, dtype=torch.float64)
-        mean_sg, _ = gen64.truth(golfers, slot, clubs, (ones, hole, None), g)
+        mean_sg, *_ = gen64.truth(golfers, slot, clubs, (ones, hole, None), g)
         esg_ideal[i] = mean_sg.mean(0)
     scale = torch.tensor([SCALE[t] for t in TARGETS], dtype=torch.float64)
     out: dict = {"tasks": n, "cramer": {}, "regret": {}}

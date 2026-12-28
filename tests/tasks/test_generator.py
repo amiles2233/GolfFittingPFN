@@ -146,7 +146,7 @@ def test_truth_shots_leave_the_task_unchanged_and_tie_identical_clubs(classes_ge
     task_generator, batch = classes_generator, classes
     exp = dataclasses.replace(task_generator.experiment, truth_shots=512)
     with_truth = dataclasses.replace(task_generator, experiment=exp).shard(0)
-    stripped = dataclasses.replace(with_truth, true_sg=None, true_sg_diff_se=None)
+    stripped = dataclasses.replace(with_truth, true_sg=None, true_sg_diff_se=None, true_carry=None)
     assert identical(stripped, batch)
     assert with_truth.true_sg.shape == batch.expected_sg.shape
     se = with_truth.true_sg_diff_se

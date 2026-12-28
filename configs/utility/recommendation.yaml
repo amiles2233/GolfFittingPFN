@@ -1,4 +1,5 @@
-# When a club change is worth recommending (src/golfpfn/recommend.py). Judgment calls, A-102.
-# A candidate must pass both; otherwise the advice is to keep the current club.
+# A change-or-keep rule (Rule in src/golfpfn/recommend.py). Judgment calls, A-102. The advice itself
+# gives odds on a scale (advice_scale.yaml); scripts use this rule to measure what following the odds
+# is worth. A candidate must pass both.
 min_gain: {dist: fixed, value: 0.01, unit: stroke, source_id: own-judgment, confidence: guess, note: "Expected strokes gained per shot with that club. About a tenth of a stroke over ten such shots"}
 min_chance: {dist: fixed, value: 0.65, unit: "1", source_id: own-judgment, confidence: guess, note: "Chance that the change helps at all"}

@@ -67,7 +67,10 @@ gives each candidate's expected gain and its chance of helping, and says to keep
 unless a change is worth making. On held-out simulated golfers (Tier F) it advises a change for 36%
 instead of 78% and keeps 45% of the best gain instead of 52%; 20% of its changes hurt instead of
 27%. Its stated chances come true within a few points, as long as golfers adapt to new clubs as the
-simulator assumes.
+simulator assumes. The tool now gives those odds on a five-step scale, from likely hurts through neutral to
+likely helps, instead of change or keep (`docs/design.md`, "Advice as a scale"). `scripts/replay.py` charts how those
+odds and the expected carry gaps change as each club of a fitting is hit. Where no club is the golfer's own, as in a
+club test, clubs are put head to head instead ("Club tests, head to head" there).
 
 **Phase 8** (the current network; `docs/design.md`, "Phase 8 results"). Retrained on corrected golfers, ball flight and
 bounce, to read any launch monitor, unknown specs and heads that differ in ways no spec shows. It passed every mark

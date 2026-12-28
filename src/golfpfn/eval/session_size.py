@@ -206,7 +206,7 @@ def decide(
         m = gen_d.holes.driver_multiple
         hole = m[torch.randint(len(m), (d,), generator=g)].double()
     ones = torch.ones(d, c, 4, dtype=torch.float64)
-    mean_sg, _ = gen_d.truth(golfers, slot, clubs, (ones, hole, None), g)
+    mean_sg, *_ = gen_d.truth(golfers, slot, clubs, (ones, hole, None), g)
     return mean_sg.mean(0)
 
 
