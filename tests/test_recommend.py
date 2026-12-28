@@ -1,4 +1,6 @@
-"""Advice: the calibration recovers known answers, and the rule keeps the club when it should."""
+"""Advice: the calibration recovers known answers, and the odds are put on an even-handed scale."""
+
+import dataclasses
 
 import pytest
 import torch
@@ -11,13 +13,17 @@ from golfpfn.recommend import (
     COUNTS,
     N_FEATURES,
     Calibration,
+    ClubTests,
     Rule,
+    Scale,
     advise,
+    compare,
     distance,
     features,
     shots_with,
 )
 from golfpfn.rng import make_generator
+from golfpfn.runs import file_hash
 from golfpfn.sim.club import load_catalogue
 from golfpfn.tasks.encoding import unchanged
 from golfpfn.tasks.generator import Perturbation
@@ -42,9 +48,12 @@ def model(task_generator):
 
 
 CALIBRATION = Calibration(
-    0.8, 0.9, [-3.0, -0.5, 0.9, 0.0, 0.0, 0.0, 0.2, -0.1, 0.0, -0.1], 4.0, "none",
-    slope_shots=(0.2, 0.1, 0.0),
+    0.8, 0.9, [-3.0, -0.5, 0.9, 0.0, 0.0, 0.0, 0.2, -0.1, 0.0, -0.1, *[0.05] * 6], 4.0, "none",
+    slope_more=(0.2, 0.1, 0.0, 0.1),
 )  # fmt: skip
+TESTS = ClubTests(
+    *[CALIBRATION] * 4, head_start=((0.004, 0.0, 0.001), (0.007,) * 3, (0.01,) * 3, (0.005,) * 3)
+)
 
 
 def test_fit_recovers_a_known_calibration():
@@ -62,7 +71,7 @@ def test_fit_recovers_a_known_calibration():
     fitted = Calibration.fit(x, predicted, gain, "none")
     assert fitted.slope_driver == pytest.approx(0.8, abs=0.05)
     assert fitted.slope_iron == pytest.approx(0.9, abs=0.05)
-    assert fitted.slope_shots == pytest.approx(CALIBRATION.slope_shots, abs=0.05)
+    assert fitted.slope_more == pytest.approx(CALIBRATION.slope_more, abs=0.05)
     assert fitted.log_scale == pytest.approx(CALIBRATION.log_scale, abs=0.05)
     assert fitted.df == pytest.approx(4.0, abs=0.5)
     chance = fitted.chance(x, predicted)
@@ -123,8 +132,10 @@ def test_advice_end_to_end(model, catalogue):
     b = advise(session("baabbaapaa"), "a", candidates, model, CALIBRATION, catalogue)
     assert b.options == a.options
 
-    strict = advise(s, "a", candidates, model, CALIBRATION, catalogue, Rule(10.0, 0.5))
-    assert strict.pick is None
+    assert same.words == "the same club" and same.same == 1.0
+    for o in (second, far):
+        assert 0 < o.better < o.chance < 1 - o.worse < 1
+        assert o.words.startswith(Scale.load().step(o.chance))
 
 
 def test_advice_refuses_what_it_cannot_answer(model, catalogue):
@@ -209,3 +220,94 @@ def test_features_count_shots_with_each_club(classes_generator):
     changed = ~unchanged(b.query)[:, 1:]
     total = b.context_mask.sum(1, keepdim=True).expand_as(changed)
     assert torch.equal(counts.sum(-1)[changed], total[changed].double())
+
+
+def test_the_scale_is_even_handed():
+    scale = Scale.load()
+    steps = [scale.step(c) for c in (0.9, 0.7, 0.5, 0.3, 0.1)]
+    assert steps == ["likely helps", "leans toward helping", "neutral", "leans toward hurting",
+                     "likely hurts"]  # fmt: skip
+    mirror = {"helps": "hurts", "helping": "hurting"}
+    for c in (0.51, 0.66, 0.79, 0.81, 0.99):
+        words = [mirror.get(w, w) for w in scale.step(c).split()]
+        assert " ".join(words) == scale.step(1 - c)
+    assert scale.words(0.5, 0.7) == "neutral, probably little difference"
+    assert scale.words(0.5, 0.2) == "neutral, could go either way"
+
+
+def test_a_prediction_earns_less_trust_when_little_is_known_to_differ():
+    x = torch.zeros(2, N_FEATURES, dtype=torch.float64)
+    x[:, 0] = 1.0
+    x[:, 2] = torch.tensor([0.1, 3.0]).log()
+    near, far = CALIBRATION.centre(x, torch.full((2,), 0.03, dtype=torch.float64))
+    assert 0 < near < far
+
+
+def test_comparing_both_ways_does_not_depend_on_the_order(model, catalogue):
+    """Whichever club of a test comes first, B against A is the mirror image of A against B."""
+    shots = [Shot(club=c, ball_speed=60.0 + i + 2 * (c == "b"), carry=200.0 + 3 * i)
+             for c in "abc" for i in range(6)]  # fmt: skip
+    clubs = {
+        k: ClubRecord(slot="driver", loft=v * DEG) for k, v in zip("abc", (9, 9, 10.5), strict=True)
+    }
+
+    def ask(order):
+        s = Session(golfer_id="g", session_id="s", clubs={k: clubs[k] for k in order}, shots=shots)
+        return {(a, o.name): o for a, o in compare(s, model, TESTS, catalogue).pairs}
+
+    one, other = ask("abc"), ask("cba")
+    assert set(one) == {("a", "b"), ("a", "c"), ("b", "c")}
+    for (a, b), o in one.items():
+        back = other[b, a]
+        assert o.chance == pytest.approx(1 - back.chance, abs=1e-6)
+        assert o.expected == pytest.approx(-back.expected, abs=1e-6)
+        assert (o.better, o.low) == pytest.approx((back.worse, -back.high), abs=1e-6)
+        assert o.carry[0] == pytest.approx(-back.carry[0], abs=1e-4)
+        assert o.carry[1] == pytest.approx(-back.carry[2], abs=1e-4)
+        assert o.low < o.expected < o.high
+
+
+def test_a_club_nobody_hit_is_predicted_without_a_head_start(model, catalogue):
+    s = session("aaaaaa")
+    clubs = {k: s.clubs[k] for k in "ab"} | {"c": ClubRecord(slot="8i", loft=0.6)}
+    s = s.model_copy(update={"clubs": clubs})
+    c = compare(s, model, TESTS, catalogue)
+    assert [(a, o.name) for a, o in c.pairs] == [("a", "b"), ("a", "c")]  # nothing on b against c
+    assert c.shots == {"a": 6, "b": 0, "c": 0}
+    favored = dataclasses.replace(TESTS, head_start=((0.0,) * 3,) * 4)
+    for (_, o), (_, old) in zip(
+        c.pairs, compare(s, model, favored, catalogue).pairs, strict=True
+    ):  # fmt: skip
+        assert o.chance > old.chance and o.carry[0] > old.carry[0]
+    with pytest.raises(ValueError, match="no full swings"):
+        compare(s.model_copy(update={"shots": []}), model, TESTS, catalogue)
+
+
+def test_the_odds_name_the_better_club():
+    scale, clubs = Scale.load(), ("a", "b")
+    assert scale.words(0.7, 0.1, clubs) == "leans toward b"
+    assert scale.words(0.3, 0.1, clubs) == "leans toward a"
+    assert scale.words(0.1, 0.1, clubs) == "likely a"
+    assert scale.words(0.5, 0.1, clubs) == scale.words(0.5, 0.1)
+
+
+def test_club_test_calibrations_survive_saving(tmp_path):
+    checkpoint = tmp_path / "net.pt"
+    checkpoint.write_bytes(b"a network")
+    mine = dataclasses.replace(CALIBRATION, checkpoint=file_hash(checkpoint))
+    tests = ClubTests(*[mine] * 4, head_start=((0.1, 0.2, 0.3),) * 4)
+    tests.save(tmp_path / "t.json")
+    back = ClubTests.load(checkpoint, tmp_path / "t.json")
+    assert back.head_start == tests.head_start and back.odds.log_scale == mine.log_scale
+    checkpoint.write_bytes(b"another")
+    with pytest.raises(RuntimeError, match="another network"):
+        ClubTests.load(checkpoint, tmp_path / "t.json")
+
+
+def test_little_evidence_never_turns_a_prediction_around():
+    wary = dataclasses.replace(CALIBRATION, slope_driver=-5.0, slope_iron=-5.0)
+    x = torch.zeros(1, N_FEATURES, dtype=torch.float64)
+    x[:, 0] = 1.0
+    predicted = torch.tensor([0.05], dtype=torch.float64)
+    assert wary.centre(x, predicted) == 0.0
+    assert float(wary.chance(x, predicted)) == pytest.approx(0.5)

@@ -1,6 +1,7 @@
 # Calibrating the Phase 8 network's advice (scripts/fit_advice.py), as advice.yaml did for Phase 7.
 model: phase8_tier_f_train/best.pt
-run: phase8_tier_f-seed20270121
+fit: advice_fit-seed20280101           # 16,384 golfers
+run: phase8_tier_f-seed20270121         # tested on these
 shifted: phase8_tier_f-seed20270121-adaptation_wide
 seed: 20270131
 short:                  # each golfer again, with the session cut short (A-119)

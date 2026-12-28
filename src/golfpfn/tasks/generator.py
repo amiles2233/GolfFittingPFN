@@ -404,9 +404,9 @@ class Generator:
         layout: tuple[torch.Tensor, torch.Tensor, torch.Tensor],
         g: torch.Generator,
         chunk: int = 1024,
-    ) -> tuple[torch.Tensor, torch.Tensor]:
-        """Expected strokes gained (m, c) over truth_shots shots per candidate, and the standard
-        error of each pairwise difference (m, c, c).
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Expected strokes gained (m, c) over truth_shots shots per candidate, the standard
+        error of each pairwise difference (m, c, c), and average carry (m, c) over the same shots.
 
         Every candidate gets the same random draws, and the layout (the aim with each club, the
         iron pins, the driver hole's length) is taken from these shots' own averages instead of
@@ -422,8 +422,8 @@ class Generator:
             for club in candidates:
                 g.set_state(state)
                 f = self.sim.swing(golfers, slot, size, g, club).flight
-                outcome.append(torch.stack([f.total, f.total_lateral], dim=-1))
-            parts.append(torch.stack(outcome, dim=1))  # (m, c, size, 2)
+                outcome.append(torch.stack([f.total, f.total_lateral, f.carry], dim=-1))
+            parts.append(torch.stack(outcome, dim=1))  # (m, c, size, 3)
             done += size
         shots = torch.cat(parts, dim=2)
         ref_mean, hole, _ = layout
@@ -433,7 +433,7 @@ class Generator:
         pin = mean[..., 1] if slot != "driver" else torch.full_like(mean[..., 1], torch.nan)
         sg = self.score(slot, shots[..., 0], shots[..., 1], mean, hole, pin)  # (m, c, n)
         diff = sg[:, :, None] - sg[:, None, :]
-        return sg.mean(-1), diff.std(-1) / n**0.5
+        return sg.mean(-1), diff.std(-1) / n**0.5, shots[..., 2].mean(-1)
 
     def _slot(self, slot: str, m: int, g: torch.Generator) -> TaskBatch:
         exp, sim = self.experiment, self.sim
@@ -504,11 +504,11 @@ class Generator:
         # Queries: true outcomes of fresh shots with each candidate, and their strokes gained.
         targets, sg, mean, hole, pin = self.queries(golfers, slot, candidates, g)
         q = exp.query_shots
-        true_sg = true_sg_diff_se = None
+        true_sg = true_sg_diff_se = true_carry = None
         if exp.truth_shots:
             digest = hashlib.sha256(g.get_state().numpy().tobytes()).digest()
             g_truth = torch.Generator().manual_seed(int.from_bytes(digest[:8], "little") >> 1)
-            true_sg, true_sg_diff_se = self.truth(
+            true_sg, true_sg_diff_se, true_carry = self.truth(
                 golfers, slot, candidates, (mean, hole, pin), g_truth
             )
 
@@ -530,4 +530,5 @@ class Generator:
             latent=latents(golfers, sim.population.base_shot_sd(), kind),
             true_sg=true_sg,
             true_sg_diff_se=true_sg_diff_se,
+            true_carry=true_carry,
         )

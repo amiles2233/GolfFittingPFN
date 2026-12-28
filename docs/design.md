@@ -718,6 +718,8 @@ must do the same. (This and the hidden-readings test in 7 were one-off checks, s
 
 ## Advice: expected gain, chance of helping, or keep the club (after Phase 7)
 
+*Since 2026-12-27 the tool gives odds on a scale instead of change or keep: see "Advice as a scale".*
+
 **Why.** Naming a best club every time hides that most changes barely matter and some hurt. On the
 Phase 7 Tier F set, taking the highest prediction changes 78% of golfers' clubs, and 27% of those
 changes make them worse.
@@ -1008,11 +1010,10 @@ because the network never trained without ball speed and is badly wrong there.
 40% of the best gain, the average as one shot 19%, specs with no shots 23%, and made-up swings from averages alone 36%.
 Letting readings move together left the choice unchanged and moved the share of carries inside the 80% range from 74% to 79%.
 
-**Calibration** (`fit_advice.py` with `phase8_advice_averages.yaml`; fitted on 2,048 golfers, tested on 2,048). Where the
-advice says at least 65% likely to help, it says 73% on average and 74% are helped. That holds whether or not spreads or
-counts were stated, and when shots were silently dropped (72% and 74%). The rule advises a change to 25% of golfers and
-captures 27% of the best gain; from full shots it is 27% and 34%. With adaptation twice as variable the chances are too
-high (74% stated, 67% helped) and the 80% intervals hold 62%. These are after the change in "Advice on few shots".
+**Calibration** (`fit_advice.py` with `phase8_advice_averages.yaml`; fitted on 16,384 golfers, tested on 4,096 others). Where
+the tool says at least 65% likely to help, it says 74% on average and 77% are helped. A rule that changes clubs from there
+(A-102) moves 23% of golfers and captures 27% of the best gain; from full shots it is 25% and 32%. With adaptation twice as
+variable it is 74% stated and 72% helped, and the 80% intervals hold 62%. These are after "Advice as a scale".
 
 **Real shots** (`scripts/fit_patterns.py`, runs/patterns-seed20270162). Half of a club's shots predict the other half, on 14
 CaddieSet clubs: CRPS for carry 10.9 yd from the shots, 11.5 from their average; the 80% range holds 77% and 63%. So on real golfers
@@ -1055,7 +1056,120 @@ chance of at least 65% that the candidate helps, or that it does not.
 
 From averages, 5 shots with the current club only: 73%, 67% before and 71%, 71% after. The cost is fewer changes advised on short
 sessions. With adaptation twice as variable the chances are still too high in places (cut sessions: 72% stated, 71% helped from shots,
-72% and 66% from averages).
+72% and 66% from averages). The next section refits all of this; its numbers replace these.
+
+## Advice as a scale (after Phase 8)
+
+**Why.** Change or keep gave a 55% club and a 21% club the same answer. Decided by the owner 2026-12-27: give a scale.
+
+**What.** `recommend.py` puts each candidate on five steps by its chance of helping (`configs/utility/advice_scale.yaml`, A-120) and
+splits the odds into helps, about the same and hurts, with 0.01 strokes a shot as the line. A neutral club is "probably little
+difference" or "could go either way", which are different answers. `Rule` stays only to score what following the odds is worth.
+
+**No current club.** In a club test nobody owns any of the clubs, but the network must be told which is the golfer's own, and it leans
+toward that one: in a five-driver test each club beat the other four when called current. Part of that is the prior (golfers are
+settled in with their own club). A typed file without `current` now has every pair asked both ways (`compare`), and clubs are
+numbered in a fixed order so listing them differently changes nothing. See "Club tests, head to head" for how the two answers are joined.
+
+**Overconfidence between heads of one loft.** On 18,000 golfers already seen, chances were too far from even, both ways, when two
+different heads share a loft. Two changes, chosen among several forms on those golfers: a prediction now earns less trust the less is
+known to differ between the clubs (and never flips sign), and the scale of the error has products of its inputs. `fit_advice.py`
+now fits on its own 16,384 golfers (`configs/experiments/advice_fit.yaml`; generate them first).
+
+**Test** on 8,192 golfers used for nothing before (`advice_test.yaml`, one-off run). Cells are average stated / truly helped.
+
+| Whole sessions, from shots | Under 35%: before | After | 65% and up: before | After |
+|---|---|---|---|---|
+| All candidates | 25 / 25 | 25 / 22 | 74 / 74 | 74 / 77 |
+| Other head, same loft | 28 / 32 | 26 / 26 | 72 / 69 | 73 / 75 |
+| drivers, hit | 26 / 26 | 26 / 17 (137) | 73 / 65 | 74 / 67 (95) |
+| drivers, not hit | 28 / 33 | 26 / 30 (166) | 69 / 70 | 71 / 71 (52) |
+| irons, hit | 26 / 33 | 26 / 26 (173) | 73 / 72 | 74 / 83 (109) |
+| irons, not hit | 30 / 37 | 26 / 30 (186) | 71 / 67 | 73 / 76 (70) |
+
+In brackets, the number of cases after. Such calls between heads of one loft fell from 1,593 to 988. The log score rose by 0.040 (2 SE 0.004); on
+sessions cut short by 0.044, from averages by 0.042.
+
+| Step | Share | Helps | Helps by the margin | About the same | Hurts by the margin |
+|---|---|---|---|---|---|
+| Likely helps | 3% | 86 / 86 | 78 / 79 | 12 / 11 | 10 / 10 |
+| Leans toward helping | 10% | 71 / 74 | 56 / 61 | 26 / 23 | 19 / 16 |
+| Neutral | 69% | 49 / 49 | 30 / 29 | 37 / 39 | 32 / 32 |
+| Leans toward hurting | 14% | 29 / 26 | 20 / 17 | 23 / 22 | 58 / 61 |
+| Likely hurts | 5% | 13 / 13 | 10 / 9 | 11 / 12 | 79 / 79 |
+
+1. *The driver fault was smaller than it looked.* The first look said 13% where 24% were helped for drivers of one loft that the golfer had
+   hit; on fresh golfers the old odds for those said 26% and 26% were helped. The fault was real for irons and for clubs not hit.
+2. *It is now a little too cautious.* Leaning calls are right about 3 points more often than stated. It shows most when nothing is known to differ
+   but the results do: for other-head drivers with raw predictions below -0.02, 29% stated, 22% helped (76 cases, which include
+   golfers it was fitted on). Trusting large predictions more did not cure it.
+3. *Asking both ways* on 3,272 pairs the golfer had hit: Brier score 0.2128 against 0.2150 one way, and by step 13 / 11, 29 / 20, 49 / 49, 71 / 74,
+   87 / 88. For heads of one loft there was no gain in accuracy (0.2289 against 0.2286); what it buys is an answer that does not depend on a
+   label. Asked one way, each club of a pair beats the other in 14% of pairs, before and after the refit.
+4. *The adaptation prior still matters.* With it twice as variable (4,096 golfers), likely hurts says 13% and 19% are helped, likely helps 87% and 81%.
+
+All of this is on simulated golfers.
+
+## Replaying a fitting club by club (after Phase 8)
+
+**What.** `scripts/replay.py` takes a typed session and, after each club, shows for every club, hit or not: how much farther it carries than
+the first one, with an 80% range, and the odds (`replay.py`, A-121). In a fitting the first club is the golfer's own and the odds are that
+another helps, is about the same or hurts. In a club test they are that either club is better or neither is (next section). It writes a
+chart and the same numbers as text to `runs/replay/`. Gaps, not distances, because the network's distances run short on real golfers.
+
+**Carry ranges.** `scripts/fit_gaps.py` calibrates the predicted gap in average carry as the advice calibrates the gain, for shots
+and for averages (`artifacts/carry_gap.json`, `carry_gap_averages.json`). Truth is now the average of 4,096 paired shots (`TaskBatch.true_carry`);
+averages of the 64 reference shots are too noisy, with an error of 2 to 4 yd in a gap. Fitted on 16,384 golfers, tested on 8,192 others:
+
+| Whole sessions, from shots | 80% range, median | True gap inside it | Typical miss | Of the shown averages |
+|---|---|---|---|---|
+| All candidates | ±3.9 yd | 79% | 2.7 yd | |
+| Drivers | ±4.6 | 79% | 3.2 | |
+| Irons | ±3.4 | 79% | 2.4 | |
+| Only the current club hit | ±4.0 | 79% | 2.9 | |
+| Candidate hit | ±3.7 | 79% | 2.5 | 7.8 |
+| Drives in the network's top bin | ±5.9 | 70% | 5.1 | 9.1 |
+| All, adaptation twice as variable | ±3.9 | 62% | 4.6 | 8.1 where hit (ours 4.0) |
+
+1. *Hitting a club narrows its gap little:* ±4.0 yd before and ±3.7 after, over all candidates. What the shots mostly teach is the golfer.
+2. *Shown averages mislead.* Where both clubs were hit, the difference between the averages on the screen misses the true gap by 7.8 yd, ours by 2.5.
+   This leans on the prior for how much clubs differ, and on simulated golfers.
+3. *From averages* the ranges are ±4.0 yd and hold 79%; with adaptation twice as variable about 62%.
+4. *Drives past about 265 yd* are too poorly told apart; the tool warns.
+
+## Club tests, head to head (after Phase 8)
+
+**Why.** Most videos have no baseline: two clubs, neither of them the golfer's own. "Which is better" needs none; only "should he change"
+does. But the network takes one club as the golfer's own, and its calibration was fitted to golfers who have one.
+
+**What.** `compare` puts two clubs head to head: A better, about the same, B better, by the usual 0.01 strokes. Its calibrations
+(`ClubTests`; `artifacts/club_tests.json`, `club_tests_averages.json`) are fitted to simulated club tests (`tasks/club_tests.py`, A-122): the
+golfer's own club is hidden and one of the others is called club A.
+
+- *Both hit:* it is asked both ways and half the difference is calibrated, so swapping the clubs mirrors the answer exactly.
+- *One hit:* it can be asked one way only. The network then favors the club called current by 0.004 strokes and 1.4 yd with drivers, 0.007 and
+  0.5 yd with irons, on average. That is taken off, by kind of club, head and share of unknown specs.
+
+**Test.** Fitted on 26,660 tests from 6,665 golfers, tested on 6,135 others (`club_tests_check.yaml`). Whole sessions, from shots:
+
+| | Leaning calls: said / right | Gain in its 80% range | Carry gap in its 80% range | Range, median |
+|---|---|---|---|---|
+| Both hit: own-club calibration, one way | 76 / 78 | 75% | 77% | ±4.9 yd |
+| Both hit: now | 76 / 77 | 79% | 80% | ±5.3 |
+| Second not hit: own-club calibration | 75 / 73 | 73% | 73% | ±5.1 |
+| Second not hit: now | 73 / 74 | 80% | 80% | ±6.2 |
+| Both hit, adaptation twice as variable | 77 / 76 | 62% | 65% | ±5.5 |
+| Second not hit, adaptation twice as variable | 74 / 69 | 61% | 61% | ±6.2 |
+
+1. *The ranges were the fault, not the odds.* With two clubs to adapt to there is more to be unsure of. From averages the ranges now hold 79 to 81%.
+2. *With both hit,* our typical miss on the true gap is 3.5 yd, that of the averages on the screen 8.7. This leans on the prior for how much clubs
+   differ.
+3. *Fast drivers are still off.* In the network's top bin (past about 265 yd) the carry range holds 56 to 77% (about 90 tests a cell), and a
+   club not yet hit is put too short. The tool warns.
+4. *If golfers adapt less predictably than assumed,* the ranges hold about 60 to 65%.
+5. *It speaks of the golfer hitting,* not of a viewer who owns one of the clubs.
+
+All of this is on simulated golfers.
 
 ## Future work
 

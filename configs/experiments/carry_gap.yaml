@@ -1,0 +1,9 @@
+# Calibrating the Phase 8 network's carry gaps between clubs (scripts/fit_gaps.py). Sessions as in phase8_advice.yaml.
+model: phase8_tier_f_train/best.pt
+fit: advice_fit-seed20280101           # 16,384 golfers
+run: advice_test-seed20280102          # tested on these 8,192
+shifted: advice_test-seed20280102-adaptation_wide
+seed: 20280103
+short:                  # A-119
+  shots: [3, 12]
+  p_only_current: 0.5

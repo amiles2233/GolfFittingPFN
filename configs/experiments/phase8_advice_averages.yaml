@@ -1,7 +1,8 @@
 # Calibrating the Phase 8 network's advice for sessions reported as averages (scripts/fit_advice.py,
 # src/golfpfn/averages.py). The golfers of phase8_advice.yaml; only the reporting differs (A-118).
 model: phase8_tier_f_train/best.pt
-run: phase8_tier_f-seed20270121
+fit: advice_fit-seed20280101           # 16,384 golfers
+run: phase8_tier_f-seed20270121         # tested on these
 shifted: phase8_tier_f-seed20270121-adaptation_wide
 seed: 20270161
 averages:

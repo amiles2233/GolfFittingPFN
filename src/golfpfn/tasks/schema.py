@@ -35,6 +35,7 @@ class TaskBatch:
     # error of the difference between two candidates (the shots are paired across candidates).
     true_sg: torch.Tensor | None = None  # (n, c)
     true_sg_diff_se: torch.Tensor | None = None  # (n, c, c)
+    true_carry: torch.Tensor | None = None  # (n, c) average over the same shots, m
     # Session design, an index into tasks.generator.SESSIONS (None in shards made before it).
     session: torch.Tensor | None = None  # (n,)
 

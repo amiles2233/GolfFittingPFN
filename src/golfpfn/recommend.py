@@ -1,18 +1,28 @@
-"""Advice for one golfer: is a candidate club worth changing to?
+"""Advice for one golfer: how likely is each candidate club to help, make no difference, or hurt?
 
 The PFN predicts mean strokes gained per shot with each club. Its difference between a candidate
 and the current club is a point estimate that says nothing about how sure it is. `Calibration` maps
 that difference to a distribution of the true gain, a Student t whose centre is proportional to the
-prediction, by more the more shots were hit: on few shots the network predicts too much. Its scale
-depends on how far the candidate is from the current club, whether it is the
-same head, how many of its changes are unknown, whether it was hit in the session, how much the
-launch monitor reports, and the size of the prediction. It is fitted to simulated golfers whose
-true gain is known (scripts/fit_advice.py), so a "70% chance" is a statement about golfers from the
-simulator's prior, not about real ones.
+prediction. The network predicts too much where it has little to go on, so the prediction is shrunk
+more on few shots and for a candidate not known to differ much. The scale depends on how far the
+candidate is from the current club, whether it is the same head, how many of its changes are
+unknown, how many shots were hit with each club, how much the launch monitor reports, and the size
+of the prediction. It is fitted to simulated golfers whose true gain is known
+(scripts/fit_advice.py), so a "70% chance" is a statement about golfers from the simulator's prior,
+not about real ones.
 
-`advise` recommends the candidate with the largest expected gain among those that pass the
-thresholds in configs/utility/recommendation.yaml, and otherwise the current club. As in training
-(A-090), gains with irons come from accuracy at the golfer's own distances: length earns nothing.
+`Scale` puts the distribution in words, from "likely hurts" over "neutral" to "likely helps"
+(configs/utility/advice_scale.yaml); there is no verdict to change or keep. As in training (A-090),
+gains with irons come from accuracy at the golfer's own distances: length earns nothing.
+
+`advise` takes the current club as the one the golfer is used to, as the simulator does. In a club
+test nobody has such a club, and the club called current would get a head start. `compare` puts two
+clubs head to head: it asks both ways and takes half the difference, so neither is favored, and has
+its own calibrations (`ClubTests`), fitted to golfers whose own club is hidden
+(scripts/fit_club_tests.py).
+
+`Calibration` serves a second quantity, the golfer's true average carry with a candidate minus that
+with the current club (scripts/fit_gaps.py), which `advise` gives on request. replay.py uses it.
 """
 
 import json
@@ -33,11 +43,21 @@ from golfpfn.sim.club import ClubSpec
 from golfpfn.tasks.encoding import HIDEABLE, SPEC_FIELDS, decode_clubs, decode_context, unchanged
 from golfpfn.tasks.generator import Perturbation
 from golfpfn.tasks.schema import TARGETS
+from golfpfn.units import YARD
 
 ARTIFACT = Path(__file__).resolve().parents[2] / "artifacts" / "advice.json"
 AVERAGES = ARTIFACT.with_name("advice_averages.json")  # for sessions with averages (averages.py)
+GAPS = ARTIFACT.with_name("carry_gap.json")  # the same two for carry gaps
+GAPS_AVERAGES = ARTIFACT.with_name("carry_gap_averages.json")
+CLUB_TESTS = ARTIFACT.with_name("club_tests.json")  # and for comparing without a current club
+CLUB_TESTS_AVERAGES = ARTIFACT.with_name("club_tests_averages.json")
+GAP_UNIT = 100 * YARD  # carry gaps are calibrated in 100 yd, which FLOOR and the fit's start suit
 N_FEATURES = 10  # of `features`
 COUNTS = (9, 3, 4)  # among them, log1p shots with: the current club, the candidate, other clubs
+DRIVER, FAR_LOG, SIZE_LOG, OTHER_HEAD, UNKNOWN = 1, 2, 5, 6, 7
+HEAD_START = (0, OTHER_HEAD, UNKNOWN)  # what the head start depends on besides the kind of club
+N_SLOPE, N_SCALE = len(COUNTS) + 1, N_FEATURES + 6  # of `slope_features`, `scale_features`
+FARTHEST = 4.0  # sds; beyond any training candidate, a prediction earns no more trust
 FLOOR = 0.003  # strokes; keeps the log of a near-zero prediction finite
 
 
@@ -47,6 +67,15 @@ def predicted_gain(model: Trained, logits: torch.Tensor) -> torch.Tensor:
     sg = TARGETS.index("sg")
     mean = model.bars[sg].to("cpu", torch.float64).mean(logits[:, :, sg].double().cpu())
     return mean[:, 1:] - mean[:, :1]
+
+
+def predicted_gap(model: Trained, logits: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """(n, c - 1): predicted average carry of each candidate minus the current club's, in GAP_UNIT;
+    and (n,) whether any club's average falls in the network's wide top bin, where it is poor."""
+    j = TARGETS.index("carry")
+    bars = model.bars[j].to("cpu", torch.float64)
+    mean = bars.mean(logits[:, :, j].double().cpu())
+    return (mean[:, 1:] - mean[:, :1]) / GAP_UNIT, (mean > bars.borders[-2]).any(-1)
 
 
 def distance(query: torch.Tensor, perturb: Perturbation) -> torch.Tensor:
@@ -98,6 +127,19 @@ def features(
     return x, far
 
 
+def slope_features(x: torch.Tensor) -> torch.Tensor:
+    """What a prediction's trust depends on besides the kind of club: shots, and known distance."""
+    far = x[..., FAR_LOG].exp().clamp(max=FARTHEST)
+    return torch.cat([x[..., COUNTS], far[..., None]], -1)
+
+
+def scale_features(x: torch.Tensor) -> torch.Tensor:
+    """`features`, and how distance and size of the prediction act per kind of club and head."""
+    driver, far, size, other = (x[..., i] for i in (DRIVER, FAR_LOG, SIZE_LOG, OTHER_HEAD))
+    products = [driver * far, driver * size, other * far, other * size, far * size, driver * other]
+    return torch.cat([x, torch.stack(products, -1)], -1)
+
+
 def with_catalogue(
     clubs: dict[str, ClubRecord], catalogue: dict[str, ClubSpec]
 ) -> dict[str, ClubRecord]:
@@ -112,11 +154,11 @@ def with_catalogue(
 class Calibration:
     slope_driver: float
     slope_iron: float
-    log_scale: list[float]  # coefficients of `features`
+    log_scale: list[float]  # coefficients of `scale_features`
     df: float
     checkpoint: str  # hash of the network it belongs to
     averages: bool = False  # fitted to sessions reported as averages
-    slope_shots: tuple[float, ...] = (0.0,) * len(COUNTS)  # added to the slope per COUNTS feature
+    slope_more: tuple[float, ...] = (0.0,) * N_SLOPE  # coefficients of `slope_features`
 
     @classmethod
     def fit(
@@ -129,17 +171,19 @@ class Calibration:
     ) -> "Calibration":
         """Maximum likelihood over candidates: features (m, k), predicted and true gains (m,)."""
         with torch.enable_grad():
-            k = 3 + len(COUNTS)
-            theta = torch.zeros(k + x.shape[-1], dtype=torch.float64)
+            k = 3 + N_SLOPE
+            trust, width = slope_features(x), scale_features(x)
+            theta = torch.zeros(k + N_SCALE, dtype=torch.float64)
             theta[:2], theta[2], theta[k] = 1.0, 1.0, -3.0
             theta.requires_grad_(True)
-            opt = torch.optim.LBFGS([theta], max_iter=500, line_search_fn="strong_wolfe")
+            opt = torch.optim.LBFGS([theta], max_iter=1000, line_search_fn="strong_wolfe")
 
             def loss() -> torch.Tensor:
                 opt.zero_grad()
-                slope = theta[0] * x[:, 1] + theta[1] * (1 - x[:, 1]) + x[:, COUNTS] @ theta[3:k]
-                scale = (x @ theta[k:]).exp()
-                t = torch.distributions.StudentT(2 + theta[2].exp(), predicted * slope, scale)
+                slope = theta[0] * x[:, DRIVER] + theta[1] * (1 - x[:, DRIVER]) + trust @ theta[3:k]
+                scale = (width @ theta[k:]).exp()
+                centre = predicted * slope.clamp(min=0)
+                t = torch.distributions.StudentT(2 + theta[2].exp(), centre, scale)
                 value = -t.log_prob(gain).mean()
                 value.backward()
                 return value
@@ -149,30 +193,31 @@ class Calibration:
         if not p.isfinite().all():
             raise RuntimeError("the calibration did not converge")
         df = 2 + math.exp(p[2])
-        shots = tuple(p[3:k].tolist())
-        return cls(float(p[0]), float(p[1]), p[k:].tolist(), df, checkpoint, averages, shots)
+        more = tuple(p[3:k].tolist())
+        return cls(float(p[0]), float(p[1]), p[k:].tolist(), df, checkpoint, averages, more)
 
     def save(self, path: Path = ARTIFACT) -> None:
         path.write_text(json.dumps(asdict(self), indent=2) + "\n")
 
     @classmethod
     def load(cls, checkpoint: Path, path: Path = ARTIFACT) -> "Calibration":
-        out = cls(**json.loads(path.read_text()))
-        # Fitted before Phase 8, when all clubs were one head and every change was known, or before
-        # shots with the current club counted.
-        out.log_scale.extend([0.0] * (N_FEATURES - len(out.log_scale)))
-        if out.checkpoint != file_hash(checkpoint):
-            raise RuntimeError(f"{path} belongs to another network; rerun scripts/fit_advice.py")
-        return out
+        return cls(**json.loads(path.read_text())).checked(checkpoint, path)
+
+    def checked(self, checkpoint: Path, path: Path) -> "Calibration":
+        if len(self.log_scale) != N_SCALE or len(self.slope_more) != N_SLOPE:
+            raise RuntimeError(f"{path} has an older form; fit it again")
+        if self.checkpoint != file_hash(checkpoint):
+            raise RuntimeError(f"{path} belongs to another network; fit it again")
+        return self
 
     def centre(self, x: torch.Tensor, predicted: torch.Tensor) -> torch.Tensor:
         """Expected true gain."""
-        shots = x[..., COUNTS] @ torch.tensor(self.slope_shots, dtype=torch.float64)
-        kind = self.slope_driver * x[..., 1] + self.slope_iron * (1 - x[..., 1])
-        return predicted * (kind + shots)
+        more = slope_features(x) @ torch.tensor(self.slope_more, dtype=torch.float64)
+        kind = self.slope_driver * x[..., DRIVER] + self.slope_iron * (1 - x[..., DRIVER])
+        return predicted * (kind + more).clamp(min=0)  # little evidence never turns it around
 
     def scale(self, x: torch.Tensor) -> torch.Tensor:
-        return (x @ torch.tensor(self.log_scale, dtype=torch.float64)).exp()
+        return (scale_features(x) @ torch.tensor(self.log_scale, dtype=torch.float64)).exp()
 
     def chance(self, x: torch.Tensor, predicted: torch.Tensor, above: float = 0.0) -> torch.Tensor:
         """P(true gain > above)."""
@@ -186,8 +231,98 @@ class Calibration:
         return centre - half, centre + half
 
 
+def evenly(
+    x: torch.Tensor, predicted: torch.Tensor, x_back: torch.Tensor, back: torch.Tensor
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Features and prediction for B against A, from both ways of asking: what B gains with A as
+    the current club (`predicted`), and what A gains with B as the current club (`back`). Swapping
+    the two gives the same features and the opposite prediction."""
+    even = (predicted - back) / 2
+    x = ((x + x_back) / 2).clone()
+    x[..., SIZE_LOG] = (even.abs() + FLOOR).log()
+    return x, even
+
+
+@dataclass(frozen=True)
+class ClubTests:
+    """Calibrations for two clubs of which neither is the golfer's own."""
+
+    odds: Calibration  # both hit; predictions from `evenly`
+    gaps: Calibration
+    odds_unhit: Calibration  # the second not hit; asked one way, less the head start
+    gaps_unhit: Calibration
+    # What the network gives the club called current when the other was not hit, on average, as
+    # coefficients of HEAD_START: strokes with drivers and irons, then carry in GAP_UNIT. Which club
+    # comes first is chance, so the true average is zero whatever is known of the two.
+    head_start: tuple[tuple[float, ...], ...]
+
+    def even_odds(self, x: torch.Tensor, predicted: torch.Tensor):
+        return self._level(x, predicted, *self.head_start[:2])
+
+    def even_gaps(self, x: torch.Tensor, predicted: torch.Tensor):
+        return self._level(x, predicted, *self.head_start[2:])
+
+    @staticmethod
+    def _level(x: torch.Tensor, predicted: torch.Tensor, driver: tuple, iron: tuple):
+        """Features and prediction without the head start."""
+        by_kind = x[..., HEAD_START] @ torch.tensor([driver, iron], dtype=torch.float64).T
+        level = predicted + torch.where(x[..., DRIVER] > 0.5, by_kind[..., 0], by_kind[..., 1])
+        x = x.clone()
+        x[..., SIZE_LOG] = (level.abs() + FLOOR).log()
+        return x, level
+
+    @property
+    def averages(self) -> bool:
+        return self.odds.averages
+
+    def save(self, path: Path = CLUB_TESTS) -> None:
+        path.write_text(json.dumps(asdict(self), indent=2) + "\n")
+
+    @classmethod
+    def load(cls, checkpoint: Path, path: Path = CLUB_TESTS) -> "ClubTests":
+        raw = json.loads(path.read_text())
+        start = tuple(tuple(v) for v in raw.pop("head_start"))
+        parts = {k: Calibration(**v).checked(checkpoint, path) for k, v in raw.items()}
+        return cls(**parts, head_start=start)
+
+
+@dataclass(frozen=True)
+class Scale:
+    """The five steps, and what counts as no difference (configs/utility/advice_scale.yaml)."""
+
+    likely: float  # chance of helping from which a club "likely helps"; mirrored for hurting
+    leans: float
+    margin: float  # strokes per shot: a smaller gain or loss is "about the same"
+    little: float  # chance of "about the same" from which it is worth saying so
+
+    @classmethod
+    def load(cls, path: Path = CONFIG_DIR / "utility" / "advice_scale.yaml") -> "Scale":
+        return cls(**load_fixed(path))
+
+    def step(self, chance: float) -> str:
+        if chance >= self.leans:
+            return "likely helps" if chance >= self.likely else "leans toward helping"
+        if 1 - chance >= self.leans:
+            return "likely hurts" if 1 - chance >= self.likely else "leans toward hurting"
+        return "neutral"
+
+    def words(self, chance: float, same: float, clubs: tuple[str, str] | None = None) -> str:
+        """The step, and which kind of neutral: no difference to speak of, or no way to tell. With
+        `clubs`, `chance` is that the second is better than the first, and the step names one."""
+        step = self.step(chance)
+        if clubs is not None and step != "neutral":
+            better = clubs[chance > 0.5]
+            step = f"likely {better}" if step.startswith("likely") else f"leans toward {better}"
+        if same >= self.little:
+            return f"{step}, probably little difference"
+        return f"{step}, could go either way" if step == "neutral" else step
+
+
 @dataclass(frozen=True)
 class Rule:
+    """Change if the odds pass both thresholds. Advice does not use it: it is how the scripts put a
+    number on what following the odds is worth (share of the best gain captured)."""
+
     min_gain: float
     min_chance: float
 
@@ -211,6 +346,15 @@ class Option:
     chance: float  # that it helps at all
     distance: float  # from the current club, in candidate-change sds
     shots: int  # hit with it in the session
+    better: float  # chance that it helps by more than Scale.margin
+    worse: float  # and that it hurts by more
+    words: str  # on the scale
+    carry: tuple[float, float, float] | None = None  # average carry gap, m: expected, 80% interval
+
+    @property
+    def same(self) -> float:
+        """Chance that it makes no difference to speak of."""
+        return 1 - self.better - self.worse
 
 
 @dataclass(frozen=True)
@@ -218,33 +362,57 @@ class Advice:
     current: str
     shots: int  # with the current club
     options: list[Option]
-    pick: str | None  # None: keep the current club
     warnings: list[str]
     averaged: tuple[str, ...] = ()  # clubs whose swings were made up from an average
+
+
+@dataclass(frozen=True)
+class Comparison:
+    """Clubs of a test, none of them the golfer's own."""
+
+    shots: dict[str, int]  # per club; 0 for one nobody hit
+    # (a, b): b against a, for each two of which a was hit. "Helps" is that b is better than a.
+    pairs: list[tuple[str, Option]]
+    warnings: list[str]
+    averaged: tuple[str, ...] = ()
 
 
 SEED = 0  # of made-up swings: the same averages always get the same advice
 FAR = 3.5  # sds; the training candidates' 99th percentile is 3.4 (scripts/fit_advice.py)
 
 
-def advise(
+@dataclass(frozen=True)
+class _Asked:
+    """What the network says of c - 1 candidates against the current club, before calibration."""
+
+    x: torch.Tensor  # features for the gain (c - 1, N_FEATURES) and predicted gain (c - 1,)
+    predicted: torch.Tensor
+    x_gap: torch.Tensor  # the same for the carry gap
+    gap: torch.Tensor
+    far: list[float]
+    same: list[bool]  # the current club again
+    hits: list[int]
+    shots: int  # with the current club
+    long: bool  # drives in the network's wide top bin
+    warnings: list[str]
+    averaged: tuple[str, ...]
+
+
+def _ask(
     session: Session,
     current: str,
     candidates: dict[str, ClubRecord],
     model: Trained,
-    calibration: Calibration,
+    averaged: bool,
     catalogue: dict[str, ClubSpec],
-    rule: Rule | None = None,
-) -> Advice:
-    """Compare candidates with `current`, a club of the session. Shots with the current club, and
-    with other clubs of the same slot, are the evidence; other slots are left out. Clubs that came
-    as averages get made-up swings (averages.py) and need the calibration fitted for them."""
+) -> _Asked:
+    """`averaged`: whether the calibration to be used is the one for sessions with averages."""
     if not candidates:
         raise ValueError("no candidates")
     slot = session.clubs[current].slot
     averages = {k: a for k, a in session.averages.items() if session.clubs[k].slot == slot}
     session = session.model_copy(update={"averages": averages})
-    if bool(averages) != calibration.averages:
+    if bool(averages) != averaged:
         raise ValueError("sessions with averages, and only those, need the calibration for them")
     if model.model.cfg.layout == 1:  # it cannot be told that a spec is unknown
         filled = with_catalogue(session.clubs | candidates, catalogue)
@@ -301,18 +469,14 @@ def advise(
         "context_mask": torch.stack([m for _, m in encoded]),
         "query": query.expand(len(encoded), -1, -1),
     }
-    predicted = predicted_gain(model, model.logits(batch)).mean(0, keepdim=True)
+    logits = model.logits(batch)
+    predicted = predicted_gain(model, logits).mean(0, keepdim=True)
     x, far = features(context[None], mask[None], query[None], predicted)
-    same = unchanged(query[None])[:, 1:]  # the current club again: no gain, no chance of one
-    expected = calibration.centre(x, predicted).masked_fill(same, 0.0)
-    chance = calibration.chance(x, predicted).masked_fill(same, 0.0)
-    low, high = (v.masked_fill(same, 0.0) for v in calibration.interval(x, predicted))
-    hits = shots_with(context[None], mask[None], query[None])[0, 1:]
-    options = [
-        Option(name, *(float(v[0, i]) for v in (expected, low, high, chance, far)), int(hits[i]))
-        for i, name in enumerate(candidates)
-    ]
-    pick = int((rule or Rule.load()).pick(expected, chance)[0])
+    gap, top = predicted_gap(model, logits)
+    gap = gap.mean(0, keepdim=True)
+    x_gap, _ = features(context[None], mask[None], query[None], gap)
+    same = unchanged(query[None])[0, 1:].tolist()
+    hits = shots_with(context[None], mask[None], query[None])[0, 1:].tolist()
 
     warnings = []
     if blind:
@@ -328,10 +492,110 @@ def advise(
     if len(shots) > 45:
         warnings.append(f"{len(shots)} shots: more than the network trained on")
     unknown = (~decode_clubs(query)["change_known"]).sum(-1)[1:].tolist()
-    for o, n in zip(options, unknown, strict=True):
+    for name, n, d in zip(candidates, unknown, far[0].tolist(), strict=True):
         if n:
-            warnings.append(f"{o.name}: {n} of {len(HIDEABLE)} spec changes are unknown")
-        if o.distance > FAR:
-            warnings.append(f"{o.name} is further from {current} than the clubs it trained on")
-    name = None if pick == 0 else options[pick - 1].name
-    return Advice(current, n_current, options, name, warnings, tuple(averages))
+            warnings.append(f"{name}: {n} of {len(HIDEABLE)} spec changes are unknown")
+        if d > FAR:
+            warnings.append(f"{name} is further from {current} than the clubs it trained on")
+    return _Asked(x[0], predicted[0], x_gap[0], gap[0], far[0].tolist(), same, hits, n_current,
+                  bool(top.any()), warnings, tuple(averages))  # fmt: skip
+
+
+LONG = "drives this long are poorly told apart: do not rely on the carry gaps"
+
+
+def _option(
+    name: str, far: float, shots: int, same: bool, gain: tuple[Calibration, torch.Tensor,
+    torch.Tensor], gap: tuple[Calibration, torch.Tensor, torch.Tensor] | None,
+    clubs: tuple[str, str] | None = None,
+) -> Option:  # fmt: skip
+    """From (calibration, features, prediction) for the gain and the carry gap."""
+    if same:
+        none = (0.0, 0.0, 0.0)
+        return Option(name, *none, 0.0, far, shots, 0.0, 0.0, "the same club",
+                      None if gap is None else none)  # fmt: skip
+    cal, x, p = gain
+    scale = Scale.load()
+    low, high = cal.interval(x, p)
+    chance, better = float(cal.chance(x, p)), float(cal.chance(x, p, scale.margin))
+    worse = 1 - float(cal.chance(x, p, -scale.margin))
+    carry = None
+    if gap is not None:
+        cal_gap, *seen = gap
+        parts = (cal_gap.centre(*seen), *cal_gap.interval(*seen))
+        carry = tuple(float(v) * GAP_UNIT for v in parts)
+    return Option(name, float(cal.centre(x, p)), float(low), float(high), chance, far, shots,
+                  better, worse, scale.words(chance, 1 - better - worse, clubs), carry)  # fmt: skip
+
+
+def advise(
+    session: Session,
+    current: str,
+    candidates: dict[str, ClubRecord],
+    model: Trained,
+    calibration: Calibration,
+    catalogue: dict[str, ClubSpec],
+    gaps: Calibration | None = None,
+) -> Advice:
+    """Compare candidates with `current`, a club of the session and the golfer's own. Shots with it,
+    and with other clubs of the same slot, are the evidence; other slots are left out. Clubs that
+    came as averages get made-up swings (averages.py) and need the calibration fitted for them.
+    With `gaps`, the calibration for carry, every option also says how much further it carries."""
+    if gaps is not None and gaps.averages != calibration.averages:
+        raise ValueError("one calibration is for sessions with averages and the other is not")
+    a = _ask(session, current, candidates, model, calibration.averages, catalogue)
+    options = [
+        _option(name, a.far[i], a.hits[i], a.same[i], (calibration, a.x[i], a.predicted[i]),
+                None if gaps is None else (gaps, a.x_gap[i], a.gap[i]))
+        for i, name in enumerate(candidates)
+    ]  # fmt: skip
+    warnings = [LONG, *a.warnings] if a.long and gaps is not None else a.warnings
+    return Advice(current, a.shots, options, warnings, a.averaged)
+
+
+def compare(
+    session: Session, model: Trained, tests: ClubTests, catalogue: dict[str, ClubSpec]
+) -> Comparison:
+    """Every two clubs of a test in which no club is the golfer's own, head to head. At least one
+    must have been hit; of two clubs nobody hit, nothing is said."""
+    clubs = list(session.clubs)
+    if len(clubs) < 2:
+        raise ValueError("nothing to compare")
+    # The network numbers the clubs, so number them the same way however they are listed.
+    fixed = {k: session.clubs[k] for k in sorted(clubs)}
+    averages = {k: session.averages[k] for k in fixed if k in session.averages}
+    session = session.model_copy(update={"clubs": fixed, "averages": averages})
+    usable = [s for s in session.right_handed().full_swings().shots if s.ball_speed is not None]
+    hit = [k for k in clubs if k in averages or any(s.club == k for s in usable)]
+    if not hit:
+        raise ValueError("no full swings with ball speed")
+    asked, at = {}, {}
+    for k in hit:
+        others = [o for o in fixed if o != k]
+        records = {o: fixed[o] for o in others}
+        asked[k] = _ask(session, k, records, model, tests.averages, catalogue)
+        at[k] = {o: i for i, o in enumerate(others)}
+    pairs = []
+    ordered = [*hit, *(k for k in clubs if k not in hit)]
+    for n, a in enumerate(ordered):
+        for b in ordered[n + 1 :]:
+            if a not in hit:
+                continue
+            there, i = asked[a], at[a][b]
+            if b in hit:
+                back, j = asked[b], at[b][a]
+                odds, gaps = tests.odds, tests.gaps
+                even = evenly(there.x[i], there.predicted[i], back.x[j], back.predicted[j])
+                even_gap = evenly(there.x_gap[i], there.gap[i], back.x_gap[j], back.gap[j])
+            else:
+                odds, gaps = tests.odds_unhit, tests.gaps_unhit
+                even = tests.even_odds(there.x[i], there.predicted[i])
+                even_gap = tests.even_gaps(there.x_gap[i], there.gap[i])
+            option = _option(b, there.far[i], there.hits[i], there.same[i], (odds, *even),
+                             (gaps, *even_gap), (a, b))  # fmt: skip
+            pairs.append((a, option))
+    warnings = list(dict.fromkeys(w for a in asked.values() for w in a.warnings))
+    if any(a.long for a in asked.values()):
+        warnings.insert(0, LONG)
+    shots = {k: asked[k].shots if k in asked else 0 for k in clubs}
+    return Comparison(shots, pairs, warnings, asked[hit[0]].averaged)
