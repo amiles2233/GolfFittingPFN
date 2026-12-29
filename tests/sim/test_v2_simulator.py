@@ -157,6 +157,17 @@ def test_iron_lofts_follow_their_year(sim, heads):
     assert new.mean().item() == pytest.approx(ref.loft.item(), abs=0.2 * deg)
 
 
+def test_an_iron_face_goes_with_its_year_and_with_its_loft_for_its_year(sim, heads):
+    """A-131, guesses: the year's mean face at the year's mean loft (0.78 until 2003, 0.80 now),
+    hotter for a head stronger than its year's."""
+    ref, g = sim.catalogue["6i"], make_generator(6)
+    for year, typical in ((1995.0, 0.78), (2023.0, 0.80)):
+        head = heads.draw(ref, torch.full((N,), year, dtype=torch.float64), "iron", g)
+        assert head.cor.mean().item() == pytest.approx(typical, abs=0.004), year
+        strong = head.loft < head.loft.median()
+        assert head.cor[strong].mean() > head.cor[~strong].mean() + 0.008
+
+
 def test_another_head_brings_its_own_stock_specs(sim, heads):
     ref, g = sim.catalogue["driver"], make_generator(6)
     year = torch.full((8,), 2023.0, dtype=torch.float64)

@@ -95,15 +95,15 @@ class HeadPrior:
             typical = self.at("iron_loft", year)
             loft = typical + self.at("iron_loft_sd", year) * z()
             scale = self.at("iron_moi", year) * torch.exp(self.at("iron_moi_sd", year) * z())
-            cor = drawn("iron_cor") + p["iron_cor_per_loft"] * loft
+            # A head's face goes with its type, which shows in its loft against its year's.
+            cor = drawn("iron_cor") + p["iron_cor_per_loft"] * (loft - typical)
             changes = {
                 "loft": ref("loft") + loft,
                 "cor": cor.clamp(p["cor_low"], p["iron_cor_high"]),
                 "moi_vertical": ref("moi_vertical") * scale,
                 "moi_heel_toe": ref("moi_heel_toe") * scale,
                 "moi_normal": ref("moi_normal") * scale,
-                # Where the sweet spot sits along the face goes with the type of head, which
-                # shows in its loft against its year's.
+                # So does where the sweet spot sits along the face.
                 "cg_toe": ref("cg_toe") + p["iron_cg_toe_per_loft"] * (loft - typical)
                 + p["iron_cg_toe_sd"] * z(),
                 "sole": torch.exp(p["iron_sole_sd"] * z()),
