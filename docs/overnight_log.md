@@ -186,6 +186,11 @@ Missed marks: four (see "Failed marks so far"). **The Phase 8 network is still t
   I reran those two with more digits to check for a bug (0.2969 and 0.2997: a coincidence of rounding).
 - **07:20** `docs/simulator_v2_results.md` has every table and the verdict: the Phase 8 network stays the default.
 
+- **07:25** Check that the default tool is untouched: `scripts/recommend.py` on the three existing requests, run
+  with the code as it was at `35318f4` and as it is now, with the Phase 8 network. The outputs are identical but
+  for one new warning line ("shots with 6i, driver were left out: one kind of club at a time"). Final test run:
+  643 pass, 2 recorded as expected failures.
+
 ## Failed marks so far
 
 - **Simulator mark `moi_mean_loss_difference` FAILS as written.** The mark: mean carry lost to a tour strike
