@@ -109,6 +109,32 @@ golfer's modern and 2000s drivers); nothing was changed because of them.
   predicted. Panels are 4 to 10 golfers, so this can catch a large error only.
 - Whatever comes out is reported. It changes nothing in the simulator tonight.
 
+**Result** (`scripts/held_out_club_tests.py`, run once, 2026-12-29 00:02):
+
+| Change | Golfers | Observed mean (sd) | Predicted mean (sd of one golfer's observed change) | z | Inside the predicted 80% range |
+|---|---|---|---|---|---|
+| 46 in over 44 in, club speed | 5 | +1.9% (1.0) | +1.7% (2.3) | +0.2 | 5 of 5 |
+| 46 in over 44 in, carry | 5 | +4.5 yd (9.1) | +3.8 yd (12.7) | +0.1 | 5 of 5 |
+| 70 g shaft over 50 g, club speed | 10 | +0.5% (1.5) | -0.5% (1.9) | +1.6 | 8 of 10 |
+| 70 g shaft over 50 g, carry | 10 | +5.3 yd (13.8) | -1.7 yd (13.2) | +1.7 | 8 of 10 |
+| Modern over 2000s, club speed | 5 | -0.2% (2.5) | +0.2% (2.5) | -0.4 | 4 of 5 |
+| Modern over 2000s, carry | 5 | -1.7 yd (12.7) | +2.8 yd (15.0) | -0.7 | 4 of 5 |
+| Modern over 1990s, club speed | 5 | +0.1% (1.9) | +1.5% (2.6) | -1.2 | 4 of 5 |
+| Modern over 1990s, carry | 5 | +4.6 yd (19.0) | +18.6 yd (22.9) | -1.4 | 3 of 5 |
+| Modern over 1980s persimmon, club speed | 5 | +3.1% (2.5) | +3.4% (2.7) | -0.3 | 4 of 5 |
+| Modern over 1980s persimmon, carry | 5 | +25.5 yd (22.8) | +42.5 yd (37.8) | -1.0 | 4 of 5 |
+
+1. *Nothing is beyond 2.* With 5 to 10 golfers and 5 to 7 shots a club that rules out large errors only.
+2. *Length is right on:* +1.9% of club speed for 2 in against +1.7% predicted, and the golfers differ less than predicted.
+3. *Shaft weight leans the other way.* The heavier shaft was a little faster and longer for these ten (z +1.6 and +1.7), where the
+   inertia rule says a little slower. Not a miss by the rule set, but two more panels like it would be one.
+4. *Old drivers: the simulator's gaps lean large.* Club speed for the 1980s driver is right (+3.1% against +3.4%), but predicted
+   carry gaps are 14 to 17 yd above the observed ones for the 1990s and 1980s drivers (z -1.4 and -1.0), and for the 1990s driver
+   the observed club speed gain is nil where +1.5% is predicted. The test drivers' years within their decade, lengths and shafts are
+   not known, so this is weak; it is the direction to watch.
+5. The spread between golfers is about as predicted throughout, which supports the block offsets (A-132): without them the predicted
+   sd of a club-speed change would be about half.
+
 ## Real data, scored once, last
 
 **Rules written before scoring** (2026-12-28, 23:00, before any v2 network had seen a video):
