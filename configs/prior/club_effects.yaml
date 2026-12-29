@@ -3,7 +3,7 @@
 # delivery per club. Not applied to club A itself (it is the club others are compared with) nor to the
 # same head adjusted. Guesses, set small, except how high an iron's sweet spot sits (A-116).
 
-speed_log: {unit: "1", source_id: own-judgment, confidence: guess, values: {driver: 0.005, iron: 0.005}}
+speed_log: {unit: "1", source_id: randa-r19-driver-distance, confidence: guess, note: "Driver doubled on 2026-12-28: the source says heads differ in drag by up to close to 3 mph of club speed (flat crowns against rounded, p. 14), and club drag is not modelled otherwise. The iron value is ours.", values: {driver: 0.01, iron: 0.005}}
 face: {unit: deg, source_id: own-judgment, confidence: guess, values: {driver: 0.5, iron: 0.4}}
 loft: {unit: deg, source_id: own-judgment, confidence: guess, values: {driver: 0.4, iron: 0.4}}
 strike_toe: {unit: mm, source_id: own-judgment, confidence: guess, values: {driver: 1.5, iron: 1.0}}
