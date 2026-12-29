@@ -35,6 +35,8 @@ from scipy import stats
 
 from golfpfn.averages import Patterns, Settings, rebuild
 from golfpfn.config import CONFIG_DIR, load_fixed
+from golfpfn.coverage import ARTIFACT as COVERAGE
+from golfpfn.coverage import Coverage
 from golfpfn.ingest.schema import ClubRecord, Session, Shot, resolve_clubs
 from golfpfn.models.pfn.train import Trained
 from golfpfn.rng import make_generator
@@ -409,6 +411,7 @@ def _ask(
     """`averaged`: whether the calibration to be used is the one for sessions with averages."""
     if not candidates:
         raise ValueError("no candidates")
+    session = session.placed()  # before any shot is left out or moved
     slot = session.clubs[current].slot
     averages = {k: a for k, a in session.averages.items() if session.clubs[k].slot == slot}
     session = session.model_copy(update={"averages": averages})
@@ -497,6 +500,12 @@ def _ask(
             warnings.append(f"{name}: {n} of {len(HIDEABLE)} spec changes are unknown")
         if d > FAR:
             warnings.append(f"{name} is further from {current} than the clubs it trained on")
+    # Networks trained on simulator v2 come with a measured description of their training sessions.
+    if model.model.cfg.layout >= 3 and COVERAGE.exists():
+        warnings += Coverage.load(COVERAGE).check(context, mask, query)
+    others = sorted({session.clubs[s.club].slot for s in session.shots} - {slot})
+    if others:
+        warnings.append(f"shots with {', '.join(others)} were left out: one kind of club at a time")
     return _Asked(x[0], predicted[0], x_gap[0], gap[0], far[0].tolist(), same, hits, n_current,
                   bool(top.any()), warnings, tuple(averages))  # fmt: skip
 

@@ -25,7 +25,7 @@ from golfpfn.recommend import (
 from golfpfn.rng import make_generator
 from golfpfn.runs import file_hash
 from golfpfn.sim.club import load_catalogue
-from golfpfn.tasks.encoding import unchanged
+from golfpfn.tasks.encoding import HIDEABLE, unchanged
 from golfpfn.tasks.generator import Perturbation
 from golfpfn.tasks.schema import TARGETS
 from golfpfn.units import DEG, YARD
@@ -175,7 +175,8 @@ def test_a_candidate_nobody_can_compare_is_flagged(model, catalogue):
     s = session("aaaaaaaaaaa")
     longer = {"longer": ClubRecord(slot="8i", length=0.95)}
     a = advise(s, "a", longer, model, CALIBRATION, catalogue)
-    assert any("8 of 8 spec changes are unknown" in w for w in a.warnings)
+    n = len(HIDEABLE)  # every spec, the release year among them
+    assert any(f"{n} of {n} spec changes are unknown" in w for w in a.warnings)
     assert a.options[0].chance != 0.0  # it is another club, not the same one
 
 

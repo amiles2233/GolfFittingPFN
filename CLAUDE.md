@@ -52,6 +52,9 @@ rigorous about assumptions.
 - `docs/design.md`: locked decisions, modelling assumptions, tier definitions, phase plan.
 - `docs/assumptions.md`, `docs/sources.md`: the assumption ledger and bibliography.
 - `docs/monitors.md`: what real launch monitors report, and how their exports write it.
+- `docs/simulator_research.md`, `docs/simulator_evidence.md`, `docs/simulator_ranking.md`,
+  `docs/simulator_v2_design.md`, `docs/simulator_v2_results.md`: simulator v2, from the brief to the
+  results. `docs/overnight_log.md` is the log of the run that built it.
 - `configs/`: priors, physics, monitors, utility, model, experiments.
 - `src/golfpfn/`: `sim/`, `utility/`, `tasks/`, `models/`, `eval/`, `ingest/`.
 
@@ -69,6 +72,15 @@ Phase 7 PFN predates all six. Phase 8 (any launch monitor, unknown specs, unexpl
 differences: "What the network is told" there) is trained on the corrected prior and passed every mark
 ("Phase 8 results" there), and is the default in `recommend.py`, its calibration and the real-data
 configs. See the phase table and "Known gaps" there too.
+Simulator v2 (2026-12-28, `docs/simulator_v2_design.md`): the impact model, the response to club
+changes, heads by release year and what changes within a session were rebuilt from sourced evidence, and
+`tier_f` is now that simulator; what it was is `tier_f_phase8`. Networks trained on it take a club's
+release year and each shot's place in the session (`models/pfn/layout2.py` keeps Phase 8's running).
+The Phase 8 network stays the default until the v2 network passes every mark in
+`configs/experiments/v2_marks.yaml`; see `docs/simulator_v2_results.md` for where that stands.
+`scripts/fit_coverage.py <training experiment> --write` measures what training sessions look like, for
+the check that warns of sessions outside them (`golfpfn.coverage`; needed after changing the training tier).
+`scripts/rank_assumptions.py` ranked the assumptions by effect before the rebuild.
 `scripts/calibrate_population.py --write`, `scripts/calibrate_physics.py --write`, then
 `scripts/calibrate_outcomes.py --write`, repeated until they settle, refit the calibrated
 constants; then `scripts/calibrate_estimates.py --write` for how devices estimate readings. After any change to `configs/physics/{aero,ball,environment,ground}.yaml`, rerun
@@ -78,7 +90,8 @@ experiment's tasks; `scripts/train_pfn.py` trains a PFN from an experiment's `tr
 (`--no-context` for the baseline, `--checkpoint-every` to keep checkpoints);
 `scripts/generate_tasks.py --shift <name>` writes evaluation sets under a prior shift from
 `configs/shifts/`; `scripts/phase1_gate.py` to `scripts/phase6_gate.py` print the gate tables (`phase5_gate.py --prefix phase7` for Phase 7;
-`phase8_gate.py` judges Phase 8 against `configs/experiments/phase8_marks.yaml`)
+`phase8_gate.py` judges Phase 8 against `configs/experiments/phase8_marks.yaml`, and with
+`--marks configs/experiments/v2_marks.yaml` the simulator v2 network against its own)
 (Phase 5 writes one report per evaluation set to `runs/phase5_gate/`). `scripts/session_size.py` runs the session-size study
 (the exact Tier S posterior on each session design; about 6 h with 3 workers; see "Session size" in
 `docs/design.md`). `scripts/real_same_club.py` checks the PFN on the real practice sessions in
