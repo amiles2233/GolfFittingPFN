@@ -51,28 +51,31 @@ values fitted to anything. They were not compared with the videos.
 ## The network
 
 Training: `runs/v2_tier_f_train`, 100,000 steps from commit `f3a33b0`, started 2026-12-29 00:04. Evaluation sets were generated
-by the same commit. (The two tables below were made on the sets of an hour earlier, whose sessions held at least 10 shots; the
-final sets hold as few as 3. The Phase 8 table is redone on the final sets further down.)
+by the same commit. (The rehearsal below was judged on the sets of an hour earlier, whose sessions held at least 10 shots; the
+final sets hold as few as 3.)
 
 ### The Phase 8 network on the new tests (the "old" column)
 
 It reads the new sessions through `models/pfn/layout2.py`, which drops what it was never told (release year, shot order), with its
-own calibrations. `runs/v2_gate-phase8_tier_f_train/`.
+own calibrations. Final sets; `runs/v2_gate-phase8_tier_f_train/table.txt`. 59 of 60 judged marks.
 
 | Check | Phase 8 network | Mark |
 |---|---|---|
-| New prior: 80% interval holds, carry / lateral / strokes | 0.79 / 0.80 / 0.80 | 0.78 to 0.82 |
+| New prior: 80% interval holds, carry / lateral / strokes | 0.78 / 0.80 / 0.80 | 0.78 to 0.82 |
+| Unseen readings | 0.78 / 0.80 / 0.80 | 0.76 to 0.84 |
 | Phase 8's kind of session | 0.81 / 0.81 / 0.80 | 0.78 to 0.82 |
-| Old against new | 0.79 / 0.81 / 0.80 | 0.76 to 0.84 |
+| Old against new | 0.78 / 0.80 / 0.80 | 0.76 to 0.84 |
 | Cold start | 0.77 / 0.79 / 0.79 | 0.76 to 0.84 |
-| Share of the best gain: new prior / unseen readings / Phase 8's kind / old against new / cold start | 48% / 42% / 38% / 55% / 46% | reported |
-| Cold start: predicted minus true carry gap | +0.4 yd (the session's own averages: +1.8) | -1.5 to 1.5 |
-| Advice at 65% or more, said and helped: all / same head / another head | 78 and 76% / 75 and 77% / **80 and 74%** | within 5 points |
-| Old against new: true carry gap inside its calibrated 80% range | **61%** (range +/-5.8 yd; the gaps' sd is 17.0) | 0.74 to 0.86 |
+| Share of the best gain: new prior / unseen readings / Phase 8's kind / old against new / cold start | 48% / 41% / 38% / 55% / 48% | reported |
+| Cold start: predicted minus true carry gap | +0.6 yd (the session's own averages: +2.0) | -1.5 to 1.5 |
+| Advice at 65% or more, said and helped: all / same head / another head | 78 and 79% / 76 and 78% / 80 and 79% | within 5 points |
+| Old against new: true carry gap inside its calibrated 80% range | **59%** (range +/-5.8 yd; the gaps' sd is 16.9) | 0.74 to 0.86 |
 
 So a shot's 80% interval holds for the old network even on old-against-new sessions, because most of a shot's spread is the golfer's
-own scatter. What it gets wrong is the gap between two heads of different years, and how sure it is about another head. Those two
-are what the new network has to fix; the per-shot intervals were never going to tell the networks apart.
+own scatter, and its advice is still calibrated. What it gets wrong is the size of the gap between two heads of different years:
+its ranges are a third as wide as they need to be. That is the one simulated mark that tells the networks apart; the per-shot
+intervals were never going to. (An hour earlier, on sets whose sessions held at least 10 shots, the same network also missed the
+advice mark for another head, saying 80% where 74% were helped.)
 
 ### The rehearsal (4,000 steps, 4% of the training)
 
