@@ -9,7 +9,8 @@ v2_carry_gap.yaml, each with --write. Then:
 uv run python scripts/v2_gate.py
 uv run python scripts/v2_gate.py --model v2_rehearsal/best.pt    # a rehearsal
 
-Prints and writes runs/v2_gate/report.md, with one full report per set beside it.
+Prints and writes runs/v2_gate/report.md, with one full report per set beside it (for another
+network, runs/v2_gate-<its run>/).
 """
 
 import argparse
@@ -79,7 +80,7 @@ def main() -> None:
     model = Trained.load(checkpoint, device)
     baseline_path = RUNS / st["baseline"]
     baseline = Trained.load(baseline_path, device) if baseline_path.exists() else None
-    out = RUNS / ("v2_gate" if args.model is None else "v2_gate-rehearsal")
+    out = RUNS / ("v2_gate" if args.model is None else f"v2_gate-{checkpoint.parent.name}")
     rows: list[tuple[str, str, str, bool | None]] = []
 
     def band(name: str, value: float, limits: list[float]) -> None:
