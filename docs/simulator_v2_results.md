@@ -134,7 +134,7 @@ carry gap is from the true one, root mean square.
 
 On the old-against-new set the same error is 12.7 yd for the Phase 8 network and 10.9 for v2. On Phase 8's kind of session the
 two are level (4.4 and 4.3 yd). Nothing got worse on any simulated set. Being told the year helps most where the years are far apart,
-and about a third of the gap between old and new heads is still unexplained even then: models of one year differ, and so do golfers.
+and even then its prediction is off by 10.7 yd where the gaps' sd is 18.1: models of one year differ, and so do golfers.
 
 (Regret against the no-context baseline: filled in below when the baseline has trained.)
 

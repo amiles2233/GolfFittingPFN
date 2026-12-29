@@ -133,6 +133,14 @@ Newest entry last. Times are local (EST).
 
 - **05:57** Training at step 91,000 of 100,000, validation loss 3.104. About 35 minutes left.
 
+- **06:28** **Training done**: 100,000 steps in 6.2 h, validation loss 3.104 (`runs/v2_tier_f_train`). The
+  pipeline started the no-context baseline at 06:29.
+- **06:31** Calibrations fitted and the gate run early, without the baseline (`runs/logs/v2_gate_early.log`):
+  59 of 60 judged marks. The miss: advice for the same head adjusted says 74.9% and 80.2% are helped (mark:
+  within 5 points). Against the Phase 8 network on the same sets: share of the best gain 55% against 48% on the
+  new prior and 64% against 55% on old against new; level on Phase 8's kind of session (38% each); old-against-new
+  carry gaps inside the calibrated range 80% of the time against 59%. `docs/simulator_v2_results.md` has the table.
+
 ## Failed marks so far
 
 - **Simulator mark `moi_mean_loss_difference` FAILS as written.** The mark: mean carry lost to a tour strike
@@ -143,13 +151,16 @@ Newest entry last. Times are local (EST).
   rightly: a mark must not change after a result is seen. The mark and its test stand as committed, the test is
   recorded as an expected failure with the reason, and my reading is a separate, labelled check
   (`tests/physics/test_v2_impact.py`).
+- **An existing holdout test now fails:** women's category 3 driver lateral spread, 41% wide against a 40% band
+  (it was 33%). Recorded as an expected failure with the reason (`tests/sim/test_simulator.py`).
+- **Network mark `advice_calibration` FAILS for the same head adjusted:** said 74.9%, helped 80.2%; the mark is
+  within 5 points. Under-confident, not over. All advice together and advice for another head pass.
 
 ## Running
 
-- **Full Tier F training**, started 00:04 (third start; see the timeline), `runs/v2_tier_f_train` (log `runs/logs/v2_tier_f_train.log`; a line
-  every 1,000 steps; `best.pt`, `last.pt` and `stepNNNNNN.pt` appear in the run folder). Expected 06:00 to 07:00.
-- Evaluation sets regenerating (`runs/logs/v2_sets.log` ends with SETSDONE), then the coverage ranges.
-- `scripts/v2_after_training.sh` starts when the sets are done and waits for the training to end (see 23:53).
+- `scripts/v2_after_training.sh` (progress in `runs/logs/v2_after.log`): the no-context baseline since 06:29
+  (about 40 min), then the calibrations again, the gate (`runs/logs/v2_gate.log`, GATEDONE in the progress log),
+  then Tier S training and its baseline (about 1.5 h more; ALLDONE at the end).
 
 ## What is left, in order
 
