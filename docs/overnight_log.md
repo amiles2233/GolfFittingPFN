@@ -54,6 +54,17 @@ Newest entry last. Times are local (EST).
 - **22:20** *Tried and dropped:* a loss of restitution away from the face centre. It fitted at 0.035 by 20 mm
   but doubled the off-centre losses R19's finite-element table gives, so it is out (A-124).
 
+- **22:45** All tests: 620 pass, 2 recorded as expected failures (both under "Failed marks so far"). Build
+  committed in six commits (`4adf430` to `9c7de6c`), then the gate and calibration changes (`0282d41`).
+- **22:48** Rehearsal started: 4,000 steps of Tier F training as `runs/v2_rehearsal` (log
+  `runs/logs/v2_rehearsal.log`). Its prior sample and validation set took 508 s.
+- **22:51** Evaluation sets generating in the background, four workers (log `runs/logs/v2_sets.log`), in this
+  order: v2_tier_f, v2_tier_f_phase8, v2_tier_f_heldout, v2_generations, v2_cold_start, v2_advice_fresh,
+  v2_advice_fit, v2_tier_s, then v2_tier_f under the adaptation_wide shift. Still to generate afterwards:
+  v2_club_tests_check and its adaptation_wide shift.
+- **23:00** Rules for scoring the videos written into `docs/simulator_v2_results.md` and committed, and the
+  scoring scripts prepared but not run (`data/public/youtube/generations_v2.py`, `check_ranges_v2.py`).
+
 ## Failed marks so far
 
 - **Simulator mark `moi_mean_loss_difference` FAILS as written.** The mark: mean carry lost to a tour strike
@@ -67,7 +78,23 @@ Newest entry last. Times are local (EST).
 
 ## Running
 
-- Nothing in the background at 22:40 except the test suite.
+- Rehearsal training `runs/v2_rehearsal` (4,000 steps), started 22:48.
+- Evaluation set generation, started 22:51 (`runs/logs/v2_sets.log`; it prints SETSDONE at the end).
+
+## What is left, in order
+
+1. Read the rehearsal: `uv run python scripts/v2_gate.py --model v2_rehearsal/best.pt`. Fix what it exposes.
+2. Full training: `caffeinate -i uv run python scripts/train_pfn.py configs/experiments/v2_tier_f_train.yaml
+   --checkpoint-every 10000 > runs/logs/v2_tier_f_train.log 2>&1 &` (about 5.5 h).
+3. Then the no-context baseline (`--no-context --steps 10000`, as Phase 8 did), and Tier S
+   (`configs/experiments/v2_tier_s_train.yaml`) with its baseline.
+4. `scripts/fit_coverage.py configs/experiments/v2_tier_f_train.yaml --write`.
+5. Calibrate: `fit_advice.py configs/experiments/v2_advice.yaml --write`, `fit_gaps.py
+   configs/experiments/v2_carry_gap.yaml --write`, `fit_club_tests.py configs/experiments/v2_club_tests.yaml
+   --write` (these write under `artifacts/v2_tier_f_train/`).
+6. `uv run python scripts/v2_gate.py`, then fill in `docs/simulator_v2_results.md`.
+7. Videos, once: `data/public/youtube/generations_v2.py` and `check_ranges_v2.py`. Then the same-club checks.
+8. Keep Phase 8 as the default unless every network and real mark passes.
 
 ## Decisions made for the owner
 
