@@ -132,6 +132,18 @@ def main() -> None:
             rows.append((f"new prior: share of best gain, {new:.0%} against {old:.0%} for "
                          "Phase 8's", f"{low:+.3f} to {high:+.3f}", "reported", None))  # fmt: skip
 
+    if "also_compare" in st:  # reported beside the others, never judged
+        other = Trained.load(RUNS / st["also_compare"], device)
+        label = Path(st["also_compare"]).parent.name
+        for name in marks["coverage"]:
+            if name not in data:
+                continue
+            (new, old), (low, high) = captured(
+                model, other, data[name], st["resamples"], st["seed"]
+            )
+            rows.append((f"{name}: share of best gain, {new:.0%} against {old:.0%} for `{label}`",
+                         f"{low:+.3f} to {high:+.3f}", "reported", None))  # fmt: skip
+
     if "cold start" in data:
         g = gaps(model, data["cold start"])
         use = g["hit"] & g["changed"]

@@ -267,3 +267,19 @@ Missed marks: four (see "Failed marks so far"). **The Phase 8 network is still t
   mass), Plugged In Golf and its fitter (the shots behind the tables used in the held-out check).
 - The iron question (section 9): options in `docs/simulator_evidence.md`. It is why an iron 32 yd longer still
   gets 73% odds of being worse.
+
+## The corrected simulator (v3), 2026-12-29
+
+- **08:40** The owner's documents filed; pass marks committed first (`2eea3b7`, `configs/experiments/v3_marks.yaml`).
+- **09:28** Corrected simulator committed (`7f6d58a`): `docs/simulator_v3_results.md`. Three failures on record.
+- **09:30** Evaluation sets generating (`runs/logs/v3_generate.log`); rehearsal queued behind them
+  (`runs/logs/v3_rehearsal.log`).
+- **Tonight, 22:00** `scripts/v3_tonight.sh`: training, baselines, calibrations including those for averages, and the gate.
+  Log: `runs/logs/v3_after.log`. The videos come last, by hand, once.
+
+Decisions made for the owner:
+
+1. The driver's spin-axis spread fails its mark and was not tuned: the study's own numbers disagree with each other.
+2. The sweet spot is 2.5 mm *above* the face centre. The message that said 3 mm below compared the wrong quantity.
+3. The network trains tonight, as asked, not during the day, so the machine stays free.
+4. Typical spreads and covered ranges are now kept per network, so the Phase 8 and v2 files are untouched.
