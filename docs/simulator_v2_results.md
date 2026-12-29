@@ -132,8 +132,8 @@ golfer's modern and 2000s drivers); nothing was changed because of them.
    carry gaps are 14 to 17 yd above the observed ones for the 1990s and 1980s drivers (z -1.4 and -1.0), and for the 1990s driver
    the observed club speed gain is nil where +1.5% is predicted. The test drivers' years within their decade, lengths and shafts are
    not known, so this is weak; it is the direction to watch.
-5. The spread between golfers is about as predicted throughout, which supports the block offsets (A-132): without them the predicted
-   sd of a club-speed change would be about half.
+5. *The golfers differ no more than predicted:* the sd of a club-speed change is 1.0 to 2.5% observed against 1.9 to 2.7% predicted,
+   so the widened priors are not too narrow here. Panels this small cannot say whether they are too wide.
 
 ## Real data, scored once, last
 
