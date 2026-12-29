@@ -1,0 +1,10 @@
+# Tier F as Phase 8 had it: any launch monitor, some specs unknown, and clubs that differ in ways no spec
+# explains, but one generation of heads, nothing changing within a session, and no shot order. On the
+# simulator's present physics. To compare networks.
+name: F_phase8
+flight: emulator   # emulator inside its domain, the ODE outside it
+mishits: true
+readings: devices  # weights in configs/monitors/profiles.yaml
+specs: partial
+club_effects: true
+population: full

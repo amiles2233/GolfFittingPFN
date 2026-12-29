@@ -1,6 +1,6 @@
 """Rank assumptions by how far they move true carry gaps and the best club.
 
-    uv run python scripts/rank_assumptions.py                 # print, and write runs/ranking/report.md
+    uv run python scripts/rank_assumptions.py                 # print; writes runs/ranking/report.md
     uv run python scripts/rank_assumptions.py --golfers 500   # quicker
 
 Each assumption in configs/experiments/ranking.yaml is moved from the low end of its evidence-based
@@ -16,9 +16,8 @@ An assumption is applied in one of a few ways (`how`):
 - adaptation: the population mean of a per-golfer response coefficient (every golfer shifts);
 - adaptation_sd: the spread of that coefficient between golfers, as a multiple of today's;
 - candidate: a property of the candidates' head or shaft that club A does not share, as a change
-  from club A's (another head, another generation);
-- cor_candidate: the same for normal restitution, which is not a club field yet;
-- cor_speed: restitution falling with impact speed, for every club, per mph;
+  from club A's (another head, another generation). A driver's bulge follows its inertia, as a
+  designer would match it;
 - impact: a constant of configs/physics/impact.yaml, for every club;
 - effect_sd: what no spec explains about another head (configs/prior/club_effects.yaml), as a
   multiple of today's sd;
@@ -28,6 +27,9 @@ An assumption is applied in one of a few ways (`how`):
   says how wrong a gap read off the session would be.
 
 Nothing here is fitted to anything; it only measures sensitivity. It reads no test data.
+
+It was run on the simulator before the changes it ranked (docs/simulator_ranking.md). Assumptions
+whose parameter has since been replaced are skipped.
 """
 
 import argparse
@@ -46,7 +48,7 @@ from golfpfn.sim.golfer import SHOT_CHANNELS, Golfers
 from golfpfn.sim.impact import impact
 from golfpfn.sim.pipeline import _per_shot
 from golfpfn.tasks.generator import Experiment, Generator, Tier
-from golfpfn.units import MPH, YARD, to_si
+from golfpfn.units import YARD, to_si
 
 CONFIG = CONFIG_DIR / "experiments" / "ranking.yaml"
 
@@ -73,7 +75,6 @@ def outcomes(
     sim = gen.sim
     reference = sim.catalogue[slot]
     params = sim.impact_params
-    kind = "driver" if slot == "driver" else "iron"
     how, target, value = (setting.how, setting.target, setting.value) if setting else ("", "", 0.0)
 
     if how == "adaptation":
@@ -99,7 +100,11 @@ def outcomes(
         candidate = j > 0
         p = params
         if candidate and how == "candidate":
-            club = club.with_(**{target: getattr(club, target) + value})
+            before = getattr(club, target)
+            club = club.with_(**{target: before + value})
+            if target == "moi_vertical":
+                bulge = club.face_curvature_h * before / (before + value)
+                club = club.with_(face_curvature_h=bulge)
         if candidate and how == "effect_sd":
             name = f"effect_{target}"
             club = club.with_(**{name: getattr(club, name) * value})
@@ -107,12 +112,6 @@ def outcomes(
         d = deliver(golfers, club, reference, sim.catalogue["7i"], shots, g)
         if candidate and how == "session_speed":
             d = replace(d, club_speed=d.club_speed * torch.exp(torch.tensor(value)))
-        cor = f"cor_{kind}"
-        if candidate and how == "cor_candidate":
-            p = replace(p, **{cor: getattr(p, cor) + value})
-        if how == "cor_speed":
-            v_ref = d.club_speed.mean()
-            p = replace(p, **{cor: getattr(p, cor) + value * (d.club_speed - v_ref) / MPH})
         f = sim.fly(impact(d, _per_shot(club, golfers.n), p))
         out.append(torch.stack([f.carry, f.total, f.total_lateral], -1))
     shot = torch.stack(out, 1)  # (m, c, shots, 3)
@@ -156,6 +155,12 @@ def main() -> None:
         golfers, clubs = session(gen, slot, args.golfers, args.seed)
         for name, a in raw["assumptions"].items():
             if slot not in a.get("slots", raw["slots"]):
+                continue
+            gone = a["how"].startswith("adaptation") and (
+                a["target"] not in gen.sim.population.adaptation
+            )
+            if gone or (a["how"] == "candidate" and not hasattr(clubs[0], a["target"])):
+                print(f"{name}: {a['target']} is no longer a parameter; skipped")
                 continue
             unit = to_si(a["unit"])
             ends = [
