@@ -86,7 +86,57 @@ calibrated range 81% (range +/-8.6 yd). Advice for another head: said 78%, helpe
 
 ### The trained network
 
-(Filled in when training ends.)
+`runs/v2_tier_f_train/best.pt`: 100,000 steps in 6.2 h, ended 2026-12-29 06:28, validation loss 3.104. Calibrations in
+`artifacts/v2_tier_f_train/`. Gate: `runs/v2_gate/report.md`.
+
+**Failed**
+
+- **Advice calibration, the same head adjusted: said 74.9%, helped 80.2%.** The mark is within 5 points; it is 5.3 off, on the
+  cautious side (526 pieces of advice). All advice together is 77.2% said and 81.0% helped, and another head 79.6% and 81.7%, both
+  inside. The Phase 8 network passes this mark on the same golfers (76% and 78%). The mark stands as failed.
+
+**Passed, old network beside new, same sets**
+
+| Check | Phase 8 network | v2 network | Mark |
+|---|---|---|---|
+| New prior: 80% interval holds, carry / lateral / strokes | 0.78 / 0.80 / 0.80 | 0.80 / 0.81 / 0.80 | 0.78 to 0.82 |
+| Unseen readings | 0.78 / 0.80 / 0.80 | 0.80 / 0.80 / 0.80 | 0.76 to 0.84 |
+| Phase 8's kind of session | 0.81 / 0.81 / 0.80 | 0.82 / 0.81 / 0.80 | 0.78 to 0.82 |
+| Old against new | 0.78 / 0.80 / 0.80 | 0.80 / 0.81 / 0.80 | 0.76 to 0.84 |
+| Cold start | 0.77 / 0.79 / 0.79 | 0.79 / 0.80 / 0.79 | 0.76 to 0.84 |
+| By device, every device and outcome | inside | inside | 0.75 to 0.85; 0.73 to 0.87 unseen |
+| Choice on Phase 8's kind of session, new minus Phase 8 | | 38% against 38%; -0.024 to +0.031 | lower end above -0.03 |
+| Cold start: predicted minus true carry gap | +0.6 yd | +0.2 yd (the session's own averages: +2.0) | -1.5 to 1.5 |
+| Advice at 65% or more, all | 78 and 79% | 77 and 81% | within 5 points |
+| Advice, another head | 80 and 79% | 80 and 82% | within 5 points |
+| Old against new: true carry gap inside the calibrated 80% range | **59%, fails** (range +/-5.8 yd) | 80% (range +/-7.5 yd) | 0.74 to 0.86 |
+
+**Reported, not marked: share of the best possible gain from picking the highest prediction**
+
+| Set | Phase 8 network | v2 network |
+|---|---|---|
+| New prior | 48% | 55% (difference +4 to +10 points, 95% interval) |
+| Unseen readings | 41% | 49% |
+| Old against new | 55% | 64% |
+| Cold start | 48% | 52% |
+| Phase 8's kind of session | 38% | 38% |
+
+**By kind of comparison** (`scripts/v2_breakdown.py`, the networks' own predictions, new prior, 4,096 golfers): how far the predicted
+carry gap is from the true one, root mean square.
+
+| Candidate | True gap, sd | Phase 8 network | v2 network |
+|---|---|---|---|
+| The same head, adjusted | 7.0 yd | 5.1 | 4.8 |
+| Another head, years within 5 | 11.2 | 8.7 | 8.1 |
+| Another head, 6 to 15 years apart | 11.3 | 8.5 | 7.8 |
+| Another head, over 15 years apart | 18.1 | 13.7 | 10.7 |
+| Another head, years unknown | 13.1 | 9.4 | 8.5 |
+
+On the old-against-new set the same error is 12.7 yd for the Phase 8 network and 10.9 for v2. On Phase 8's kind of session the
+two are level (4.4 and 4.3 yd). Nothing got worse on any simulated set. Being told the year helps most where the years are far apart,
+and about a third of the gap between old and new heads is still unexplained even then: models of one year differ, and so do golfers.
+
+(Regret against the no-context baseline: filled in below when the baseline has trained.)
 
 ## A new held-out check of the simulator: one magazine's per-golfer club tests
 
