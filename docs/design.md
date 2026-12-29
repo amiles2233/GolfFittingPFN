@@ -988,10 +988,83 @@ each averaged over 16 shots, and are what its choice is judged on. 8,192 fresh g
 6. *Cost.* 161,892 tokens a model for 49,152 rows (647,568 in all), 40 to 48 s each. One golfer with four clubs is
    quoted at 93,008 tokens a model, nearly all of it for the table.
 
+**Simple hierarchical Bayesian models** (`models/bayes/hierarchical.py`, `scripts/hierarchical.py`; run 2026-12-28, each
+entry in the marks file written before its model). What one would build without a simulator or a network: each golfer has
+an average and a scatter for every quantity, a linear response to each spec change, both partly pooled toward the
+typical golfer, and a quirk for each club its specs do not explain. Drivers and irons are apart. The population is fitted
+by marginal likelihood on CatBoost's 1M sessions, so it learns from the simulator's labels as the others do; a golfer's
+posterior is then a formula, and its predicted shots are scored on the template holes. It is not the Phase 3 reference,
+which knows the simulator's equations. *Two readings:* carry and lateral. *All readings:* every channel, jointly, so ball
+speed informs a missing carry; added after the first was scored, because the other models see them all. Both use 1M
+sessions; *6.4M sessions* is the second again on as many as the network trained on. *Types of golfer* repairs what item 8
+found and is the version to quote. Rows without a count are 1M.
+
+| | Share of best gain | Minus network (95%) | CRPS carry / lateral / SG | 80% interval holds |
+|---|---|---|---|---|
+| All readings, new prior | 33.6% | -6.0 (-8.8 to -3.2) | 10.57 / 7.79 / 0.233 | 83 / 79 / 81% |
+| All readings, 6.4M sessions, new prior | 32.8% | -6.8 (-9.7 to -4.1) | 10.57 / 7.78 / 0.233 | 83 / 79 / 81% |
+| Types of golfer, 6.4M sessions, new prior | 34.4% | -5.2 (-7.7 to -2.7) | 10.30 / 7.75 / 0.232 | 83 / 80 / 81% |
+| Types of golfer, 6.4M sessions, unseen monitors | 29.6% | -4.5 (-8.9 to -0.5) | 10.67 / 8.58 / 0.235 | 81 / 79 / 81% |
+| Types of golfer, 6.4M sessions, Phase 7's sessions | 49.1% | -1.9 (-5.3 to +1.4) | 9.69 / 7.14 / 0.227 | 83 / 81 / 81% |
+| All readings, unseen monitors | 26.7% | -7.4 (-11.9 to -3.5) | 10.90 / 8.60 / 0.235 | 82 / 79 / 81% |
+| All readings, Phase 7's sessions | 42.8% | -8.2 (-12.2 to -4.5) | 9.82 / 7.16 / 0.228 | 85 / 81 / 81% |
+| Two readings, new prior | 28.7% | -10.9 (-13.5 to -8.4) | 13.21 / 8.14 / 0.243 | 83 / 81 / 81% |
+| Two readings, unseen monitors | 24.8% | -9.3 (-13.8 to -5.3) | 12.17 / 8.71 / 0.241 | 82 / 80 / 81% |
+| Two readings, Phase 7's sessions | 37.7% | -13.3 (-17.3 to -9.6) | 9.85 / 7.21 / 0.231 | 86 / 83 / 82% |
+
+1. *The network is ahead of both,* on choice everywhere and on every outcome but lateral on Phase 7's sessions (a tie).
+   Both beat specs alone on the new prior (all readings: +11.0, +8.1 to +14.0). With all readings the model is unresolved
+   against CatBoost on the same 1M sessions (-2.3, -4.9 to +0.4) and just behind TabPFN-4 (-2.8, -5.5 to 0.0).
+2. *The other readings are worth 4.9 points* (+2.7 to +7.1) on the new prior, and most of the carry error: 11.2 yd in the
+   fifth of sessions with no carry reading, against 23.7 with two readings. On unseen monitors the choice gain is
+   unresolved (+1.9, -0.5 to +4.5).
+3. *Its intervals mostly hold.* On ball speed and carry alone, where CatBoost's hold 53% of laterals, they hold 82%. The
+   weakest large mix is 73% of laterals (939 golfers with six readings). Carry is a little too wide on the new prior.
+4. *The gap is in irons* (34% against 41%); with drivers it is 33% against 34%. Looked at after scoring, so a lead, not a
+   finding.
+5. *Fit.* Tuning golfers: 31.6% with all readings, 29.8% with two; shots shaped like the simulated ones and normal shots
+   choose equally well with all readings, and shaped ones predict SG better. A first fit with all readings had not
+   settled; refitting in a basis where golfers' levels are uncorrelated lowered the training loss by 0.3 to 0.5 nats
+   a session and left the tuning CRPS where it was (within 0.01 yd), so more steps are unlikely to change these results. A
+   fit takes 11 minutes, or 5 with two readings. A reading that barely moves from shot to shot is one the device fills
+   in, and is ignored. Tests cover recovery of a known population and honest intervals under it.
+6. *Random draws* of the predicted shots move a share by up to a point on 4,096 golfers.
+7. *More sessions do not help.* The all-readings model on 6.4M sessions, with steps in proportion (25,600; 70 minutes),
+   against itself on 1M: -0.8 points (-2.1 to +0.4) on the new prior, 0.0 (-1.6 to +1.5) on unseen monitors and -2.8
+   (-5.0 to -0.9) on Phase 7's sessions, with every CRPS within 0.1%. It fits the tuning golfers better by 0.04 to 0.05
+   nats a session, so it learned the population slightly better and gained nothing by it: its assumptions are the limit,
+   not data. Why Phase 7's sessions got worse was not looked into. On equal data CatBoost is ahead (+5.2, +2.5 to +7.8).
+   Sessions and steps grew together, so their effects are not separated.
+8. *Where it misses* (looked at after scoring, on training-run sessions and the tuning golfers; nothing was refitted).
+   Straight-line spec effects are not the cost: neither curved terms nor CatBoost explains over 1% of the error in a
+   candidate's average carry or lateral relative to club A, on sessions the fit never saw. Nor is averaging the swings:
+   adding each club's median, skew and extremes explains at most about 2 points more of any error checked. What is left:
+   CatBoost explains about 20% of the error in a golfer's own average carry, and 9% (driver) to 19% (irons) of it in
+   lateral, from the same averages; errors in the averages have heavy tails (kurtosis 6 to 9, against 3); and iron gains
+   are overstated (truth on prediction has slope 0.47, 0.24 to 0.67 by club; network 0.97), while driver gains are not
+   (0.96).
+9. *Why iron gains were overstated.* One fat shot lowers a club's average carry and raises its scatter at once. Splitting
+   each club's shots in half puts the correlation of those two sampling errors at -0.64 for iron carry (-0.39 for
+   drivers, 0 for lateral); the model took it as zero, as it is for normal shots, and read the pair as a quirk of the
+   club. Freeing the scatter's own noise did nothing; giving the model that correlation took the slope from 0.47 to 0.90
+   and the tuning share from 31.6% to 35.0% (+3.4, -0.1 to +6.8).
+10. *Types of golfer* adds a mixture of two such models, fitted after the one they are split from. Two types gave 36.8% on
+   the tuning golfers and four 35.0%, both with lower CRPS than one; these differences are within chance (+1.8, -1.0 to
+   +4.8 for two against one). It fits in 34 minutes and draws 512 sessions a step for 8,000 steps, so it does not see
+   every session.
+11. *Scored once,* it is better than hierarchical_all on Phase 7's sessions (+6.3, +2.3 to +10.2) and on every outcome's
+   CRPS, but its gain on the new prior, which decides, could be chance (+0.8, -1.7 to +3.3; +2.9, -0.2 to +5.8 on unseen
+   monitors). On the new prior it is behind CatBoost on the same 6.4M sessions (-3.5, -5.8 to -1.2) and unresolved against
+   TabPFN-4 (-2.0, -4.5 to +0.4). Drivers 33%, irons 35%. On ball speed and carry alone it holds 82% of laterals, and 74%
+   on its weakest large mix. By the marks file, no further version follows.
+12. *Not tested:* types whose weights depend on the clubs, and golfers with their own rate of mishits.
+
 **Decision.** Keep the network. It chooses a little better than TabPFN-4 on 100,000 rows, its lead over CatBoost on
 equal data could be chance, and it answers locally from the golfer's session
 alone; TabPFN-4 needs its 100,000-row table, an account and a hosted model with every request. Calibration on unlisted
-monitors is a reason to prefer it to CatBoost, not to TabPFN-4. Three quite different learners within 4 points say most
+monitors is a reason to prefer it to CatBoost, not to TabPFN-4. A simple hierarchical model
+on every reading is 5 points behind at its best, so it does not replace the network. Three quite different
+learners within 4 points say most
 of the value is in the simulator and the summaries, not the transformer. Compare any new network with both.
 
 ## Averages in place of shots (after Phase 8)

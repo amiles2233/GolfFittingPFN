@@ -440,6 +440,22 @@ def score(args) -> None:
                 from_sg = gains("level", p.mean(-1), n)
                 chosen["TabPFN-4, from its SG shots"] = picks("level", from_sg)
 
+        bayes = []
+        # scripts/hierarchical.py
+        for version in (
+            "hierarchical",
+            "hierarchical_all",
+            "hierarchical_all_6m",
+            "hierarchical_types",
+        ):
+            path = RUNS / version / f"{name.replace(' ', '_')}.npz"
+            if path.exists():
+                bayes.append(st[version]["label"])
+                with np.load(path) as p:
+                    chosen[bayes[-1]] = picks("gain", p["gain"][:, 1:])
+                    quantiles |= {(bayes[-1], t): torch.as_tensor(p[t]).flatten(0, 1)
+                                  for t in st["targets"]}  # fmt: skip
+
         gain = (b.true_sg - b.true_sg[:, :1]).double()
         rows, best = torch.arange(n), gain.max(1).values
         draws = torch.randint(n, (st["resamples"], n), generator=make_generator(st["seed"]))
@@ -456,7 +472,7 @@ def score(args) -> None:
             d, se = paired_difference(b.true_sg, pick, chosen["network"])
             hurt = float((got[pick > 0] < 0).double().mean())
             who = rule.split(",")[0]
-            judged = who in ("CatBoost", "TabPFN-4")
+            judged = who in ("CatBoost", "TabPFN-4") or rule in bayes
             verdict = judge(lo, hi, tie, (f"{who} ahead", "network ahead")) if judged else ""
             r["choice"][rule] = {"share": share, "difference": [lo, hi], "verdict": verdict,
                                  "regret_difference": [d, se], "hurt": hurt}  # fmt: skip
