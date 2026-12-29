@@ -103,6 +103,7 @@ git-ignored `data/` (see "Same-club check" in `docs/design.md`). `scripts/public
 flight and PFN against public data in `data/public/` (see "Public data" there). `scripts/fit_advice.py --write`
 refits the advice calibration (`artifacts/advice.json`; needed after changing the network);
 `scripts/recommend.py` gives advice on a real session, or on averages typed into a file ("Averages in place of shots" there; for short sessions see "Advice on few shots"; its five-step scale, and club tests with no `current` club, see "Advice as a scale"). `fit_advice.py` needs `scripts/generate_tasks.py configs/experiments/advice_fit.yaml` first; `scripts/replay.py` charts a typed session club by club ("Replaying a fitting club by club" there), with carry ranges from `scripts/fit_gaps.py configs/experiments/carry_gap.yaml --write` and `carry_gap_averages.yaml --write`, needed after changing the network, as is `scripts/fit_club_tests.py` with `configs/experiments/club_tests.yaml --write` and `club_tests_averages.yaml --write` for typed sessions without a `current` club ("Club tests, head to head" there);
+`scripts/check_best_club.py` then checks the chance of being the best of three clubs (it fits nothing);
 after changing the network also run `scripts/fit_advice.py configs/experiments/phase8_advice_averages.yaml --write`, and after changing the
 prior `scripts/fit_patterns.py configs/experiments/patterns.yaml --write` before it. `scripts/phase6_tabpfn.py`
 runs TabPFN locally (`uv run --group tabpfn`) or through Prior Labs' API

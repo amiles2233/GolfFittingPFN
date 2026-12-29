@@ -283,6 +283,9 @@ Missed marks: four (see "Failed marks so far"). **The Phase 8 network is still t
 - **Tonight, 22:00** `scripts/v3_tonight.sh`: training, baselines, calibrations including those for averages, and the gate.
   Log: `runs/logs/v3_after.log`. The videos come last, by hand, once.
 
+- **Midday** Asked for by the owner: each club's chance of being the best of three or more (`recommend.best_chances`,
+  A-140), checked on simulated walk-ins. Advice code only; nothing tonight's training reads was changed.
+
 Decisions made for the owner:
 
 1. The driver's spin-axis spread fails its mark and was not tuned: the study's own numbers disagree with each other.

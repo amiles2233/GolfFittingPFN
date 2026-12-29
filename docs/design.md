@@ -1248,6 +1248,28 @@ carry fell in the 80% range predicted before the second club was hit, and the fi
 the carry ranges, and little: about 30 to 50 golfers would settle it. The odds are still checked on simulated golfers only. See "Do the carry
 ranges hold on these golfers?" in `docs/video_screening.md`.
 
+**The best of three or more** (2026-12-29). With three or more clubs hit, `compare` also gives each one's chance of being the best: the most
+strokes gained on average, by however little. The network is not asked anything new. `best_chances` joins the calibrated head-to-heads: the
+spreads of all the differences between the clubs fix how their values vary together, and 100,000 seeded draws count how often each comes out on
+top. The joint shape, a Student t with one shared tail, is our choice (A-140). Clubs nobody hit are left out. So is the whole line when two of
+the clubs are the same one.
+
+`scripts/check_best_club.py` tests it on simulated golfers who hit three clubs, none of them their own. Nothing was fitted to them. Whole
+sessions, 5,800 golfers a row:
+
+| | Favorite: said / truly the best | Longest average carry: truly the best | Brier score (knowing nothing: 0.667) |
+|---|---|---|---|
+| Phase 8 network, shots | 53 / 54 | 38% | 0.572 |
+| Phase 8 network, averages | 51 / 52 | 38% | 0.586 |
+| Phase 8 network, adaptation twice as variable | 55 / 53 | 41% | 0.573 |
+| v2 network, shots, on its own prior | 57 / 59 | 36% | 0.529 |
+
+1. *The chances mean what they say* across the range, in each tenth to within about 3 points on shots. From averages, chances under 10% (6%
+   stated) come true 9 to 10% of the time. With adaptation twice as variable, chances of 70 to 80% are about 6 points too high.
+2. *The favorite is truly the best only about half the time.* Three clubs hit 3 to 10 times each rarely settle it, and the clubs are often
+   close: taking the favorite costs about 0.02 strokes a shot on average against the true best.
+3. *It judges strokes.* Irons earn nothing for distance, so the longest iron is the best no more often than chance.
+
 ## Future work
 
 **How much session does a fitting need: what is left.** "Session size" answers it for the exact

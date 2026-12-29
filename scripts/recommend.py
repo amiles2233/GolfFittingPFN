@@ -87,6 +87,10 @@ def text(a: Advice | Comparison) -> str:
     else:
         lines += ["No current club: every two clubs head to head", ""]
         lines += [f"  {k}: {swings(k, n)}" for k, n in a.shots.items()] + [""]
+        if a.best:
+            ranked = sorted(a.best.items(), key=lambda kv: -kv[1])
+            lines += ["  Chance of being the best of the clubs hit (strokes, not distance): "
+                      + ", ".join(f"{k} {p:.0%}" for k, p in ranked), ""]  # fmt: skip
         for k, o in a.pairs:
             yd = [f"{v / YARD:+.0f}" for v in o.carry]
             lines.append(f"  {k} against {o.name}: {o.words}")

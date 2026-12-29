@@ -7,7 +7,7 @@ import pytest
 import torch
 
 from golfpfn.rng import make_generator
-from golfpfn.tasks.club_tests import club_tests, recentre, swapped
+from golfpfn.tasks.club_tests import all_pairs, club_tests, recentre, swapped
 from golfpfn.tasks.encoding import HIDEABLE, SPEC_FIELDS, decode_clubs, encode_clubs
 from golfpfn.tasks.generator import Generator
 
@@ -66,3 +66,22 @@ def test_the_golfers_own_club_is_hidden(whole):
     assert torch.equal(both.true_sg, one.true_sg)
     for row, g, c in zip(both.query, golfer[:, 0].long(), club.long(), strict=True):
         assert torch.equal(row[:, : len(SPEC_FIELDS)], whole.query[g, c, : len(SPEC_FIELDS)])
+
+
+def test_every_two_candidates_are_compared_on_the_same_session(whole):
+    pairs = all_pairs(whole)
+    k = whole.query.shape[1]
+    assert set(pairs) == {(i, j) for i in range(1, k) for j in range(i + 1, k)}
+    shots = None
+    for (i, j), b in pairs.items():
+        assert b.n > 0
+        club = (b.true_sg.frac() * 10).round().long()
+        assert (club == torch.tensor([i, j])).all()  # the truth is these two clubs'
+        assert (decode_clubs(b.query)["club"][:, 0] == 0).all()
+        # The golfer's own club is out and every candidate's shots stay, whichever two are asked of.
+        n = b.context_mask.sum(1)
+        shots = n if shots is None else shots
+        assert torch.equal(n, shots)
+        hit = decode_clubs(b.context[..., : b.query.shape[-1]])["club"]
+        for row, m in zip(hit, b.context_mask, strict=True):
+            assert len(row[m].unique()) == k - 1

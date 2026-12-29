@@ -4,6 +4,7 @@ import dataclasses
 
 import pytest
 import torch
+from scipy import stats
 
 from golfpfn.ingest.schema import ClubRecord, Session, Shot
 from golfpfn.models.pfn.bars import Bars
@@ -17,6 +18,7 @@ from golfpfn.recommend import (
     Rule,
     Scale,
     advise,
+    best_chances,
     compare,
     distance,
     features,
@@ -346,3 +348,45 @@ def test_a_network_uses_its_own_description_of_training_when_it_has_one(tmp_path
     mine.parent.mkdir()
     mine.write_text("{}")
     assert module.own(checkpoint, shared) == mine
+
+
+def test_the_best_of_two_clubs_is_the_head_to_head():
+    gain = torch.tensor([[[0.0, 0.03], [-0.03, 0.0]]], dtype=torch.float64)
+    scale = torch.tensor([[[0.0, 0.05], [0.05, 0.0]]], dtype=torch.float64)
+    p = best_chances(gain, scale, 5.0)[0]
+    assert float(p[1]) == pytest.approx(stats.t.cdf(0.03 / 0.05, 5.0), abs=0.01)
+    assert float(p.sum()) == pytest.approx(1)
+
+
+def test_chances_of_being_the_best_follow_the_head_to_heads():
+    def ask(value, spread):
+        v = torch.tensor(value, dtype=torch.float64)
+        return best_chances((v - v[:, None])[None], torch.tensor([spread]).double(), 6.0)[0]
+
+    even = [[0.0, 1.0, 1.0], [1.0, 0.0, 1.0], [1.0, 1.0, 0.0]]
+    assert ask([0.0, 0.0, 0.0], even).tolist() == pytest.approx([1 / 3] * 3, abs=0.01)
+    a, b, c = ask([0.0, 0.5, 1.0], even).tolist()
+    assert a < b < c and a + b + c == pytest.approx(1)
+    # Two clubs that hardly differ share their chance: neither can be the best by much.
+    twins = [[0.0, 0.01, 1.0], [0.01, 0.0, 1.0], [1.0, 1.0, 0.0]]
+    assert float(ask([0.0, 0.0, 0.0], twins)[2]) == pytest.approx(0.5, abs=0.01)
+    # Spreads that fit no shape (1 + 1 < 3) still give chances.
+    odd = ask([0.0, 0.0, 0.0], [[0.0, 1.0, 3.0], [1.0, 0.0, 1.0], [3.0, 1.0, 0.0]])
+    assert odd.isfinite().all() and float(odd.sum()) == pytest.approx(1)
+
+
+def test_the_best_club_is_named_from_three_hit_on(model, catalogue):
+    shots = [Shot(club=c, ball_speed=60.0 + i + 2 * (c == "b"), carry=200.0 + 3 * i)
+             for c in "abc" for i in range(6)]  # fmt: skip
+    lofts = {"a": 9, "b": 9, "c": 10.5}
+
+    def ask(order, hit="abc", lofts=lofts):
+        s = Session(golfer_id="g", session_id="s", shots=[s for s in shots if s.club in hit],
+                    clubs={k: ClubRecord(slot="driver", loft=lofts[k] * DEG)
+                           for k in order})  # fmt: skip
+        return compare(s, model, TESTS, catalogue).best
+
+    one, other = ask("abc"), ask("cba")
+    assert set(one) == set("abc") and sum(one.values()) == pytest.approx(1)
+    assert one == pytest.approx(other, abs=1e-6)
+    assert ask("abc", hit="ab") == {} and ask("ab", hit="ab") == {}

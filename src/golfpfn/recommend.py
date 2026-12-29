@@ -27,7 +27,7 @@ with the current club (scripts/fit_gaps.py), which `advise` gives on request. re
 
 import json
 import math
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import torch
@@ -96,8 +96,8 @@ def distance(query: torch.Tensor, perturb: Perturbation) -> torch.Tensor:
     change = decode_clubs(query[:, 1:])["change"].double()  # zero where unknown
     driver = query[:, :1, SPEC_FIELDS.index("is_driver")] > 0.5
     total = change[..., HIDEABLE.index("shaft_flex")] ** 2
-    for field, sd in perturb.sd.items():
-        step = change[..., HIDEABLE.index(field)]
+    for name, sd in perturb.sd.items():
+        step = change[..., HIDEABLE.index(name)]
         for kind, of_kind in (("driver", driver), ("iron", ~driver)):
             if sd[kind] > 0:
                 total = total + torch.where(of_kind, (step / sd[kind]) ** 2, 0.0)
@@ -329,6 +329,30 @@ class ClubTests:
         return cls(**parts, head_start=start)
 
 
+def best_chances(
+    gain: torch.Tensor, scale: torch.Tensor, df: float, draws: int = 100_000
+) -> torch.Tensor:
+    """(n, k): each club's chance of being the best of k, from the calibrated head-to-heads:
+    `gain` (n, k, k) is what club j gains on club i, `scale` (n, k, k) that gain's Student scale.
+
+    Nothing is assumed beyond them. The spreads of all the differences between k clubs fix how the
+    clubs' values vary together, as the distances between k points fix their shape. Where three
+    spreads fit no such shape, or the expected gains do not add up, the nearest that do are used."""
+    k = gain.shape[-1]
+    value = gain.mean(-2)  # of club j over the average club
+    centre = torch.eye(k, dtype=torch.float64) - 1.0 / k
+    size, axes = torch.linalg.eigh(-0.5 * centre @ scale.square() @ centre)
+    root = axes * size.clamp(min=0).sqrt()[..., None, :]
+    g = make_generator(SEED)
+    z = torch.randn(draws, k, generator=g, dtype=torch.float64)
+    u = torch.rand(draws, generator=g, dtype=torch.float64).numpy()
+    z = z * torch.as_tensor(df / stats.chi2.ppf(u, df)).sqrt()[:, None]
+    best = [
+        (v + z @ r.T).argmax(-1).bincount(minlength=k) for v, r in zip(value, root, strict=True)
+    ]
+    return torch.stack(best) / draws
+
+
 @dataclass(frozen=True)
 class Scale:
     """The five steps, and what counts as no difference (configs/utility/advice_scale.yaml)."""
@@ -418,6 +442,9 @@ class Comparison:
     pairs: list[tuple[str, Option]]
     warnings: list[str]
     averaged: tuple[str, ...] = ()
+    # Of three or more clubs that were hit, each one's chance of being the best: the most strokes
+    # gained on average, by however little.
+    best: dict[str, float] = field(default_factory=dict)
 
 
 SEED = 0  # of made-up swings: the same averages always get the same advice
@@ -628,7 +655,7 @@ def compare(
         records = {o: fixed[o] for o in others}
         asked[k] = _ask(session, k, records, model, tests.averages, catalogue)
         at[k] = {o: i for i, o in enumerate(others)}
-    pairs = []
+    pairs, calibrated, repeated = [], {}, False
     ordered = [*hit, *(k for k in clubs if k not in hit)]
     for n, a in enumerate(ordered):
         for b in ordered[n + 1 :]:
@@ -640,6 +667,8 @@ def compare(
                 odds, gaps = tests.odds, tests.gaps
                 even = evenly(there.x[i], there.predicted[i], back.x[j], back.predicted[j])
                 even_gap = evenly(there.x_gap[i], there.gap[i], back.x_gap[j], back.gap[j])
+                calibrated[a, b] = float(odds.centre(*even)), float(odds.scale(even[0]))
+                repeated |= there.same[i]
             else:
                 odds, gaps = tests.odds_unhit, tests.gaps_unhit
                 even = tests.even_odds(there.x[i], there.predicted[i])
@@ -651,4 +680,14 @@ def compare(
     if any(a.long for a in asked.values()):
         warnings.insert(0, LONG)
     shots = {k: asked[k].shots if k in asked else 0 for k in clubs}
-    return Comparison(shots, pairs, warnings, asked[hit[0]].averaged)
+    best = {}
+    if len(hit) > 2 and not repeated:  # of a club listed twice, neither is the best
+        names = sorted(hit)  # the same draws for a club however the clubs are listed
+        gain, scale = torch.zeros(2, len(hit), len(hit), dtype=torch.float64)
+        for (a, b), (expected, spread) in calibrated.items():
+            i, j = names.index(a), names.index(b)
+            gain[i, j], gain[j, i] = expected, -expected
+            scale[i, j] = scale[j, i] = spread
+        chances = best_chances(gain[None], scale[None], tests.odds.df)[0]
+        best = dict(zip(names, chances.tolist(), strict=True))
+    return Comparison(shots, pairs, warnings, asked[hit[0]].averaged, best)
