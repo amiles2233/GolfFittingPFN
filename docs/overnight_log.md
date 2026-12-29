@@ -115,6 +115,16 @@ Newest entry last. Times are local (EST).
   The rehearsal, and the Phase 8 network's table on the new tests, were on the sets before this change; the
   Phase 8 table will be redone on the final sets.
 
+- **00:23** Evaluation sets regenerated; coverage ranges re-measured (`artifacts/coverage.json`); the
+  post-training pipeline queued; the Phase 8 network scored on the final sets (59 of 60 judged marks; its one
+  miss is the old-against-new carry gap, inside its range 59% of the time).
+- **00:50** `scripts/v2_breakdown.py` written: the two networks on the same sessions by how far apart the heads'
+  years are. To be run after the gate.
+- **01:20** Second reading, by me, of the three printed tables behind the held-out check: the transcription
+  matches in every row used.
+- **01:46** Training at step 23,000 of 100,000, 0.22 s a step, validation loss 3.13 and falling. Expected to
+  end about 06:25; then the baseline (about 35 min), calibrations and the gate (about 07:10).
+
 ## Failed marks so far
 
 - **Simulator mark `moi_mean_loss_difference` FAILS as written.** The mark: mean carry lost to a tour strike
