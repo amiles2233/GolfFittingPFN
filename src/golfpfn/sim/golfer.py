@@ -33,6 +33,7 @@ class Golfers:
     strike_toe: torch.Tensor
     strike_high: torch.Tensor
     lie_error: torch.Tensor  # (n,)
+    ball_softness: torch.Tensor  # (n,) 0 a tour-type ball, 1 a low-compression one
     shot_sd: torch.Tensor  # (n, 7), driver; speed is a log sd
     shot_corr: torch.Tensor  # (n, 7, 7)
     iron_strike_scale: float
@@ -42,6 +43,9 @@ class Golfers:
     iron_speed_log_per_length: float
     iron_attack_per_length: float
     iron_loft_per_static_loft: float
+    speed_length_knee: float  # beyond this change of length the second length power applies
+    inertia_butt_offset: float  # the point, from the butt, that club inertia is taken about
+    inertia_grip_radius: float  # the grip's distance from that point
     adaptation: dict[str, torch.Tensor]  # each (n,)
 
     @property
@@ -113,10 +117,11 @@ class Population:
         n: int,
         generator: torch.Generator,
         *,
-        handicap: float | None = None,
+        handicap: float | torch.Tensor | None = None,
         female: bool | None = None,
     ) -> Golfers:
-        """Draw n golfers. `handicap` and `female` condition the draw, for checks against groups."""
+        """Draw n golfers. `handicap` and `female` condition the draw, for checks against groups;
+        `handicap` may be a tensor (n,), NaN where the golfer's handicap is to be drawn."""
 
         def draw(name: str) -> torch.Tensor:
             return self.params[name].sample_si((n,), generator)
@@ -128,10 +133,10 @@ class Population:
         level = torch.randn(n, generator=generator, dtype=torch.float64)
         if female is not None:
             is_female = torch.full_like(is_female, female)
-        if handicap is None:
-            hcp = self.skills.handicap(level, is_female)
-        else:
-            hcp = torch.full_like(level, handicap)
+        hcp = self.skills.handicap(level, is_female)
+        if handicap is not None:
+            given = torch.as_tensor(handicap, dtype=torch.float64).expand(n)
+            hcp = torch.where(given.isnan(), hcp, given)
         traits = self.skills.draw_traits(hcp, is_female, generator)
 
         def mean(name: str) -> torch.Tensor:
@@ -226,6 +231,8 @@ class Population:
             strike_toe=torch.stack([strike_toe, strike_toe], dim=-1),
             strike_high=torch.stack([driver_high, iron_high], dim=-1),
             lie_error=draw("lie_error_mean"),
+            # Tour players use tour-type balls; amateurs' are softer on average, and differ.
+            ball_softness=(amateur * draw("ball_softness_amateur")).clamp(0.0, 1.0),
             shot_sd=scale * base_sd,
             shot_corr=self._shot_correlation(n, generator),
             iron_strike_scale=fixed("iron_strike_scale"),
@@ -235,6 +242,9 @@ class Population:
             iron_speed_log_per_length=fixed("iron_speed_log_per_length"),
             iron_attack_per_length=fixed("iron_attack_per_length"),
             iron_loft_per_static_loft=fixed("iron_loft_per_static_loft"),
+            speed_length_knee=fixed("speed_length_knee"),
+            inertia_butt_offset=fixed("inertia_butt_offset"),
+            inertia_grip_radius=fixed("inertia_grip_radius"),
             adaptation={k: p.sample_si((n,), generator) for k, p in self.adaptation.items()},
         )
 

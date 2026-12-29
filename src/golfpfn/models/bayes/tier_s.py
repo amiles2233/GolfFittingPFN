@@ -31,6 +31,7 @@ import torch
 
 from golfpfn.backend import TORCH, PytensorOps
 from golfpfn.sim.club import ClubSpec
+from golfpfn.sim.delivery import speed_response
 from golfpfn.sim.impact import Delivery, ImpactParams, impact, spin_axis, spin_rate
 from golfpfn.sim.measurement import CHANNELS, Monitor
 from golfpfn.sim.tier_s import GOLFER, GaussianPopulation
@@ -59,6 +60,9 @@ class Constants:
     iron_attack_per_length: float
     iron_loft_per_static_loft: float
     iron_strike_scale: float
+    speed_length_knee: float
+    inertia_butt_offset: float
+    inertia_grip_radius: float
     adaptation: tuple[str, ...]
     adaptation_mean: np.ndarray
     adaptation_sd: np.ndarray
@@ -92,6 +96,9 @@ class Constants:
             iron_attack_per_length=si("iron_attack_per_length"),
             iron_loft_per_static_loft=si("iron_loft_per_static_loft"),
             iron_strike_scale=si("iron_strike_scale"),
+            speed_length_knee=si("speed_length_knee"),
+            inertia_butt_offset=si("inertia_butt_offset"),
+            inertia_grip_radius=si("inertia_grip_radius"),
             adaptation=names,
             adaptation_mean=np.array([pop.adaptation[k].spec.mean * pop.adaptation[k].to_si
                                       for k in names]),
@@ -135,17 +142,24 @@ def shot_means(
 
     d = {f: spec[f] - reference[f] for f in SHOT_SPEC}
     dl, dh, ds, df = d["length"], d["head_mass"], d["shaft_mass"], d["shaft_flex"]
-    club_speed = (
-        speed
-        + a["speed_per_length"] * dl
-        + a["speed_per_head_mass"] * dh
-        + a["speed_per_shaft_mass"] * ds
-        + a["speed_per_flex"] * df
+    parts = ("length", "head_mass", "shaft_mass", "grip_mass")
+    response = speed_response(
+        a,
+        {f: spec[f] if f in spec else reference[f] for f in parts},
+        {f: reference[f] for f in parts},
+        c.speed_length_knee,
+        c.inertia_butt_offset,
+        c.inertia_grip_radius,
+        ops,
     )
+    club_speed = speed * ops.exp(response) + a["speed_per_flex"] * df
     mean = ops.stack(
         [
             ops.log(club_speed),
-            attack + a["attack_per_length"] * dl + a["attack_per_shaft_mass"] * ds,
+            attack
+            + a["attack_per_length"] * dl
+            + a["attack_per_head_mass"] * dh
+            + a["attack_per_shaft_mass"] * ds,
             v["path"] + a["path_per_length"] * dl,
             v["face"]
             + a["face_per_length"] * dl

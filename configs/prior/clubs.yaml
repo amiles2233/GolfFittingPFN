@@ -110,3 +110,15 @@ edge_high:
   confidence: guess
   note: Top of the face relative to the sweet spot.
   values: {driver: 27, 4i: 25, 5i: 26, 6i: 27, 7i: 28, 8i: 30, 9i: 32}
+cor:
+  unit: "1"
+  source_id: randa-r19-driver-distance
+  confidence: plausible
+  note: Nominal restitution of the face. Driver, modern conforming heads push the 0.83 limit (p. 5). The iron value is ours, for a thin-faced game-improvement head; a tour player's blade is cor_reference_plate_iron in configs/physics/impact.yaml. A-126.
+  values: {driver: 0.83, 4i: 0.80, 5i: 0.80, 6i: 0.80, 7i: 0.80, 8i: 0.80, 9i: 0.80}
+year:
+  unit: "1"
+  source_id: ping-g430-specs
+  confidence: plausible
+  note: Release year of the reference heads. The irons' is the source's model year; the driver is taken as the same.
+  values: {driver: 2023, 4i: 2023, 5i: 2023, 6i: 2023, 7i: 2023, 8i: 2023, 9i: 2023}

@@ -110,6 +110,7 @@ class GaussianPopulation:
         fixed = {k: self.full.params[k].si for k in (
             "iron_strike_scale", "fat_height", "fat_log_loss_10mm", "fat_power",
             "iron_speed_log_per_length", "iron_attack_per_length", "iron_loft_per_static_loft",
+            "speed_length_knee", "inertia_butt_offset", "inertia_grip_radius",
         )}  # fmt: skip
         return Golfers(
             female=torch.zeros(n, dtype=torch.bool),
@@ -122,6 +123,7 @@ class GaussianPopulation:
             strike_toe=both["strike_toe"],
             strike_high=both["strike_high"],
             lie_error=lie,
+            ball_softness=torch.zeros(n, dtype=torch.float64),  # one tour-type ball
             shot_sd=log_scale.exp() * self.base_sd,
             shot_corr=self.corr.expand(n, -1, -1),
             adaptation=adaptation,

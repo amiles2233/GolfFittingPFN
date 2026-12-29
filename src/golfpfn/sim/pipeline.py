@@ -68,14 +68,18 @@ class Simulator:
         n_shots: int,
         generator: torch.Generator,
         club: ClubSpec | None = None,
+        shift: torch.Tensor | None = None,
     ) -> Shots:
         """Each golfer hits n_shots with `club`, a variant of the reference club for `slot`.
 
-        `club` has shape () or (golfers,) and defaults to the reference club itself.
+        `club` has shape () or (golfers,) and defaults to the reference club itself. `shift`
+        (golfers, n_shots, 7) is what the session adds to each shot's delivery, if anything.
         """
         reference = self.catalogue[slot]
         club = reference if club is None else club
-        delivery = deliver(golfers, club, reference, self.catalogue["7i"], n_shots, generator)
+        delivery = deliver(
+            golfers, club, reference, self.catalogue["7i"], n_shots, generator, shift
+        )
         launch = impact(delivery, _per_shot(club, golfers.n), self.impact_params)
         return Shots(delivery, launch, self.fly(launch))
 

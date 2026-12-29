@@ -55,8 +55,16 @@ def test_ball_speed_never_exceeds_the_head_on_limit(sim, driver, iron):
             sim, club, attack_angle=6 * u[0], path=8 * u[1], dynamic_loft=20 + 15 * u[2],
             face_angle=8 * u[3], strike_toe=25 * u[4], strike_high=15 * u[5],
         )  # fmt: skip
-        ratio = sim.impact_params.ball_mass / club.head_mass
-        limit = 100 * MPH * (1 + getattr(sim.impact_params, cor)) / (1 + ratio)
+        # Restitution rises as the approach slows, so a glancing blow has more of it than a
+        # head-on one: the limit takes the most the model allows, at no approach speed.
+        p = sim.impact_params
+        plate = "driver" if cor == "cor_driver" else "iron"
+        reference = p.plate_cor(
+            getattr(p, f"cor_reference_plate_{plate}"), getattr(p, f"cor_reference_speed_{plate}")
+        )
+        most = getattr(p, cor) + p.plate_cor(club.cor, 0.0) - reference
+        ratio = p.ball_mass / club.head_mass
+        limit = 100 * MPH * (1 + most) / (1 + ratio)
         assert out.ball_speed.max() <= limit * (1 + 1e-9)
 
 
