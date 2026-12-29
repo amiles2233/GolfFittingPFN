@@ -129,6 +129,8 @@ Newest entry last. Times are local (EST).
 
 - **03:58** Training at step 59,000 of 100,000, validation loss 3.113. On pace for about 06:25.
 
+- **04:57** Training at step 75,000 of 100,000, validation loss 3.109. On pace for about 06:25.
+
 ## Failed marks so far
 
 - **Simulator mark `moi_mean_loss_difference` FAILS as written.** The mark: mean carry lost to a tour strike
