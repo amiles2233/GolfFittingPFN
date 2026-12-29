@@ -3,6 +3,43 @@
 Run started 2026-12-28 21:36 EST on branch `simulator-v2` (from `old-vs-new-videos` at 35318f4).
 Newest entry last. Times are local (EST).
 
+## Morning summary (written 07:25)
+
+**What changed in the simulator, and why**
+
+- *Impact.* A geometry error fixed: off-centre driver strikes lost a quarter too much speed against R19's robot.
+  Restitution now depends on the head, the impact speed and the ball, along lines R19 prints. The fitted iron
+  twist factor fell from 3.2 to 2.8; measured heads show it never was inertia.
+- *Club changes.* Club speed follows one rule in length and inertia (four studies) instead of three guessed
+  slopes; head mass was costing a fifth of what is measured.
+- *Heads by year.* Restitution, inertia, face size, bulge, stock length and shaft by release year (two R&A
+  reports to 2006, wide guesses after); irons' lofts by year (526 measured heads). The network is told the year.
+- *Sessions.* Each block of shots has its own level (about 1% of club speed, one study); warm-up and drift
+  (guesses). The network is told shot order. Warm-up explains at most a point of the videos' 3%.
+- *Training.* Sessions as short as 3 shots, heads of any year, larger changes, strong players, ragged readings;
+  a check that warns when a session is outside all that.
+
+**Is it better?** Yes on every comparison but one, and not enough to pass every mark.
+
+| | Phase 8 network | v2 network |
+|---|---|---|
+| Share of best gain, new sessions | 48% | 55% |
+| Share of best gain, old against new | 55% | 64% |
+| Share of best gain, Phase 8's kind of session | 38% | 38% |
+| Old-against-new carry gap inside its 80% range, simulated | 59% | 80% |
+| Videos, old against new, inside the range | 3 of 10 | 5 of 10 (mark: 6) |
+| Videos, similar age | 4 of 5 | 5 of 5 |
+| Real same-club carry CRPS, owner / CaddieSet | 13.8 / 12.1 yd | 13.4 / 11.9 yd |
+| Real same-club lateral CRPS, owner / CaddieSet from 15 swings | 11.3 / 8.9 yd | 11.4 / 9.1 yd (slightly worse) |
+
+Missed marks: four (see "Failed marks so far"). **The Phase 8 network is still the default.**
+
+**Still running:** Tier S training and its baseline, done about 08:50. Nothing depends on them.
+
+**Decisions to review:** "Decisions made for the owner" below, chiefly 3, 4, 10 and 11.
+
+**Only you can do:** open the refused sources and decide the iron question ("Blocked or listed for the owner").
+
 ## How to resume
 
 1. `git log --oneline simulator-v2` shows what is built.

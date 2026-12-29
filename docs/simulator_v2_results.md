@@ -93,7 +93,9 @@ calibrated range 81% (range +/-8.6 yd). Advice for another head: said 78%, helpe
 
 - **Advice calibration, the same head adjusted: said 74.9%, helped 80.2%.** The mark is within 5 points; it is 5.3 off, on the
   cautious side (526 pieces of advice). All advice together is 77.2% said and 81.0% helped, and another head 79.6% and 81.7%, both
-  inside. The Phase 8 network passes this mark on the same golfers (76% and 78%). The mark stands as failed.
+  inside. The Phase 8 network passes this mark on the same golfers (76% and 78%). The mark stands as failed. On the 4,096 golfers
+  of the new-prior set the same lean shows in every group (all 77% and 80%, same head 74% and 77%, another head 79% and 82%;
+  `runs/v2_advice-seed20290131/report.md`): the stated chances are about 3 points low wherever they are high.
 
 **Passed, old network beside new, same sets**
 
