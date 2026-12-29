@@ -1,0 +1,193 @@
+# Step 2 of simulator v2: each assumption's evidence-based range, for scripts/rank_assumptions.py.
+# `how` and `target` say how it is applied (see the script); low and high are in `unit`. Ranges are
+# what a source supports, or an honestly wide guess where none does. Settings for a sensitivity
+# study, not priors: nothing here is read by the simulator.
+experiment: configs/experiments/phase8_tier_f.yaml
+slots: [driver, 7i]
+assumptions:
+  # --- section 2: how one head differs from another (generations) ---
+  driver_cor_by_era:
+    section: 2
+    how: cor_candidate
+    target: cor
+    low: -0.05
+    high: 0.0
+    unit: "1"
+    slots: [driver]
+    source_id: randa-r19-driver-distance
+    confidence: plausible
+    note: "Wood 0.78, first steel 0.79, early titanium 0.80 or more, modern 0.83 (p. 5): another head against a modern one"
+  driver_moi_by_era:
+    section: 2
+    how: candidate
+    target: moi_vertical
+    low: -2565
+    high: 1100
+    unit: g*cm^2
+    slots: [driver]
+    source_id: randa-r19-driver-distance
+    confidence: plausible
+    note: "1991 Big Bertha 2235 to the 5900 limit, against our 4800 (Table 3)"
+  driver_cg_depth_by_head:
+    section: 2
+    how: candidate
+    target: cg_depth
+    low: -13
+    high: 7
+    unit: mm
+    slots: [driver]
+    source_id: own-judgment
+    confidence: guess
+    note: "Small 1990s heads about 25 mm, the deepest current heads about 45 mm; no opened source"
+  # --- section 4: impact ---
+  cor_falls_with_speed:
+    section: 4
+    how: cor_speed
+    target: cor
+    low: -0.00141
+    high: 0.0
+    unit: "1"
+    source_id: randa-r19-driver-distance
+    confidence: plausible
+    note: "Per mph of impact speed, Figure 2: -0.00097 for a 0.83 head, -0.00141 for a 0.76 one, tour ball"
+  iron_cor_by_head:
+    section: 3
+    how: cor_candidate
+    target: cor
+    low: 0.0
+    high: 0.05
+    unit: "1"
+    slots: [7i]
+    source_id: randa-r19-driver-distance
+    confidence: guess
+    note: "A thin-faced iron against a blade: as far apart as the report's 0.76 and 0.81 plates; iron values themselves not yet sourced"
+  iron_moi_factor:
+    section: 3
+    how: impact
+    target: iron_moi_factor
+    low: 1.0
+    high: 3.217
+    unit: "1"
+    slots: [7i]
+    source_id: usga-randa-r22-01
+    confidence: plausible
+    note: "From the head's own inertia to the fitted effective value (A-028)"
+  iron_moi_by_head:
+    section: 3
+    how: candidate
+    target: moi_vertical
+    low: -400
+    high: 600
+    unit: g*cm^2
+    slots: [7i]
+    source_id: golfworks-mpf
+    confidence: plausible
+    note: "Blades to the most forgiving heads; the tables' sd is 13-14% of about 2500 (A-116), taken at about 2 sd"
+  iron_sweet_spot_height:
+    section: 3
+    how: effect_sd
+    target: strike_high
+    low: 0.5
+    high: 2.0
+    unit: "1"
+    slots: [7i]
+    source_id: golfworks-mpf
+    confidence: plausible
+    note: "Multiple of the measured 1.4 mm between two heads (A-116)"
+  # --- section 1: what a club change does to the swing ---
+  speed_per_length_mean:
+    section: 1
+    how: adaptation
+    target: speed_per_length
+    low: 0.0
+    high: 1.5
+    unit: mph/in
+    source_id: kenny-2009-shaft-length
+    confidence: guess
+    note: "Provisional until track A reports: today's 0.7 +/- 0.7"
+  speed_per_length_spread:
+    section: 1
+    how: adaptation_sd
+    target: speed_per_length
+    low: 0.5
+    high: 2.0
+    unit: "1"
+    source_id: own-judgment
+    confidence: guess
+  speed_per_head_mass_mean:
+    section: 1
+    how: adaptation
+    target: speed_per_head_mass
+    low: -0.08
+    high: 0.02
+    unit: mph/g
+    source_id: own-judgment
+    confidence: guess
+  speed_per_shaft_mass_mean:
+    section: 1
+    how: adaptation
+    target: speed_per_shaft_mass
+    low: -0.06
+    high: 0.0
+    unit: mph/g
+    source_id: yang-2024-shaft-weight
+    confidence: plausible
+  unexplained_speed:
+    section: 1
+    how: effect_sd
+    target: speed_log
+    low: 0.0
+    high: 6.0
+    unit: "1"
+    source_id: own-judgment
+    confidence: guess
+    note: "Multiple of today's 0.5% (A-114); the old-against-new videos would need about 3%, and are not fitted to"
+  unexplained_face:
+    section: 1
+    how: effect_sd
+    target: face
+    low: 0.0
+    high: 3.0
+    unit: "1"
+    source_id: own-judgment
+    confidence: guess
+  unexplained_loft:
+    section: 1
+    how: effect_sd
+    target: loft
+    low: 0.0
+    high: 3.0
+    unit: "1"
+    source_id: own-judgment
+    confidence: guess
+  unexplained_strike_toe:
+    section: 1
+    how: effect_sd
+    target: strike_toe
+    low: 0.0
+    high: 3.0
+    unit: "1"
+    source_id: own-judgment
+    confidence: guess
+  # --- section 5: golfers ---
+  strike_scatter:
+    section: 5
+    how: golfer_sd
+    target: strike_toe
+    low: 0.7
+    high: 1.3
+    unit: "1"
+    source_id: mackenzie-2018-torque
+    confidence: plausible
+    note: "Multiple of 11 mm at a 10 handicap; the split within and between golfers is a guess (A-076)"
+  # --- section 6: during a session ---
+  warm_up_between_clubs:
+    section: 6
+    how: session_speed
+    target: club_speed
+    low: 0.0
+    high: 0.03
+    unit: "1"
+    source_id: own-judgment
+    confidence: guess
+    note: "Provisional until track C reports. Moves the gap a session shows, not the true one"
