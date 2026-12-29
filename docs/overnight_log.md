@@ -93,6 +93,20 @@ Newest entry last. Times are local (EST).
   minutes and left nothing). Evaluation sets regenerated beside its first minutes, eight workers. The rehearsal
   network and the first sets predate the two fixes; the rehearsal's conclusions do not turn on them.
 
+- **23:45** Training's own loop began (its prior sample took 716 s beside the set generation). 0.24 to 0.25 s
+  a step while side jobs ran.
+- **23:53** Dry run of everything that follows training, on the rehearsal network: advice, carry-gap and
+  club-test calibrations, then the gate. All ran. `scripts/v2_after_training.sh` was then started in the
+  background: it waits for `runs/v2_tier_f_train/last.pt`, trains the no-context baseline (10,000 steps, as
+  Phase 8 did), fits the three calibrations under `artifacts/v2_tier_f_train/`, runs the gate
+  (`runs/logs/v2_gate.log`), then trains Tier S and its baseline. Progress: `runs/logs/v2_after.log`.
+- **23:54** The Phase 8 network scored again on the final sets (`runs/v2_gate-phase8_tier_f_train/table.txt`).
+- **00:02** A held-out check of the simulator found tonight and run once, rules first
+  (`docs/simulator_v2_results.md`): a magazine's per-golfer club tests. Length right on (+1.9% of club speed for
+  2 in, +1.7% predicted); shaft weight leans the other way; the simulator's carry gaps for 1980s and 1990s drivers
+  lean large (z -1.0 and -1.4 on 5 golfers). Nothing beyond 2. Nothing was changed because of it.
+- **00:02** `artifacts/coverage.json` written from 16,384 training sessions.
+
 ## Failed marks so far
 
 - **Simulator mark `moi_mean_loss_difference` FAILS as written.** The mark: mean carry lost to a tour strike
@@ -108,7 +122,8 @@ Newest entry last. Times are local (EST).
 
 - **Full Tier F training**, started 23:33, `runs/v2_tier_f_train` (log `runs/logs/v2_tier_f_train.log`; a line
   every 1,000 steps; `best.pt`, `last.pt` and `stepNNNNNN.pt` appear in the run folder). Expected about 05:15.
-- Evaluation sets, regenerating since 23:33: `runs/logs/v2_sets.log` ends with SETSDONE.
+- `scripts/v2_after_training.sh`, waiting for the training to end (see 23:53 above).
+- Evaluation sets: done at 23:51.
 
 ## What is left, in order
 
@@ -116,13 +131,9 @@ Newest entry last. Times are local (EST).
 2. (running) Full training. If it was interrupted, there is no resume: start it again with
    `caffeinate -i uv run python scripts/train_pfn.py configs/experiments/v2_tier_f_train.yaml
    --checkpoint-every 10000 --name v2_tier_f_train --overwrite > runs/logs/v2_tier_f_train.log 2>&1 &`.
-3. Then the no-context baseline (`--no-context --steps 10000`, as Phase 8 did), and Tier S
-   (`configs/experiments/v2_tier_s_train.yaml`) with its baseline.
-4. `scripts/fit_coverage.py configs/experiments/v2_tier_f_train.yaml --write`.
-5. Calibrate: `fit_advice.py configs/experiments/v2_advice.yaml --write`, `fit_gaps.py
-   configs/experiments/v2_carry_gap.yaml --write`, `fit_club_tests.py configs/experiments/v2_club_tests.yaml
-   --write` (these write under `artifacts/v2_tier_f_train/`).
-6. `uv run python scripts/v2_gate.py`, then fill in `docs/simulator_v2_results.md`.
+3. to 6. (queued) `scripts/v2_after_training.sh` does these unattended: baseline, calibrations, gate, Tier S.
+   If it is not running (`ps aux | grep v2_after_training`), start it again; finished steps would be redone, so
+   comment them out first. Then fill in `docs/simulator_v2_results.md` from `runs/v2_gate/report.md`.
 7. Videos, once: `data/public/youtube/generations_v2.py` and `check_ranges_v2.py`. Then the same-club checks.
 8. Keep Phase 8 as the default unless every network and real mark passes.
 
