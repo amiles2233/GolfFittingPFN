@@ -50,7 +50,39 @@ values fitted to anything. They were not compared with the videos.
 
 ## The network
 
-(Filled in when training ends: gate table, old network against new on the same sets.)
+Training: `runs/v2_tier_f_train`, 100,000 steps from commit `ebe05af`, started 2026-12-28 23:33. Evaluation sets were generated
+by the same commit.
+
+### The Phase 8 network on the new tests (the "old" column)
+
+It reads the new sessions through `models/pfn/layout2.py`, which drops what it was never told (release year, shot order), with its
+own calibrations. `runs/v2_gate-phase8_tier_f_train/`.
+
+| Check | Phase 8 network | Mark |
+|---|---|---|
+| New prior: 80% interval holds, carry / lateral / strokes | 0.79 / 0.80 / 0.80 | 0.78 to 0.82 |
+| Phase 8's kind of session | 0.81 / 0.81 / 0.80 | 0.78 to 0.82 |
+| Old against new | 0.79 / 0.81 / 0.80 | 0.76 to 0.84 |
+| Cold start | 0.77 / 0.79 / 0.79 | 0.76 to 0.84 |
+| Share of the best gain: new prior / unseen readings / Phase 8's kind / old against new / cold start | 48% / 42% / 38% / 55% / 46% | reported |
+| Cold start: predicted minus true carry gap | +0.4 yd (the session's own averages: +1.8) | -1.5 to 1.5 |
+| Advice at 65% or more, said and helped: all / same head / another head | 78 and 76% / 75 and 77% / **80 and 74%** | within 5 points |
+| Old against new: true carry gap inside its calibrated 80% range | **61%** (range +/-5.8 yd; the gaps' sd is 17.0) | 0.74 to 0.86 |
+
+So a shot's 80% interval holds for the old network even on old-against-new sessions, because most of a shot's spread is the golfer's
+own scatter. What it gets wrong is the gap between two heads of different years, and how sure it is about another head. Those two
+are what the new network has to fix; the per-shot intervals were never going to tell the networks apart.
+
+### The rehearsal (4,000 steps, 4% of the training)
+
+Trained 22:48 to 23:19 on the simulator one fix short of final (old irons' faces, `a39c38c`), judged on the final sets with its own
+calibrations: 58 of 60 judged marks. Missed, as a 4% network also did before Phase 8: choice on Phase 8's kind of session (30% of
+the best gain against 38%), and carry intervals there slightly wide (0.829; band to 0.82). Old against new: true carry gap inside the
+calibrated range 81% (range +/-8.6 yd). Advice for another head: said 78%, helped 81%.
+
+### The trained network
+
+(Filled in when training ends.)
 
 ## Real data, scored once, last
 
