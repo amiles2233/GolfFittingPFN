@@ -292,6 +292,9 @@ sessions), S. MacKenzie (head mass, 18 golfers; grip mass, 40), and the Ulster a
 | 10 | What the network has seen | fixed, or guarded by the coverage check | A-135, A-136 |
 | 11 | Curved-face lever arm (new) | fixed | A-020 |
 | 12 | Bulge not matched to inertia (new) | fixed | A-129 |
+| 13 | Amateurs' iron gaps about half the real ones (in section 3 of the brief) | **out of scope, unchanged.** It sits in the flight model at iron spin (A-011, A-014), where the one paper that might help refused access, and in golfers' deliveries through a set (A-078). Restitution rising as speed falls narrows the gaps a little further. Irons earn nothing for distance, so advice does not turn on it; predicted iron carries stay biased | A-011, A-014 |
+| 14 | Strike pattern tilted from low heel to high toe; scatter growing too fast above a 10 handicap; heavier tails (new, from the follow-up round) | out of scope this round, logged | section 5 |
+| 15 | Flight at 25 C gains a quarter of what a published rule says (new) | open, logged; not built | section 7 |
 
 ## For the owner to open by hand
 
