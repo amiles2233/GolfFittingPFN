@@ -74,8 +74,20 @@ def test_one_club_can_lack_a_group_of_readings(full):
             continue
         has = torch.stack([d["mask"][i, :k][clubs == c].any(0) for c in clubs.unique()])
         ragged += bool((has.any(0) & ~has.all(0)).any())
-    assert ragged > 0
+    several = (decode_clubs(b.query)["club"] >= 0).sum(1) > 0  # sessions that could be
+    hit = torch.tensor([len(d["club"][i][b.context_mask[i]].unique()) > 1 for i in range(b.n)])
+    # 15% of the sessions with two or more clubs, less the few a session-wide gap already hides.
+    assert 0.08 < ragged / int(hit.sum()) < 0.22 and several.any()
     assert d["mask"][..., CHANNELS.index("ball_speed")][b.context_mask].all()
+
+
+def test_no_change_leaves_a_club_nobody_could_build(full):
+    gen, b = full
+    q = decode_clubs(b.query)
+    for name, least in gen.perturb.floor.items():
+        j = HIDEABLE.index(name)
+        known = q["known"][..., j]
+        assert (q["spec"][..., 2 + j][known] >= least - 1e-12).all()
 
 
 def test_strong_players_are_common_in_training():

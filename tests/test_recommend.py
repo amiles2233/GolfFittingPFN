@@ -194,8 +194,8 @@ def test_a_candidate_nobody_can_compare_is_flagged(model, catalogue):
     s = session("aaaaaaaaaaa")
     longer = {"longer": ClubRecord(slot="8i", length=0.95)}
     a = advise(s, "a", longer, model, CALIBRATION, catalogue)
-    n = len(HIDEABLE)  # every spec, the release year among them
-    assert any(f"{n} of {n} spec changes are unknown" in w for w in a.warnings)
+    n = HIDEABLE.index("year")  # every spec; the release year is not one a fitter changes
+    assert n == 8 and any(f"{n} of {n} spec changes are unknown" in w for w in a.warnings)
     assert a.options[0].chance != 0.0  # it is another club, not the same one
 
 

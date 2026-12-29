@@ -134,7 +134,9 @@ def features(
         other.clamp(min=0).log1p(),
         (predicted.abs() + FLOOR).log(),
         other_head.double(),
-        (~q["change_known"]).double().mean(-1),
+        # Of the specs a club had before it had a release year, so that this means what it did
+        # to calibrations fitted then. The year has its own feature, last.
+        (~q["change_known"][..., :year]).double().mean(-1),
         reported[:, None].expand_as(far),
         hits[:, :1].log1p().expand_as(far),
         torch.where(other_head & year_known, q["change"][..., year].abs() / DECADE, 0.0),
@@ -441,7 +443,8 @@ def _ask(
     """`averaged`: whether the calibration to be used is the one for sessions with averages."""
     if not candidates:
         raise ValueError("no candidates")
-    session = session.placed()  # before any shot is left out or moved
+    # Places are fixed before any shot is left out, moved or made up from an average.
+    session = session.placed().model_copy(update={"ordered": False})
     slot = session.clubs[current].slot
     averages = {k: a for k, a in session.averages.items() if session.clubs[k].slot == slot}
     session = session.model_copy(update={"averages": averages})
@@ -524,10 +527,11 @@ def _ask(
         warnings.append(f"only {n_current} shots with {current}: fewer than the network trained on")
     if len(shots) > 45:
         warnings.append(f"{len(shots)} shots: more than the network trained on")
-    unknown = (~decode_clubs(query)["change_known"]).sum(-1)[1:].tolist()
+    specs = HIDEABLE.index("year")  # a release year is not a spec a fitter changes
+    unknown = (~decode_clubs(query)["change_known"][..., :specs]).sum(-1)[1:].tolist()
     for name, n, d in zip(candidates, unknown, far[0].tolist(), strict=True):
         if n:
-            warnings.append(f"{name}: {n} of {len(HIDEABLE)} spec changes are unknown")
+            warnings.append(f"{name}: {n} of {specs} spec changes are unknown")
         if d > FAR:
             warnings.append(f"{name} is further from {current} than the clubs it trained on")
     # Networks trained on simulator v2 come with a measured description of their training sessions.

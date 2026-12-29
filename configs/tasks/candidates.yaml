@@ -24,3 +24,6 @@ big_change:
   confidence: guess
   note: "p: chance that a changed spec field moves `multiple` times its usual amount"
   values: {p: 0.1, multiple: 3.0}
+# No change leaves a club lighter than anyone builds.
+head_mass_floor: {unit: g, source_id: own-judgment, confidence: guess, values: {least: 150}}
+shaft_mass_floor: {unit: g, source_id: own-judgment, confidence: guess, note: "The lightest shafts sold are about 35 to 40 g", values: {least: 35}}

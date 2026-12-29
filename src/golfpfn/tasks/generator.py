@@ -124,13 +124,20 @@ class Perturbation:
     sd: dict[str, dict[str, float]]  # field -> {"driver": sd, "iron": sd}, SI
     p_big: float = 0.0  # chance that a changed field moves `big` times as far
     big: float = 1.0
+    floor: dict[str, float] = dataclasses.field(default_factory=dict)  # field -> least value, SI
 
     @classmethod
     def load(cls, path: Path = CONFIG_DIR / "tasks" / "candidates.yaml") -> "Perturbation":
         tables = {k: t.si for k, t in load_tables(path).items()}
         p, big = tables.pop("p_change"), tables.pop("big_change")
         sd = {f: tables[f"{f}_change_sd"] for f in PERTURBED}
-        return cls(p["club_a"], p["candidate"], sd, big["p"], big["multiple"])
+        floor = {f: tables[f"{f}_floor"]["least"] for f in ("head_mass", "shaft_mass")}
+        return cls(p["club_a"], p["candidate"], sd, big["p"], big["multiple"], floor)
+
+    def floored(self, club: ClubSpec) -> ClubSpec:
+        """`club` with no mass below what anyone builds, whatever was added to it."""
+        least = {f: getattr(club, f).clamp(min=v) for f, v in self.floor.items()}
+        return club.with_(**least)
 
     def usual(self) -> "Perturbation":
         """Without the occasional large change, as tiers before simulator v2 had it."""
@@ -147,6 +154,8 @@ class Perturbation:
                 large = torch.rand(n, generator=generator, dtype=torch.float64) < self.p_big
                 step = torch.where(large, self.big * step, step)
             changes[name] = getattr(club, name) + torch.where(on, step, 0.0)
+            if name in self.floor:  # a large change must not leave a club nobody could build
+                changes[name] = changes[name].clamp(min=self.floor[name])
         on = torch.rand(n, generator=generator, dtype=torch.float64) < p
         up = torch.rand(n, generator=generator, dtype=torch.float64) < 0.5
         flex = club.shaft_flex + torch.where(on, torch.where(up, 1.0, -1.0), 0.0)
@@ -511,8 +520,10 @@ class Generator:
                     return self.years.other(m, g)
 
                 others = [
-                    rehead(club, head_a, self.heads.draw(reference, year(), kind, g),
-                           ~same_head[:, j])
+                    self.perturb.floored(
+                        rehead(club, head_a, self.heads.draw(reference, year(), kind, g),
+                               ~same_head[:, j])
+                    )
                     for j, club in enumerate(others, 1)
                 ]  # fmt: skip
             others = [
@@ -561,13 +572,17 @@ class Generator:
         values, state, monitor = self.read(seen, loft, reference, kind, g)
         state = state * in_context[..., None]
         if self.tier.ragged > 0:  # one club's shots lack a group of readings the others have
-            u = torch.rand(m, 3, generator=g, dtype=torch.float64)
-            club = (u[:, 0] * len(clubs)).long()
-            group = (u[:, 1] * len(GROUPS)).long()
+            u = torch.rand(m, 2, generator=g, dtype=torch.float64)
+            hit = n_shots > 0
+            # One of the clubs that were hit, evenly, in sessions with two or more of them.
+            pick = torch.rand(m, len(clubs), generator=g, dtype=torch.float64)
+            club = torch.where(hit, pick, -1.0).argmax(1)
+            group = (u[:, 0] * len(GROUPS)).long()
             lost = torch.zeros(m, len(CHANNELS), dtype=torch.bool)
             for i, channels in enumerate(GROUPS.values()):
                 lost[:, at(*channels)] = (group == i)[:, None]
-            rows = (club_of == club[:, None]) & (u[:, 2] < self.tier.ragged)[:, None]
+            on = (u[:, 1] < self.tier.ragged) & (hit.sum(1) > 1)
+            rows = (club_of == club[:, None]) & on[:, None]
             state = torch.where(rows[..., None] & lost[:, None, :], 0, state)
         known = self.knowledge.draw(m, len(clubs), g) if self.tier.specs == "partial" else None
         # Club A is number 0; the others' numbers mean nothing, so they are shuffled.
