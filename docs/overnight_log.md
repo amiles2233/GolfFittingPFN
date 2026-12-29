@@ -65,6 +65,22 @@ Newest entry last. Times are local (EST).
 - **23:00** Rules for scoring the videos written into `docs/simulator_v2_results.md` and committed, and the
   scoring scripts prepared but not run (`data/public/youtube/generations_v2.py`, `check_ranges_v2.py`).
 
+- **23:19** Rehearsal done (4,000 steps, 1,307 s while evaluation sets were generating beside it; validation loss
+  3.27, 3.23, 3.17, 3.16). Gate on the rehearsal network, 54 of 56 judged marks:
+  - 80% intervals hold on the new prior (0.81, 0.81, 0.80 for carry, lateral, strokes), unseen readings, old
+    against new and cold starts.
+  - Cold start: predicted minus true carry gap -0.1 yd (the session's own averages are +1.8 yd off).
+  - Missed, as a 4% network also did before Phase 8: choice on Phase 8's kind of session, 30% of the best gain
+    against 38% for the Phase 8 network; and carry intervals there slightly wide (0.829, band to 0.82). The second
+    may persist: the new prior says two heads of one year differ more than Phase 8's sessions make them.
+  - Nothing needed fixing.
+- **23:10** The Phase 8 network scored on the new sets through the shim (`runs/v2_gate-phase8_tier_f_train/`),
+  as the "old" column for the morning. Its per-shot intervals hold there too (they are mostly shot scatter). What
+  it gets wrong: the true carry gap between old and new heads is inside its 80% range 60% of the time (ranges of
+  +/-5.8 yd where the gaps' sd is 16.9), and its advice for another head says 80% where 75% are helped.
+- **23:20** **Full Tier F training started**: `runs/v2_tier_f_train`, 100,000 steps, checkpoints every 10,000,
+  log `runs/logs/v2_tier_f_train.log`, from commit `6c98f39`. Phase 8 took 5.4 h; expect about 05:00.
+
 ## Failed marks so far
 
 - **Simulator mark `moi_mean_loss_difference` FAILS as written.** The mark: mean carry lost to a tour strike
@@ -78,14 +94,16 @@ Newest entry last. Times are local (EST).
 
 ## Running
 
-- Rehearsal training `runs/v2_rehearsal` (4,000 steps), started 22:48.
-- Evaluation set generation, started 22:51 (`runs/logs/v2_sets.log`; it prints SETSDONE at the end).
+- **Full Tier F training**, started 23:20, `runs/v2_tier_f_train` (log `runs/logs/v2_tier_f_train.log`; a line
+  every 1,000 steps; `best.pt`, `last.pt` and `stepNNNNNN.pt` appear in the run folder). Expected about 05:00.
+- Evaluation sets: `runs/logs/v2_sets.log` ends with SETSDONE and `runs/logs/v2_sets2.log` with SETS2DONE.
 
 ## What is left, in order
 
-1. Read the rehearsal: `uv run python scripts/v2_gate.py --model v2_rehearsal/best.pt`. Fix what it exposes.
-2. Full training: `caffeinate -i uv run python scripts/train_pfn.py configs/experiments/v2_tier_f_train.yaml
-   --checkpoint-every 10000 > runs/logs/v2_tier_f_train.log 2>&1 &` (about 5.5 h).
+1. (done) Rehearsal read.
+2. (running) Full training. If it was interrupted, there is no resume: start it again with
+   `caffeinate -i uv run python scripts/train_pfn.py configs/experiments/v2_tier_f_train.yaml
+   --checkpoint-every 10000 --name v2_tier_f_train --overwrite > runs/logs/v2_tier_f_train.log 2>&1 &`.
 3. Then the no-context baseline (`--no-context --steps 10000`, as Phase 8 did), and Tier S
    (`configs/experiments/v2_tier_s_train.yaml`) with its baseline.
 4. `scripts/fit_coverage.py configs/experiments/v2_tier_f_train.yaml --write`.
