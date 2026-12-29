@@ -1,7 +1,7 @@
 # Simulator v3: the corrections to v2, and what they did
 
 Built 2026-12-29 from documents the owner supplied and open copies found the same day, against `configs/experiments/v3_marks.yaml`,
-committed before anything was changed (`2eea3b7`). The corrected simulator is commit `7f6d58a`; `tier_f` now means it. Failures come
+committed before anything was changed (`2eea3b7`). The corrected simulator is commit `7f6d58a` and the one after it that separates the sexes (A-139); `tier_f` now means it. Failures come
 first in each section. The network's sections are filled in after tonight's training.
 
 ## What changed, and why
@@ -13,6 +13,7 @@ first in each section. The network's sections are filled in after tonight's trai
 | How restitution falls with speed | three lab plates, 0.65 of their slope kept to fit whole clubs | nine real driver heads as measured; the fitted share is gone | R22-04 (A-123) |
 | 1990s drivers | 44.75 in long in 1997 | 45 in | Callaway's 1998 catalogue (A-129) |
 | Length far from the golfer's own | gain nearly stops after 2 in | slows (power 0.7 +/- 0.6) | Kenny 2008, R18 (A-127) |
+| Women's paths and faces | one rule for both sexes | paths differ 1.30 times as much between golfers, faces follow them less (0.46 against 0.74) | R22-01 by sex; Shanghai agrees, unfitted (A-139) |
 | Driver centre of gravity | 38 mm deep, sweet spot at the face centre | 36 mm, sweet spot 2.5 mm above it | MyGolfSpy 2019 (A-025) |
 | Heads since 2010 | restitution all but fixed | varies by 0.006, up to 0.845 | R22-04 (A-129) |
 | Club speed's block-to-block offset | 1.0% | 0.8%, in line with the smaller shot-to-shot spread | (A-132) |
@@ -26,20 +27,24 @@ read and nothing was fitted to it.
 
 ### Failed
 
-1. **New mark: the driver's spin axis varies 1.60 times as much as published; the mark is 0.70 to 1.40.** By category 1.58, 1.48, 1.15
-   and 2.45. The spin axis follows face against path. Jones's own face scatter, by motion capture, implies more tilt than his radar
-   shows, most of all in the weakest category (3.6 deg, where the next better one has 6.0). Nothing was tuned to close it.
-2. **Older band: men's category 1 6-iron lateral spread is 27% wide; the band is 25%** (it was 17%). Good players' faces vary more
-   than was assumed.
+1. **New mark: the driver's spin axis varies 1.56 times as much as published; the mark is 0.70 to 1.40.** By category 1.54, 1.43, 1.13
+   and 2.38. The v2 simulator would have failed it too, at 1.47.
+   - The cause is face angle against path, not gear effect or mishits: with the face on the path the spread halves, and without toe
+     strikes or mishits it hardly moves.
+   - It is men's drivers. R22-01's better men and the Shanghai men (1.6 deg of face-to-path, ours 2.6) say the same; women were too
+     *narrow*, and one rule had served both. Separating them (A-139) took the ratio from 1.60 to 1.56. No sourced cause for the rest
+     was found, and nothing was tuned to this mark.
+2. **Older band: men's category 1 driver lateral spread is 25.01% wide; the band is 25%** (19% in v2; 22% on average over seven other
+   random draws). Good players' faces vary more than was assumed.
 3. Still failing from v2: R19's Table 7 as written.
 
-The women's category 3 driver row, 41% wide in v2 with a 40% band, is back inside at 29%.
+The women's category 3 driver row, 41% wide in v2 with a 40% band, is back inside at 20%.
 
 ### Passed
 
 | Mark | Before | Now |
 |---|---|---|
-| What the ball does, 40 published spreads held out: typical log error, must improve | 0.318 | 0.258 |
+| What the ball does, 40 published spreads held out: typical log error, must improve | 0.311 | 0.249 |
 | Ten channel averages within 0.70 to 1.40 | | 9 of 10 (the exception is above) |
 
 ### An independent look
@@ -51,8 +56,12 @@ report's, categories 1 to 4:
 |---|---|---|
 | Ball speed | 1.40, 1.01, 0.85, 0.79 | 1.42, 1.02, 0.88, 0.90 |
 | Spin rate | 1.11, 0.79, 0.77, 0.79 | 1.12, 0.83, 0.86, 0.99 |
-| Lateral | 1.06, 1.12, 1.10, 1.14 | 1.19, 1.16, 1.05, 1.00 |
-| Launch angle | 1.14, 1.02, 0.89, 1.13 | 1.09, 1.00, 0.97, 1.38 |
+| Lateral | 1.13, 1.19, 1.17, 1.20 | 1.25, 1.23, 1.11, 1.06 |
 
-Better where v2 was too tight, worse for category 1 lateral and category 4 launch. Weak drivers of the ball now top or sky more
-often: 1.7% of drives by 20 to 28 handicaps leave at under 1.1 times club speed, against 0.6%. No source was found for how often.
+(Lateral on the tests' random draws, the rest on one other. The rest were measured before the sexes were separated.)
+
+Better where v2 was too tight, worse for category 1 lateral. With launch angle, category 4 men came out 1.38 times as wide
+(1.13 in v2), all of it from mishits: 1.02 without them. Weak drivers of the ball now top or sky more
+often: 1.7% of drives by 20 to 28 handicaps leave at under 1.1 times club speed, against 0.6%. Counted by Jones's own rule (shots outside Tukey's fences, of 11), our golfers have as many
+outlying drives as his: ball speed 0.43, 0.45, 0.51 and 0.60 against 0.4, 0.3, 0.6 and 0.6. With a 5-iron ours have more (0.8 against
+0.5): fat shots, which his artificial turf forgives.

@@ -170,13 +170,20 @@ class Population:
         iron_path = (spec_i.spec.mean + spec_i.spec.sd * variety * z_iron) * spec_i.to_si
 
         path = torch.stack([driver_path, iron_path], dim=-1)
+        # Women's paths differ more from golfer to golfer than men's, and their faces follow less.
+        middle = torch.stack([s.spec.mean * torch.tensor(s.to_si) for s in (spec_d, spec_i)])
+        wider = torch.where(is_female, fixed("path_spread_women"), 1.0)[:, None]
+        path = middle + wider * (path - middle)
         # One habit of aiming the face open or closed, showing up more with irons than with driver.
         driver_face_dev = style("driver_face_between")
         iron_to_driver = (
             self.params["iron_face_between"].spec.sd / self.params["driver_face_between"].spec.sd
         )
         face_dev = torch.stack([driver_face_dev, iron_to_driver * driver_face_dev], dim=-1)
-        face = draw("face_per_path")[:, None] * path + face_dev
+        follow = draw("face_per_path") + torch.where(
+            is_female, fixed("face_per_path_women") - self.params["face_per_path"].spec.mean, 0.0
+        )
+        face = follow[:, None] * path + face_dev
 
         # Sources disagree on amateurs' mean driver attack angle: their average is `attack_shift`
         # from the anchors, and their disagreement widens the spread between golfers.

@@ -56,6 +56,8 @@ DIRECTION = {
     "driver_face_between": "sd",
     "iron_face_between": "sd",
     "corr_path_face": "value",
+    "face_per_path_women": "value",
+    "path_spread_women": "value",
 }
 # Within-golfer scatter: parameter of configs/prior/population.yaml -> channel of the two studies
 # that measured it, and which growth with handicap it follows.
@@ -377,8 +379,8 @@ class PopulationFit:
     start = np.array([0.02, 1.5, 2.0, 1.3, 0.07])
 
     # Direction: prior centre and sd of the fitted parameters, in DIRECTION order.
-    direction_start = np.array([0.6, 1.5, 1.5, 0.4])
-    direction_sd = np.array([0.2, 1.0, 1.0, 0.2])
+    direction_start = np.array([0.6, 1.5, 1.5, 0.4, 0.6, 1.0])
+    direction_sd = np.array([0.2, 1.0, 1.0, 0.2, 0.2, 0.3])
 
     def tolerance(self, slot: str, row: str) -> float:
         """Log-scale tolerance for a published direction spread: 10% for the model, plus sampling
@@ -429,7 +431,7 @@ class PopulationFit:
             self.direction_start,
             x_scale=self.direction_sd,
             diff_step=0.02,
-            bounds=([0.0, 0.1, 0.1, 0.0], [1.0, 6.0, 6.0, 0.8]),
+            bounds=([0.0, 0.1, 0.1, 0.0, 0.0, 0.5], [1.0, 6.0, 6.0, 0.8, 1.0, 2.0]),
             loss="soft_l1",
             max_nfev=25,
         )

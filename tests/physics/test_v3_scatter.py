@@ -68,9 +68,9 @@ def test_what_the_ball_does_varies_as_measured(ratios, slot, channel):
     low, high = MARKS["outcome_scatter_ratio"]
     ratio = mean_ratio(ratios[slot, channel])
     if (slot, channel) == ("driver", "spin_axis") and ratio > high:
-        # FAILED MARK (v3_marks.yaml), kept as written. The axis follows face against path; his
-        # radar shows less of it than his own face scatter, by motion capture, would give, above
-        # all in the weakest category (3.6 deg, where the next better one has 6.0).
+        # FAILED MARK (v3_marks.yaml), kept as written. The axis follows face against path, and
+        # men's drivers have too much of it: R22-01's better men and the Shanghai men say so too.
+        # Letting women differ (A-139) closed a little of it. No sourced cause for the rest.
         pytest.xfail(f"driver spin axis varies {ratio:.2f} times as much as published; mark 1.40")
     assert low <= ratio <= high
 
@@ -88,3 +88,17 @@ def test_delivery_scatter_is_the_measured_one(ratios):
     for (slot, channel), values in ratios.items():
         if channel not in MARKS["outcome_channels"]:
             assert mean_ratio(values) == pytest.approx(1.0, abs=0.3), (slot, channel)
+
+
+def test_womens_faces_stray_further_from_their_paths_than_mens(sim):
+    """The Shanghai tuning golfers (`xiang-2026-tdcs-data`, mean |face to path| over 19 men and 14
+    women, fitted to nothing): 1.6 against 3.1 deg with driver, 2.1 against 3.2 with a 7-iron. Band:
+    at least a quarter more for women, half the smaller of the two published differences."""
+    for slot in ("driver", "7i"):
+        size = {}
+        for female in (False, True):
+            g = make_generator(9)
+            golfers = sim.population.sample(3000, g, handicap=6.0, female=female)
+            s = sim.swing(golfers, slot, 5, g)
+            size[female] = (s.launch.contact_face - s.delivery.path).abs().mean().item()
+        assert size[True] > 1.25 * size[False], slot
