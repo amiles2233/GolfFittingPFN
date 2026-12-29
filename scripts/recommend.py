@@ -48,6 +48,7 @@ from golfpfn.recommend import (
     Scale,
     advise,
     compare,
+    of,
 )
 from golfpfn.runs import RUNS
 from golfpfn.sim.club import load_catalogue
@@ -132,10 +133,12 @@ def main() -> None:
     averaged = any(session.clubs[k].slot == slot for k in session.averages)
     model = Trained.load(checkpoint)
     if current is None:
-        tests = ClubTests.load(checkpoint, CLUB_TESTS_AVERAGES if averaged else CLUB_TESTS)
+        path = of(checkpoint, CLUB_TESTS_AVERAGES if averaged else CLUB_TESTS)
+        tests = ClubTests.load(checkpoint, path)
         advice = compare(session, model, tests, load_catalogue())
     else:
-        calibration = Calibration.load(checkpoint, AVERAGES if averaged else ARTIFACT)
+        path = of(checkpoint, AVERAGES if averaged else ARTIFACT)
+        calibration = Calibration.load(checkpoint, path)
         advice = advise(session, current, candidates, model, calibration, load_catalogue())
     print(text(advice))
 

@@ -18,7 +18,7 @@ import torch
 from golfpfn.config import load_yaml
 from golfpfn.eval.report import evaluate, expected_sg, write_report
 from golfpfn.models.pfn.train import Trained
-from golfpfn.recommend import Calibration, features, predicted_gain
+from golfpfn.recommend import ARTIFACT, Calibration, features, of, predicted_gain
 from golfpfn.rng import make_generator
 from golfpfn.runs import RUNS
 from golfpfn.tasks.encoding import decode_clubs, unchanged
@@ -114,7 +114,7 @@ def main() -> None:
 
     if "fresh golfers" in data:
         try:
-            cal = Calibration.load(checkpoint)
+            cal = Calibration.load(checkpoint, of(checkpoint, ARTIFACT))
         except RuntimeError as e:
             rows.append(("advice calibration", str(e), "", None))
         else:

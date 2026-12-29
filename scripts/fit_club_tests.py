@@ -35,6 +35,7 @@ from golfpfn.recommend import (
     ClubTests,
     evenly,
     features,
+    of,
     predicted_gain,
     predicted_gap,
 )
@@ -196,7 +197,7 @@ def main() -> None:
               "irons": ~alone["driver"],
               "irons with most specs unknown": ~alone["driver"] & vague}  # fmt: skip
     paths = (ARTIFACT, GAPS) if how is None else (AVERAGES, GAPS_AVERAGES)
-    before = tuple(Calibration.load(checkpoint, p) for p in paths)
+    before = tuple(Calibration.load(checkpoint, of(checkpoint, p)) for p in paths)
     lines = ["# Club tests: no club is the golfer's own", "",
              f"Fitted on {len(two['gain'])} tests with both hit, {len(alone['gain'])} with "
              f"one, {st["draws"]} per golfer.", "",
@@ -220,7 +221,7 @@ def main() -> None:
     run = start_run(f"{args.config.stem}-seed{st['seed']}", st, overwrite=True)
     (run / "report.md").write_text(text)
     if args.write:
-        tests.save(CLUB_TESTS if how is None else CLUB_TESTS_AVERAGES)
+        tests.save(of(checkpoint, CLUB_TESTS if how is None else CLUB_TESTS_AVERAGES))
 
 
 if __name__ == "__main__":

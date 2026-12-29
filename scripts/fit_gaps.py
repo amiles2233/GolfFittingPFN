@@ -24,6 +24,7 @@ from golfpfn.recommend import (
     GAPS_AVERAGES,
     Calibration,
     features,
+    of,
     predicted_gap,
     shots_with,
 )
@@ -152,7 +153,9 @@ def main() -> None:
     run = start_run(f"{args.config.stem}-seed{st['seed']}", st, overwrite=True)
     (run / "report.md").write_text(text)
     if args.write:
-        cal.save(GAPS_AVERAGES if how else GAPS)
+        path = of(checkpoint, GAPS_AVERAGES if how else GAPS)
+        path.parent.mkdir(exist_ok=True)
+        cal.save(path)
 
 
 if __name__ == "__main__":

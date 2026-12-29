@@ -22,7 +22,8 @@ from matplotlib.ticker import MaxNLocator  # noqa: E402
 from golfpfn.ingest.schema import Session  # noqa: E402
 from golfpfn.ingest.typed import read_typed  # noqa: E402
 from golfpfn.models.pfn.train import Trained  # noqa: E402
-from golfpfn.recommend import (  # noqa: E402
+from golfpfn.recommend import (
+    # noqa: E402
     ARTIFACT,
     AVERAGES,
     CLUB_TESTS,
@@ -33,6 +34,7 @@ from golfpfn.recommend import (  # noqa: E402
     Calibration,
     ClubTests,
     Option,
+    of,
 )
 from golfpfn.replay import Calibrations, Replay, replay  # noqa: E402
 from golfpfn.runs import RUNS  # noqa: E402
@@ -217,9 +219,11 @@ def main() -> None:
     order = [current, *others] if current else others
 
     def pair(shots: Path, averages: Path) -> tuple[Calibration, Calibration]:
-        return Calibration.load(checkpoint, shots), Calibration.load(checkpoint, averages)
+        return tuple(Calibration.load(checkpoint, of(checkpoint, p)) for p in (shots, averages))
 
-    tests = tuple(ClubTests.load(checkpoint, p) for p in (CLUB_TESTS, CLUB_TESTS_AVERAGES))
+    tests = tuple(
+        ClubTests.load(checkpoint, of(checkpoint, p)) for p in (CLUB_TESTS, CLUB_TESTS_AVERAGES)
+    )
     calibrations = Calibrations(pair(ARTIFACT, AVERAGES), pair(GAPS, GAPS_AVERAGES), tests)
     r = replay(session, order, model, calibrations, catalogue, own=current is not None)
     print(table(r))

@@ -54,11 +54,20 @@ GAPS_AVERAGES = ARTIFACT.with_name("carry_gap_averages.json")
 CLUB_TESTS = ARTIFACT.with_name("club_tests.json")  # and for comparing without a current club
 CLUB_TESTS_AVERAGES = ARTIFACT.with_name("club_tests_averages.json")
 GAP_UNIT = 100 * YARD  # carry gaps are calibrated in 100 yd, which FLOOR and the fit's start suit
-N_FEATURES = 10  # of `features`
+# The network whose calibrations sit directly in artifacts/; another's are in a folder of its run's
+# name, so that fitting one never overwrites another's.
+DEFAULT_RUN = "phase8_tier_f_train"
+N_FEATURES = 12  # of `features`
 COUNTS = (9, 3, 4)  # among them, log1p shots with: the current club, the candidate, other clubs
 DRIVER, FAR_LOG, SIZE_LOG, OTHER_HEAD, UNKNOWN = 1, 2, 5, 6, 7
+# How far apart two heads' release years are known to be, and whether that is unknown. Added with
+# simulator v2, last, so that calibrations fitted before it still load: they have no coefficients
+# for these and ignore them.
+YEARS = (10, 11)
 HEAD_START = (0, OTHER_HEAD, UNKNOWN)  # what the head start depends on besides the kind of club
-N_SLOPE, N_SCALE = len(COUNTS) + 1, N_FEATURES + 6  # of `slope_features`, `scale_features`
+N_SLOPE, N_SCALE = len(COUNTS) + 2, N_FEATURES + 6  # of `slope_features`, `scale_features`
+BEFORE_YEARS = (len(COUNTS) + 1, N_FEATURES - len(YEARS) + 6)  # the same before simulator v2
+DECADE = 10.0  # years; the unit of a known gap in release years
 FARTHEST = 4.0  # sds; beyond any training candidate, a prediction earns no more trust
 FLOOR = 0.003  # strokes; keeps the log of a near-zero prediction finite
 
@@ -114,6 +123,9 @@ def features(
     # The share of all readings the session has, over its shots.
     seen = decode_context(context)["mask"].double().mean(-1) * mask
     reported = seen.sum(-1) / mask.sum(-1).clamp(min=1)
+    year = HIDEABLE.index("year")
+    other_head = ~q["same_head"]
+    year_known = q["change_known"][..., year]
     x = torch.stack([
         torch.ones_like(far),
         driver,
@@ -121,10 +133,12 @@ def features(
         hits[:, 1:].log1p(),
         other.clamp(min=0).log1p(),
         (predicted.abs() + FLOOR).log(),
-        (~q["same_head"]).double(),
+        other_head.double(),
         (~q["change_known"]).double().mean(-1),
         reported[:, None].expand_as(far),
         hits[:, :1].log1p().expand_as(far),
+        torch.where(other_head & year_known, q["change"][..., year].abs() / DECADE, 0.0),
+        (other_head & ~year_known).double(),
     ], -1)  # fmt: skip
     return x, far
 
@@ -132,14 +146,27 @@ def features(
 def slope_features(x: torch.Tensor) -> torch.Tensor:
     """What a prediction's trust depends on besides the kind of club: shots, and known distance."""
     far = x[..., FAR_LOG].exp().clamp(max=FARTHEST)
-    return torch.cat([x[..., COUNTS], far[..., None]], -1)
+    return torch.cat([x[..., COUNTS], far[..., None], x[..., YEARS[:1]]], -1)
 
 
 def scale_features(x: torch.Tensor) -> torch.Tensor:
-    """`features`, and how distance and size of the prediction act per kind of club and head."""
+    """`features`, and how distance and size of the prediction act per kind of club and head. The
+    release-year features come last (see YEARS)."""
     driver, far, size, other = (x[..., i] for i in (DRIVER, FAR_LOG, SIZE_LOG, OTHER_HEAD))
     products = [driver * far, driver * size, other * far, other * size, far * size, driver * other]
-    return torch.cat([x, torch.stack(products, -1)], -1)
+    first = N_FEATURES - len(YEARS)
+    return torch.cat([x[..., :first], torch.stack(products, -1), x[..., first:]], -1)
+
+
+def home(checkpoint: Path) -> Path:
+    """The folder a network's calibrations live in."""
+    run = checkpoint.parent.name
+    return ARTIFACT.parent if run == DEFAULT_RUN else ARTIFACT.parent / run
+
+
+def of(checkpoint: Path, path: Path) -> Path:
+    """A network's own copy of the calibration that `path` is for the default network."""
+    return home(checkpoint) / path.name
 
 
 def with_catalogue(
@@ -206,7 +233,8 @@ class Calibration:
         return cls(**json.loads(path.read_text())).checked(checkpoint, path)
 
     def checked(self, checkpoint: Path, path: Path) -> "Calibration":
-        if len(self.log_scale) != N_SCALE or len(self.slope_more) != N_SLOPE:
+        sizes = (len(self.slope_more), len(self.log_scale))
+        if sizes not in ((N_SLOPE, N_SCALE), BEFORE_YEARS):
             raise RuntimeError(f"{path} has an older form; fit it again")
         if self.checkpoint != file_hash(checkpoint):
             raise RuntimeError(f"{path} belongs to another network; fit it again")
@@ -214,12 +242,14 @@ class Calibration:
 
     def centre(self, x: torch.Tensor, predicted: torch.Tensor) -> torch.Tensor:
         """Expected true gain."""
-        more = slope_features(x) @ torch.tensor(self.slope_more, dtype=torch.float64)
+        w = torch.tensor(self.slope_more, dtype=torch.float64)
+        more = slope_features(x)[..., : len(w)] @ w
         kind = self.slope_driver * x[..., DRIVER] + self.slope_iron * (1 - x[..., DRIVER])
         return predicted * (kind + more).clamp(min=0)  # little evidence never turns it around
 
     def scale(self, x: torch.Tensor) -> torch.Tensor:
-        return (scale_features(x) @ torch.tensor(self.log_scale, dtype=torch.float64)).exp()
+        w = torch.tensor(self.log_scale, dtype=torch.float64)
+        return (scale_features(x)[..., : len(w)] @ w).exp()
 
     def chance(self, x: torch.Tensor, predicted: torch.Tensor, above: float = 0.0) -> torch.Tensor:
         """P(true gain > above)."""

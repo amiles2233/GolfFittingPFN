@@ -80,7 +80,9 @@ The Phase 8 network stays the default until the v2 network passes every mark in
 `configs/experiments/v2_marks.yaml`; see `docs/simulator_v2_results.md` for where that stands.
 `scripts/fit_coverage.py <training experiment> --write` measures what training sessions look like, for
 the check that warns of sessions outside them (`golfpfn.coverage`; needed after changing the training tier).
-`scripts/rank_assumptions.py` ranked the assumptions by effect before the rebuild.
+`scripts/rank_assumptions.py` ranked the assumptions by effect before the rebuild. A network other
+than the Phase 8 one keeps its calibrations in `artifacts/<its run's name>/`, where the fitting scripts
+put them and `recommend.py --model` finds them.
 `scripts/calibrate_population.py --write`, `scripts/calibrate_physics.py --write`, then
 `scripts/calibrate_outcomes.py --write`, repeated until they settle, refit the calibrated
 constants; then `scripts/calibrate_estimates.py --write` for how devices estimate readings. After any change to `configs/physics/{aero,ball,environment,ground}.yaml`, rerun
@@ -90,8 +92,8 @@ experiment's tasks; `scripts/train_pfn.py` trains a PFN from an experiment's `tr
 (`--no-context` for the baseline, `--checkpoint-every` to keep checkpoints);
 `scripts/generate_tasks.py --shift <name>` writes evaluation sets under a prior shift from
 `configs/shifts/`; `scripts/phase1_gate.py` to `scripts/phase6_gate.py` print the gate tables (`phase5_gate.py --prefix phase7` for Phase 7;
-`phase8_gate.py` judges Phase 8 against `configs/experiments/phase8_marks.yaml`, and with
-`--marks configs/experiments/v2_marks.yaml` the simulator v2 network against its own)
+`phase8_gate.py` judges Phase 8 against `configs/experiments/phase8_marks.yaml`, and
+`v2_gate.py` the simulator v2 network against `configs/experiments/v2_marks.yaml`)
 (Phase 5 writes one report per evaluation set to `runs/phase5_gate/`). `scripts/session_size.py` runs the session-size study
 (the exact Tier S posterior on each session design; about 6 h with 3 workers; see "Session size" in
 `docs/design.md`). `scripts/real_same_club.py` checks the PFN on the real practice sessions in

@@ -56,7 +56,26 @@ TESTS = ClubTests(
 )
 
 
-def test_fit_recovers_a_known_calibration():
+# The same with coefficients for how far apart two heads' release years are (simulator v2).
+# CALIBRATION itself is in the form of before, which must keep loading and working.
+WITH_YEARS = Calibration(
+    0.8, 0.9, [*CALIBRATION.log_scale, 0.2, 0.1], 4.0, "none",
+    slope_more=(*CALIBRATION.slope_more, -0.1),
+)  # fmt: skip
+
+
+def test_a_calibration_from_before_release_years_ignores_them():
+    x = torch.randn(50, N_FEATURES, generator=make_generator(1), dtype=torch.float64)
+    changed = x.clone()
+    changed[:, -2:] += 1.0
+    predicted = torch.full((50,), 0.02, dtype=torch.float64)
+    assert torch.equal(CALIBRATION.scale(x), CALIBRATION.scale(changed))
+    assert torch.equal(CALIBRATION.centre(x, predicted), CALIBRATION.centre(changed, predicted))
+    assert not torch.equal(WITH_YEARS.scale(x), WITH_YEARS.scale(changed))
+    assert CALIBRATION.checked.__func__ is WITH_YEARS.checked.__func__
+
+
+def test_fit_recovers_a_known_calibration(CALIBRATION=WITH_YEARS):
     g = make_generator(0)
     n = 40_000
     x = torch.zeros(n, N_FEATURES, dtype=torch.float64)

@@ -31,6 +31,7 @@ from golfpfn.recommend import (
     Rule,
     Scale,
     features,
+    of,
     predicted_gain,
     shots_with,
 )
@@ -259,7 +260,9 @@ def main() -> None:
     (run / "report.md").write_text(text)
     cal.save(run / "advice.json")
     if args.write:
-        cal.save(ARTIFACT if how is None else AVERAGES)
+        path = of(checkpoint, ARTIFACT if how is None else AVERAGES)
+        path.parent.mkdir(exist_ok=True)
+        cal.save(path)
     print(text)
 
 

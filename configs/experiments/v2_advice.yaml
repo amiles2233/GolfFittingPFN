@@ -1,0 +1,10 @@
+# Advice calibration for the simulator v2 network (scripts/fit_advice.py). Saved under
+# artifacts/v2_tier_f_train/, so that the Phase 8 network's calibration stays where it is.
+model: v2_tier_f_train/best.pt
+fit: v2_advice_fit-seed20290133        # 8,192 golfers
+run: v2_tier_f-seed20290121            # tested on these
+shifted: v2_tier_f-seed20290121-adaptation_wide
+seed: 20290131
+short:                  # each golfer again, with the session cut short (A-119)
+  shots: [3, 12]        # at most this many with each club, drawn per session
+  p_only_current: 0.5   # and none with any other club
