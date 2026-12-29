@@ -50,8 +50,9 @@ values fitted to anything. They were not compared with the videos.
 
 ## The network
 
-Training: `runs/v2_tier_f_train`, 100,000 steps from commit `ebe05af`, started 2026-12-28 23:33. Evaluation sets were generated
-by the same commit.
+Training: `runs/v2_tier_f_train`, 100,000 steps from commit `f3a33b0`, started 2026-12-29 00:04. Evaluation sets were generated
+by the same commit. (The two tables below were made on the sets of an hour earlier, whose sessions held at least 10 shots; the
+final sets hold as few as 3. The Phase 8 table is redone on the final sets further down.)
 
 ### The Phase 8 network on the new tests (the "old" column)
 

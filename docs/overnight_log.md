@@ -107,6 +107,14 @@ Newest entry last. Times are local (EST).
   lean large (z -1.0 and -1.4 on 5 golfers). Nothing beyond 2. Nothing was changed because of it.
 - **00:02** `artifacts/coverage.json` written from 16,384 training sessions.
 
+- **00:04** **Training restarted once more**, from `f3a33b0`. A dry run of the video scoring script on made-up
+  shots (not the videos) showed the coverage check flagging a 6-shot session: training sessions held at least 10
+  shots, and fittings and videos often show 5 to 8 a club. Training and evaluation sessions now hold as few as 3
+  shots with the golfer's own club and 2 with each other. The run stopped had gone 30 minutes. Evaluation sets
+  and the coverage ranges are being regenerated; the post-training pipeline is queued again after them.
+  The rehearsal, and the Phase 8 network's table on the new tests, were on the sets before this change; the
+  Phase 8 table will be redone on the final sets.
+
 ## Failed marks so far
 
 - **Simulator mark `moi_mean_loss_difference` FAILS as written.** The mark: mean carry lost to a tour strike
@@ -120,10 +128,10 @@ Newest entry last. Times are local (EST).
 
 ## Running
 
-- **Full Tier F training**, started 23:33, `runs/v2_tier_f_train` (log `runs/logs/v2_tier_f_train.log`; a line
-  every 1,000 steps; `best.pt`, `last.pt` and `stepNNNNNN.pt` appear in the run folder). Expected about 05:15.
-- `scripts/v2_after_training.sh`, waiting for the training to end (see 23:53 above).
-- Evaluation sets: done at 23:51.
+- **Full Tier F training**, started 00:04 (third start; see the timeline), `runs/v2_tier_f_train` (log `runs/logs/v2_tier_f_train.log`; a line
+  every 1,000 steps; `best.pt`, `last.pt` and `stepNNNNNN.pt` appear in the run folder). Expected 06:00 to 07:00.
+- Evaluation sets regenerating (`runs/logs/v2_sets.log` ends with SETSDONE), then the coverage ranges.
+- `scripts/v2_after_training.sh` starts when the sets are done and waits for the training to end (see 23:53).
 
 ## What is left, in order
 
