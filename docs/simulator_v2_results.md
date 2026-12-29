@@ -84,6 +84,31 @@ calibrated range 81% (range +/-8.6 yd). Advice for another head: said 78%, helpe
 
 (Filled in when training ends.)
 
+## A new held-out check of the simulator: one magazine's per-golfer club tests
+
+Found tonight by the test-data search (`simulator_evidence.md`, "Test data"): Plugged In Golf's tests at a fitter's, each golfer's
+means for each club condition, transcribed by one research agent from the printed tables (one reading, not checked by a second;
+`data/public/pluggedingolf_myths/transcribed_driver_tests.csv`, git-ignored, copyrighted tables). Nothing in the simulator was fitted
+to it, and the simulator was frozen and training before it was looked at.
+
+**Rules, written 2026-12-28 23:58 before computing anything.** While listing the file's columns two rows were printed and seen (one
+golfer's modern and 2000s drivers); nothing was changed because of them.
+
+- *What is compared:* the simulator's prior for what a club change does to club speed (A-127, A-129, A-132), not the network.
+- *Length test* (44, 45 and 46 in drivers): each golfer's club speed at 46 in over 44 in, in percent. Predicted: the same change for
+  simulated golfers given the reference driver at those lengths, same parts.
+- *Shaft weight test:* each golfer's club speed with the heaviest shaft over the lightest, in percent. Predicted: the same for
+  simulated golfers given those shaft masses.
+- *Old against new test* (four drivers from four decades, models not named): each golfer's club speed and carry with the modern
+  driver over each older one. Predicted: simulated golfers with heads drawn for 2013 against 2005, 1995 and 1985.
+- *Simulated golfers:* 4,000 men of handicap 5 to 15, a guess at the panels ("better than average").
+- *Noise:* each condition is a block of 5 to 7 shots, so a predicted difference between two conditions carries two block offsets
+  (A-132) and two averages' shot noise besides the golfer's own response.
+- *Judged by:* z = (observed mean change over the panel minus predicted mean) / (predicted sd of one golfer's observed change /
+  sqrt(golfers)). Within 2 is consistent; beyond is a miss, reported as one. Also reported: the sd between golfers, observed and
+  predicted. Panels are 4 to 10 golfers, so this can catch a large error only.
+- Whatever comes out is reported. It changes nothing in the simulator tonight.
+
 ## Real data, scored once, last
 
 **Rules written before scoring** (2026-12-28, 23:00, before any v2 network had seen a video):
