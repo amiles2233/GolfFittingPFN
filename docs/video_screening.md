@@ -249,3 +249,75 @@ One of the Elyte 10.5's eight carries was worked out from the averages shown.
    golfers only.
 
 `data/public/youtube/check_ranges.py` (git-ignored, like the shots) makes these numbers.
+
+## Old clubs against new (rules written 2026-12-28, before the search)
+
+Asked for after Rick Shiels' 1991 Big Bertha against a 2023 Paradym (`QWL2C6tmp4s`): tests of different generations of club that
+show every shot. That video suggested the search, so it is reported apart, as are others already read.
+
+- *Which videos*: eight fixed searches, the first 12 results of each in YouTube's order, shorts and repeats dropped, at most 8 per channel.
+- *Which fit*: one golfer hits two or more drivers, or the same iron, in one session, from models at least 2 years apart in release. Years come from
+  the video, or else from what is generally known, and are marked so.
+- *Grades*: as above. A needs every carry, 5 shots a club and both lofts. Videos with averages only are listed if ball speed and carry are given
+  for two clubs, since the tool takes averages now; they are not grade A.
+- *Which shots*: every shot ever seen on a list, as above.
+- *Reported for each*: the newer club against the older, whichever way it points: the video's figure, ours over all shots with a standard error,
+  the network's prediction from the first club's shots, and its odds.
+- *Stop rule*: none; this is a set of examples. How many fit and how many are A is reported whatever it is.
+
+Searches: (1) old driver vs new driver; (2) 10 year old driver vs new driver test; (3) 20 year old driver vs new driver trackman;
+(4) old irons vs new irons 7 iron test launch monitor; (5) driver technology comparison every generation tested; (6) has driver technology
+improved gcquad data; (7) Rick Shiels old driver vs new; (8) old vs new driver every shot data foresight.
+
+### Results (2026-12-28)
+
+The searches gave 63 videos after limits. 37 looked on topic by title and had their thumbnails scanned; the five already read are not among them.
+
+| Grade | Videos | Which |
+|---|---|---|
+| A | 3 | `G5Sf4cZwusc` Rick Shiels, Great Big Bertha 1997 and 2015; `pse3AoU1LGo` Elite Performance, Titleist 975D and GTS2; `nRKt_OzCqPk` 2nd Swing, Titleist 910 and TS (three more drivers in it are B) |
+| B, 5 or more shots a club | 7 | `2Bbej2E7_r4`, `NmXMw_KeUoQ`, `ub6G5gWrSjk` (2nd Swing: TaylorMade, Cobra, Ping drivers) and `CwLt1DJL1I4`, `FYgqylAj-Zg` (2nd Swing irons): every shot, but lofts missing or guessed aloud. `iMy4pLrHms4` (Golfshake blades): shots 1-4 and 15 are not in the table. `oEEtCaMo8XY` (SAS Golf): the golfer says bad shots were cut |
+| B, about 3 shots a club | 4 | `H7IeNdMfXxQ`, `pHo_Y3cHM1o`, `Nyste4HX2E8`, `_8tEghFavCU`; only the first was entered |
+| C, averages | 18 | `h5nqIa2HJQM`, `y6-HFtesOjg`, `Cz-Xq-MfLNs`, `u2Hb6Sz0N2g` read; 14 more seen on thumbnails only |
+| No data, or on a course | 5 | |
+
+One comparison per golfer and test, the oldest club with 5 shots against the newest, newer minus older. "Predicted" uses only the club hit first,
+with no shaft lengths; it is the calibrated 80% range for the true gap. The odds use every shot.
+
+| Golfer | Older to newer | Video's gap | All shots (± 1 SE) | Predicted (80% range) | Newer better / same / older better |
+|---|---|---|---|---|---|
+| Rick Shiels | Great Big Bertha 1997 to 2015 | +39 | +38.6 ± 9.7 | -1 (-8 to +6) | 23 / 40 / 37% |
+| Thomas Campbell | TaylorMade 360 Ti (2003) to SIM Max (2020) | +18.5 | +29.7 ± 12.2 | 0 (-7 to +8) | 55 / 26 / 19% |
+| Elite Performance | Titleist 975D (1998) to GTS2 (2026) | +7 | +6.8 ± 2.2 | +3 (-5 to +12) | 33 / 44 / 23% |
+| SAS Golf | TaylorMade M2 (2016) to Stealth 2 (2023) | -5 | -5.1 ± 4.1 | -4 (-11 to +4) | 41 / 39 / 20% |
+| Michael Geiger | Titleist 910 (2010) to GT2 (2024) | 0 | -19.2 ± 12.7 | -2 (-10 to +6) | 21 / 31 / 48% |
+| Drew Mahowald | Cobra AMP Cell (2013) to DS-Adapt X (2025) | +13 | +13.4 ± 2.7 | -1 (-9 to +7) | 33 / 42 / 24% |
+| Drew Mahowald | Ping G5 (2005) to G440 (2025) | +19 | +19.2 ± 8.6 | -1 (-8 to +7) | 29 / 46 / 25% |
+| Ryan Rastall | 7-iron, Ultradyne 2 (1970s) to Blueprint (2019), same loft | +13.5 | +13.5 ± 3.1 | -1 (-6 to +5) | 23 / 8 / 68% |
+| Skylar Kistler | 6-iron, American Lady (old) to PXG 0211, about 30 to 24 deg | +32 | +32.0 ± 5.7 | +2 (-8 to +11) | 14 / 3 / 83% |
+| Mark Brooks | 7-iron, Hogan Apex (1999) to Ping i230 (2022) | +10.6 | +6.6 ± 3.0 | +1 (-6 to +8) | 59 / 10 / 31% |
+
+1. *The tool fails this test.* Three of ten gaps are inside the range, and seven were longer than predicted by more than 5 yd. Ranges about 3 times as wide would
+   fit best. It is told loft and length but not a club's age, and A-114 assumes two heads with the same specs are nearly alike, so it predicts
+   almost no change. The five earlier comparisons, all of clubs from about the same years, do not show this.
+2. *Its odds are wrong here too.* Rick Shiels' newer driver carried 39 yd farther and gets a 23% chance of being the better one. Two causes are known:
+   the odds are shrunk hard toward "nearly alike" when the known specs match, and irons get no credit for distance (modelling assumption 4 in `design.md`),
+   which is why both old blades are favored.
+3. *Newer was longer in 8 of 10, by 13.5 yd on average,* but these are not a fair sample: videos are made and titled for big gaps. In most of them
+   the clubs were hit from old to new, so warming up counts for the newer club; Thomas Campbell says as much. The two that hit the newer club first
+   (Elite Performance, Ryan Rastall) gave +7 and +13.5. Shafts differ too: Rick Shiels' newer driver is about 1.5 in longer.
+4. *Age alone does not settle it.* SAS Golf's four heads from 2016 to 2023, with one loft and one shaft, are within 8 yd of each other.
+5. *Dropped shots again, in 6 of the 10 videos.* The clearest: two poor GT2 shots were removed on air, which moved it from 259.7 yd, the shortest of Michael
+   Geiger's five drivers, to 278.5 and a verdict of best of the five. One of them reads 101.5 mph of club speed and a 1.60 smash factor, so it may be a misread.
+   Dropping can favor the old club too: without one bad 360 Ti shot, the SIM Max's gap falls from 29.7 to 18.5 yd.
+
+Limits: five of these golfers carry about 265 yd or more, where the network cannot tell distances apart (Rick Shiels with the old club, and the three
+iron players, do not). Most lofts are missing or guessed; unknown ones were given to the network as unknown. The two blades were entered at 34 deg,
+the Blueprint 7-iron's loft on a [retailer's page](https://www.golfio.com/ping-blueprint-iron-set-2019/) seen in search results only. Release years not said in a video are from general
+knowledge. The last DS-Adapt shot is worked out from the averages. In SAS Golf's table the rows labelled "Stealth 2" are the M2, as the golfer says at 5:43, and some M4
+rows were not readable; its odds against the M4 are not used, since its rows lack readings the M2's have.
+
+Shaft length was left out because the network handles big changes badly. Its candidates were trained with a spread of 0.75 in for drivers, and at 1.5 in it
+predicts a loss in either direction, though we assume longer means faster (A-041). The same goes for the 1991 Big Bertha entered 1.75 in shorter.
+
+`data/public/youtube/generations.py` (git-ignored, like the shots) makes these numbers.

@@ -89,9 +89,11 @@ This says nothing about choosing between clubs, since no club was hit in two ver
 by three golfers, read from public videos that show every shot, the tool saw the first club's shots and predicted the change in
 average carry. Four of five fell in its 80% range. They fit the assumed spread in how golfers adapt about 3 times better than one twice as
 wide. That is encouraging and far from settled, and it tests carry, not strokes.
+It does not hold for clubs of different generations: of ten tests of an old club against a new one, only three gaps fell in the range, and
+seven were longer than predicted by more than 5 yd. The tool is not told a club's age and assumes heads with the same specs are nearly alike.
 
 **Limits.**
-- Almost no real data, and only five comparisons on changing clubs, for carry alone. The simulator's assumptions (`docs/assumptions.md`) are sourced where possible, but
+- Almost no real data, and only about fifteen comparisons on changing clubs, for carry alone. The simulator's assumptions (`docs/assumptions.md`) are sourced where possible, but
   many are judgment calls, and how golfers adapt to a new club has almost no published data.
 - Recommendations are sensitive to that adaptation prior: if golfers adapt twice as variably as
   assumed (Tier F), the PFN's share of the best gain falls from 47% to 21%.
