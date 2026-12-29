@@ -79,7 +79,19 @@ Newest entry last. Times are local (EST).
   it gets wrong: the true carry gap between old and new heads is inside its 80% range 60% of the time (ranges of
   +/-5.8 yd where the gaps' sd is 16.9), and its advice for another head says 80% where 75% are helped.
 - **23:20** **Full Tier F training started**: `runs/v2_tier_f_train`, 100,000 steps, checkpoints every 10,000,
-  log `runs/logs/v2_tier_f_train.log`, from commit `6c98f39`. Phase 8 took 5.4 h; expect about 05:00.
+  log `runs/logs/v2_tier_f_train.log`, from commit `6c98f39`. Stopped at 23:23, see below.
+
+- **23:23** Stopped the training after three minutes: re-reading my own code I found old irons' faces drawn
+  deader than the config says (a loft term measured from the catalogue, not from the year's mean). Fixed, with
+  a test (`a39c38c`).
+- **23:30** An independent review of tonight's code (a fresh agent, read-only) came back: physics, the
+  exact-posterior mirror and both input layouts correct; the same iron bug; and three more, fixed in `ebe05af`:
+  the "one club lacks a group of readings" feature fired in about 5% of sessions, not 15%; a large spec change
+  could leave a shaft with no mass (floors added); and a calibration feature had started counting the release
+  year, which would have widened the Phase 8 network's ranges by about 4%.
+- **23:33** **Full Tier F training restarted** from `ebe05af` (the two earlier starts were stopped by me within
+  minutes and left nothing). Evaluation sets regenerated beside its first minutes, eight workers. The rehearsal
+  network and the first sets predate the two fixes; the rehearsal's conclusions do not turn on them.
 
 ## Failed marks so far
 
@@ -94,9 +106,9 @@ Newest entry last. Times are local (EST).
 
 ## Running
 
-- **Full Tier F training**, started 23:20, `runs/v2_tier_f_train` (log `runs/logs/v2_tier_f_train.log`; a line
-  every 1,000 steps; `best.pt`, `last.pt` and `stepNNNNNN.pt` appear in the run folder). Expected about 05:00.
-- Evaluation sets: `runs/logs/v2_sets.log` ends with SETSDONE and `runs/logs/v2_sets2.log` with SETS2DONE.
+- **Full Tier F training**, started 23:33, `runs/v2_tier_f_train` (log `runs/logs/v2_tier_f_train.log`; a line
+  every 1,000 steps; `best.pt`, `last.pt` and `stepNNNNNN.pt` appear in the run folder). Expected about 05:15.
+- Evaluation sets, regenerating since 23:33: `runs/logs/v2_sets.log` ends with SETSDONE.
 
 ## What is left, in order
 
