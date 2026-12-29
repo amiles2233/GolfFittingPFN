@@ -141,6 +141,14 @@ Newest entry last. Times are local (EST).
   new prior and 64% against 55% on old against new; level on Phase 8's kind of session (38% each); old-against-new
   carry gaps inside the calibrated range 80% of the time against 59%. `docs/simulator_v2_results.md` has the table.
 
+- **07:15** Baseline trained; calibrations refitted; **gate complete: 64 of 65 network marks**
+  (`runs/v2_gate/report.md`). Tier S training began by itself.
+- **07:16** Real data, each scored once: owner's sessions and CaddieSet same-club checks (carry a little better
+  than Phase 8's on both: pass); then the videos, last: **old against new 5 of 10 inside the range (mark 6;
+  Phase 8 had 3): fail**; similar age 5 of 5 (pass). Two of Drew Mahowald's comparisons printed identical odds;
+  I reran those two with more digits to check for a bug (0.2969 and 0.2997: a coincidence of rounding).
+- **07:20** `docs/simulator_v2_results.md` has every table and the verdict: the Phase 8 network stays the default.
+
 ## Failed marks so far
 
 - **Simulator mark `moi_mean_loss_difference` FAILS as written.** The mark: mean carry lost to a tour strike
@@ -155,24 +163,22 @@ Newest entry last. Times are local (EST).
   (it was 33%). Recorded as an expected failure with the reason (`tests/sim/test_simulator.py`).
 - **Network mark `advice_calibration` FAILS for the same head adjusted:** said 74.9%, helped 80.2%; the mark is
   within 5 points. Under-confident, not over. All advice together and advice for another head pass.
+- **Real mark `videos_old_new_inside` FAILS:** 5 of 10 true gaps inside the calibrated 80% range; the mark was 6;
+  the Phase 8 network had 3.
 
 ## Running
 
-- `scripts/v2_after_training.sh` (progress in `runs/logs/v2_after.log`): the no-context baseline since 06:29
-  (about 40 min), then the calibrations again, the gate (`runs/logs/v2_gate.log`, GATEDONE in the progress log),
-  then Tier S training and its baseline (about 1.5 h more; ALLDONE at the end).
+- `scripts/v2_after_training.sh` is on its last two steps: Tier S training (`runs/v2_tier_s_train`, started
+  07:16, about 75 min) and its no-context baseline (about 15 min more). `runs/logs/v2_after.log` ends with
+  ALLDONE. Nothing depends on them.
 
-## What is left, in order
+## What is left
 
-1. (done) Rehearsal read.
-2. (running) Full training. If it was interrupted, there is no resume: start it again with
-   `caffeinate -i uv run python scripts/train_pfn.py configs/experiments/v2_tier_f_train.yaml
-   --checkpoint-every 10000 --name v2_tier_f_train --overwrite > runs/logs/v2_tier_f_train.log 2>&1 &`.
-3. to 6. (queued) `scripts/v2_after_training.sh` does these unattended: baseline, calibrations, gate, Tier S.
-   If it is not running (`ps aux | grep v2_after_training`), start it again; finished steps would be redone, so
-   comment them out first. Then fill in `docs/simulator_v2_results.md` from `runs/v2_gate/report.md`.
-7. Videos, once: `data/public/youtube/generations_v2.py` and `check_ranges_v2.py`. Then the same-club checks.
-8. Keep Phase 8 as the default unless every network and real mark passes.
+1. Nothing is needed for the results above. The Phase 8 network is still the default, untouched.
+2. Not done: the Tier S gate against a fresh exact posterior (`scripts/fit_reference.py`, hours of sampling),
+   and the calibrations for sessions typed as averages for the v2 network (`docs/simulator_v2_results.md`,
+   "Verdict", lists the steps to make v2 the default if wanted).
+3. Nothing was pushed. The branch is `simulator-v2`.
 
 ## Decisions made for the owner
 
@@ -198,9 +204,24 @@ Newest entry last. Times are local (EST).
    counts as working around a refusal, delete the folders and the `turner-2021-thesis` row.
 8. **Per-shortcoming commits share files.** The changes touch the same modules, and commits cannot be split by
    hunk here, so each commit holds whole files and only the last of the build series is sure to pass the tests.
+10. **Training restarted three times** (23:23 for my own bug in old irons' faces, 23:33 after the review's
+    fixes, 00:04 to train on sessions as short as 3 shots), which moved its end from about 05:00 to 06:28. Each
+    restart was for something that would otherwise have been wrong in the network.
+11. **A new held-out check was run** on a magazine's per-golfer club tests found tonight, by rules written first.
+    If you would rather that data had stayed untouched for a later test, it has now been looked at once.
+12. **Short sessions.** Training and evaluation sessions hold as few as 3 shots with the golfer's own club (10
+    before). The evaluation sets named in the marks were regenerated to match; the marks did not change.
+13. **The second video check's rule for years:** the similar-age clubs' names carry no year, so their years went
+    in as unknown.
 9. **Tiers renamed as Phase 8 did it.** `tier_f` is now the full v2 simulator; what it was is `tier_f_phase8`,
    and the Phase 8 experiment configs point there. Saved task shards from before do not load (new columns).
 
 ## Blocked or listed for the owner
 
-(none yet)
+- Sites that refused automated access, with what each should hold: `docs/simulator_evidence.md`, "For the owner
+  to open by hand". The two that would settle most: Betzler 2012 (strike scatter by handicap) and Golf Digest's
+  robot series or MyGolfSpy's reports (driver heads after 2005).
+- Authors worth asking for shot-level data: Loughborough (the inertia studies), S. MacKenzie (head mass, grip
+  mass), Plugged In Golf and its fitter (the shots behind the tables used in the held-out check).
+- The iron question (section 9): options in `docs/simulator_evidence.md`. It is why an iron 32 yd longer still
+  gets 73% odds of being worse.

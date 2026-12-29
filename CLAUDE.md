@@ -76,8 +76,10 @@ Simulator v2 (2026-12-28, `docs/simulator_v2_design.md`): the impact model, the 
 changes, heads by release year and what changes within a session were rebuilt from sourced evidence, and
 `tier_f` is now that simulator; what it was is `tier_f_phase8`. Networks trained on it take a club's
 release year and each shot's place in the session (`models/pfn/layout2.py` keeps Phase 8's running).
-The Phase 8 network stays the default until the v2 network passes every mark in
-`configs/experiments/v2_marks.yaml`; see `docs/simulator_v2_results.md` for where that stands.
+The v2 network (`runs/v2_tier_f_train`, calibrations in `artifacts/v2_tier_f_train/`) beat or matched
+the Phase 8 network on every simulated set and on real carry, but missed four marks of
+`configs/experiments/v2_marks.yaml` (`docs/simulator_v2_results.md`, "Verdict"), so the Phase 8 network
+is still the default; `recommend.py --model v2_tier_f_train/best.pt` uses the new one.
 `scripts/fit_coverage.py <training experiment> --write` measures what training sessions look like, for
 the check that warns of sessions outside them (`golfpfn.coverage`; needed after changing the training tier).
 `scripts/rank_assumptions.py` ranked the assumptions by effect before the rebuild. A network other

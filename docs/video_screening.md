@@ -321,3 +321,18 @@ Shaft length was left out because the network handles big changes badly. Its can
 predicts a loss in either direction, though we assume longer means faster (A-041). The same goes for the 1991 Big Bertha entered 1.75 in shorter.
 
 `data/public/youtube/generations.py` (git-ignored, like the shots) makes these numbers.
+
+## The same comparisons with the simulator v2 network (2026-12-29)
+
+Scored once, by rules written beforehand (`docs/simulator_v2_results.md`, "Real data, scored once, last"): the same pairs, shots and
+lofts; the network is also told each club's release year as written above (a year before 1990 entered as 1990, the oldest it trained
+on; none for the American Lady and the PXG 0211) and the order the shots were hit in; lengths stay out.
+
+- *Old clubs against new:* 5 of 10 true gaps inside the 80% range, where the mark set beforehand was 6 and the Phase 8 network had 3.
+  Ranges 1.5 times as wide would fit best, against 3 times before. Inside: Elite Performance, SAS Golf, both of Drew Mahowald's, Mark
+  Brooks. Outside: Rick Shiels (+38.6 against +10, range -4 to +25), Thomas Campbell (+29.7 against +11, -5 to +26), Michael Geiger
+  (-19.2 against +4, -10 to +18), and the two iron tests with large gaps.
+- *Clubs of similar age:* 5 of 5 inside (4 of 5 before); the GTS3 is now inside a range of -10 to +10.
+- The table and what to make of it are in `docs/simulator_v2_results.md`. `data/public/youtube/generations_v2.py` and
+  `check_ranges_v2.py` (git-ignored) make these numbers.
+

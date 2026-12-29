@@ -136,7 +136,11 @@ On the old-against-new set the same error is 12.7 yd for the Phase 8 network and
 two are level (4.4 and 4.3 yd). Nothing got worse on any simulated set. Being told the year helps most where the years are far apart,
 and even then its prediction is off by 10.7 yd where the gaps' sd is 18.1: models of one year differ, and so do golfers.
 
-(Regret against the no-context baseline: filled in below when the baseline has trained.)
+**Against the no-context baseline** (`runs/v2_tier_f_train-nocontext`, 10,000 steps as Phase 8's was): the network's regret is lower
+on every set; the upper end of the 95% interval of the difference is -0.0059 strokes on the new prior, -0.0026 on unseen readings,
+-0.0032 on Phase 8's kind of session, -0.0008 on old against new and -0.0042 on cold starts (mark: below 0).
+
+**Gate, complete** (2026-12-29 07:15): **64 of 65 network marks passed.** The one miss is the advice for the same head adjusted.
 
 ## A new held-out check of the simulator: one magazine's per-golfer club tests
 
@@ -205,3 +209,75 @@ golfer's modern and 2000s drivers); nothing was changed because of them.
 - *Lengths* stay out, as before, so that the comparison with the Phase 8 result (3 of 10) changes one thing: what the network knows.
 - The range is the calibrated 80% range for the true carry gap, from the first club's shots only, as before.
 - Marks: at least 6 of 10 inside for old against new, at least 3 of 5 for similar age. Whatever comes out is reported, once.
+
+### Results (2026-12-29 07:16, each run once)
+
+**Failed**
+
+- **Old clubs against new: 5 of 10 true gaps inside the calibrated 80% range. The mark was at least 6.** The Phase 8 network had 3.
+  Ranges would need to be 1.5 times as wide to fit best (3 times before); the mean predicted gap is +5.7 yd where the mean gap in the
+  videos is +13.5.
+
+| Golfer | Older to newer | All shots (± 1 SE) | Phase 8: predicted (80% range) | v2: predicted (80% range) | Inside |
+|---|---|---|---|---|---|
+| Rick Shiels | Great Big Bertha 1997 to 2015 | +38.6 ± 9.7 | -1 (-8 to +6) | +10 (-4 to +25) | no |
+| Thomas Campbell | 360 Ti (2003) to SIM Max (2020) | +29.7 ± 12.2 | 0 (-7 to +8) | +11 (-5 to +26) | no |
+| Elite Performance | 975D (1998) to GTS2 (2026) | +6.8 ± 2.2 | +3 (-5 to +12) | +11 (-5 to +27) | yes |
+| SAS Golf | M2 (2016) to Stealth 2 (2023) | -5.1 ± 4.1 | -4 (-11 to +4) | +1 (-10 to +11) | yes |
+| Michael Geiger | 910 (2010) to GT2 (2024) | -19.2 ± 12.7 | -2 (-10 to +6) | +4 (-10 to +18) | no |
+| Drew Mahowald | AMP Cell (2013) to DS-Adapt X (2025) | +13.4 ± 2.7 | -1 (-9 to +7) | +2 (-11 to +15) | yes |
+| Drew Mahowald | G5 (2005) to G440 (2025) | +19.2 ± 8.6 | -1 (-8 to +7) | +11 (-5 to +26) | yes |
+| Ryan Rastall | 7-iron, Ultradyne 2 (1970s) to Blueprint (2019) | +13.5 ± 3.1 | -1 (-6 to +5) | +1 (-7 to +8) | no |
+| Skylar Kistler | 6-iron, American Lady (old) to PXG 0211 | +32.0 ± 5.7 | +2 (-8 to +11) | +5 (-6 to +17) | no |
+| Mark Brooks | 7-iron, Hogan Apex (1999) to Ping i230 (2022) | +6.6 ± 3.0 | +1 (-6 to +8) | +1 (-7 to +9) | yes |
+
+1. *Better, and still short.* For drivers 15 or more years apart the network now expects about 10 yd and allows up to 25; two of the
+   four real gaps of that kind were 30 and 39 yd. The ranges are for the true gap and these averages carry shot noise (the standard
+   errors beside them), so somewhat fewer than 8 of 10 should be inside; with that noise counted the largest miss is 2.5 standard
+   deviations (Skylar Kistler's irons) and the root mean square is 1.4, where 1 is right.
+2. *Irons hardly moved.* The 1970s iron was entered as 1990 and at the same loft, and the simulator gives irons of equal loft little
+   reason to differ: a guessed, small spread of face restitution. Both iron misses stand. The PXG pair had no years at all.
+3. *The odds still favor the old club in one of the three iron tests* (Skylar Kistler's, 73% for a club 32 yd shorter; it was 83%),
+   for the reason section 9 of `simulator_evidence.md` gives: irons earn nothing for distance. That is the owner's decision and was
+   not changed. Ryan Rastall's old blade went from 68% to 41%.
+4. *The network was not told lengths,* as before, so that one thing changed between the two columns. Rick Shiels' newer driver is
+   about 1.5 in longer; whether saying so closes more of his gap was not tried, since the videos are scored once.
+5. *These videos were picked for big gaps* and six of ten dropped shots, so the gaps overstate what new clubs do on average.
+
+**Passed**
+
+| Mark | Phase 8 network | v2 network | Mark |
+|---|---|---|---|
+| Clubs of similar age: true gap inside the 80% range | 4 of 5 | 5 of 5 | at least 3 |
+| Owner's sessions, 64 shots, carry CRPS | 13.82 yd | 13.44 yd | worse by at most 0.3 |
+| CaddieSet from 5 swings, carry CRPS | 12.1 yd | 11.9 yd | worse by at most 0.3 |
+| The coverage check flags every case of section 10 | | yes (`tests/test_coverage.py`) | all |
+
+Also on real shots, not marked: CaddieSet's irons were predicted 7.3 yd short from 5 swings and 10.5 from 15; now 1.6 and 2.0 yd
+short. From 15 swings its carry CRPS is 11.2 yd (11.5 before; the golfer's own average still wins at 11.0). Lateral is unchanged or
+slightly worse: owner's sessions 11.4 yd against 11.3, CaddieSet from 15 swings 9.1 against 8.9. The owner's 80% carry intervals hold
+73% of shots (70% before), and 80% with our flight's carry.
+
+## Verdict
+
+**The Phase 8 network stays the default.** The v2 network is better than it or level with it on every comparison made, simulated
+or real, except lateral on real same-club shots, which is level to slightly worse. It did not pass every mark:
+
+| Failed | By how much |
+|---|---|
+| Simulator: R19's Table 7 as written | ours 5.9 yd, band 1 to 4; inside the band under the strike spread that reproduces R19's own tables |
+| Simulator: women's category 3 driver lateral spread, an older holdout | 41% wide, band 40%; was 33% |
+| Network: advice for the same head adjusted | says 74.9%, helps 80.2%; band 5 points |
+| Real: old clubs against new | 5 of 10 inside the range; mark 6; was 3 |
+
+**To use the v2 network now:** `uv run python scripts/recommend.py <request> --model v2_tier_f_train/best.pt`. It reads a club's
+`year` and a session's `ordered: true` when given, and prints the coverage warnings.
+
+**To make it the default, if the owner decides to,** it still needs: the calibrations for sessions typed as averages
+(`fit_patterns.py`, `fit_advice.py`, `fit_gaps.py` and `fit_club_tests.py` on averages configs, saved under
+`artifacts/v2_tier_f_train/`; `artifacts/patterns.json` belongs to the old prior and must not be overwritten for the Phase 8
+network), the default `--model` in `scripts/recommend.py` and `scripts/replay.py`, and the two real-check configs.
+
+**Not done:** the Tier S network trained on the new physics is in `runs/v2_tier_s_train` (training began 07:16), but its gate
+against a fresh exact posterior (`fit_reference.py`, hours of sampling) was not run.
+
