@@ -91,8 +91,9 @@ calibrated range 81% (range +/-8.6 yd). Advice for another head: said 78%, helpe
 ## A new held-out check of the simulator: one magazine's per-golfer club tests
 
 Found tonight by the test-data search (`simulator_evidence.md`, "Test data"): Plugged In Golf's tests at a fitter's, each golfer's
-means for each club condition, transcribed by one research agent from the printed tables (one reading, not checked by a second;
-`data/public/pluggedingolf_myths/transcribed_driver_tests.csv`, git-ignored, copyrighted tables). Nothing in the simulator was fitted
+means for each club condition, transcribed by one research agent from the printed tables
+(`data/public/pluggedingolf_myths/transcribed_driver_tests.csv`, git-ignored, copyrighted tables). We read the three tables used
+here a second time ourselves, after the result: club speed and carry agree with the images in every row. Nothing in the simulator was fitted
 to it, and the simulator was frozen and training before it was looked at.
 
 **Rules, written 2026-12-28 23:58 before computing anything.** While listing the file's columns two rows were printed and seen (one
