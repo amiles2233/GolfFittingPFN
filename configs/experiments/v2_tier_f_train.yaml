@@ -11,11 +11,12 @@ p_two_clubs: 0.0          # unused: see sessions
 candidates: 4
 query_shots: 16
 reference_shots: 64
+# Sessions as short as real ones: fittings and videos often show 5 to 8 shots a club (A-119).
 sessions:
-  single: {weight: 0.3, a: [10, 25]}
-  second: {weight: 0.1, a: [10, 25]}
-  probe: {weight: 0.2, a: [10, 25], probe: [5, 15], multiple: 2.0}
-  candidates: {weight: 0.4, a: [5, 15], each: [3, 10]}
+  single: {weight: 0.3, a: [3, 25]}
+  second: {weight: 0.1, a: [6, 25]}
+  probe: {weight: 0.2, a: [3, 25], probe: [3, 15], multiple: 2.0}
+  candidates: {weight: 0.4, a: [3, 15], each: [2, 10]}
 training:
   model: pfn_small
   device: mps
