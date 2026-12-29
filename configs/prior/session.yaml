@@ -1,0 +1,13 @@
+# What changes within a session (sim/session.py): a golfer is not the same from the first ball to the
+# last, and each block of shots with a club has its own level. What is predicted is the golfer's
+# settled level for the day, with none of this. A-132, A-133.
+
+block_speed_sd: {dist: lognormal, median: 0.010, sigma: 0.3, unit: "1", source_id: turner-2020-moi-reliability, confidence: plausible, note: "Sd of a block's offset in log club speed, one value per golfer. Between sessions the difference in club speed between two clubs moved by +/-1.59 to +/-3.37 m/s (95% limits of agreement, 11 golfers of handicap 6.3, 20 shots a club), which is 0.8 to 1.8% per block once shot noise is taken out. Skilled men only. A-132"}
+block_fraction: {dist: fixed, value: 0.25, unit: "1", source_id: own-judgment, confidence: guess, note: "A block's offset in every other channel (attack, path, face, loft, strike), as a share of the golfer's shot-to-shot sd. bishop-2023-trackman4 finds smash factor and delivered loft shifting between sessions; nothing sizes it within one. A-132"}
+p_warm: {dist: fixed, value: 0.7, unit: "1", source_id: own-judgment, confidence: guess, note: "Chance that the golfer warmed up before the first recorded shot. A-133"}
+deficit_cold: {dist: lognormal, median: 0.015, sigma: 0.6, unit: "1", source_id: coughlan-2018-warmup, confidence: plausible, note: "Log club speed missing at the first shot of a golfer who did not warm up. Ten drives with no warm-up averaged 0.5 to 1.1% below ten after one (21 juniors, handicap 1.8); with the time constant below that is 0.9 to 1.9% at the first shot. The spread is ours. A-133"}
+deficit_warm: {dist: lognormal, median: 0.003, sigma: 0.6, unit: "1", source_id: own-judgment, confidence: guess, note: "The same for a golfer who warmed up. A-133"}
+time_constant: {dist: lognormal, median: 8.0, sigma: 0.35, unit: "1", source_id: own-judgment, confidence: guess, note: "Shots over which the deficit decays to 1/e. No shot-by-shot curve was found in anything we could open. A-133"}
+drift_per_30: {dist: normal, mean: -0.003, sd: 0.007, unit: "1", source_id: xiang-2026-tdcs-data, confidence: guess, note: "Change in log club speed per 30 shots after warming up. An upper bound from 15 sham golfers among the 33 we may tune on: 1.5% slower in a second block of 40 shots after a long sit, sd 1.1% between golfers. A-133"}
+p_club_a_first: {dist: fixed, value: 0.7, unit: "1", source_id: own-judgment, confidence: guess, note: "Chance that the golfer's own club is hit first; otherwise the blocks come in random order. A-133"}
+p_order_known: {dist: fixed, value: 0.75, unit: "1", source_id: own-judgment, confidence: guess, note: "Chance that the network is told each shot's place in the session. A-133"}
