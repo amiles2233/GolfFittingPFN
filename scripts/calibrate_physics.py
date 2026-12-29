@@ -48,7 +48,6 @@ IMPACT = (
     "tangential_iron",
     "iron_moi_factor",
     "tangential_iron_per_obliquity",
-    "cor_speed_share",
 )
 IRONS = ("4i", "5i", "6i", "7i", "8i", "9i")
 FREE_LOFT = tuple(s for s in IRONS if s != "6i")  # the 6-iron's dynamic loft is published
@@ -325,8 +324,8 @@ class ImpactFit:
     ]:
         scale = np.array([1.5, 0.5, 150.0])
         prior_mean, prior_sd = (
-            np.array([0.83, 0.80, 0.05, 0.05, 1.0, 0.0, 1.0]),
-            np.array([0.05, 0.05, 0.10, 0.10, 1.0, 1.0, 0.5]),
+            np.array([0.83, 0.80, 0.05, 0.05, 1.0, 0.0]),
+            np.array([0.05, 0.05, 0.10, 0.10, 1.0, 1.0]),
         )
         k = len(IMPACT)
         n_loft = len(FREE_LOFT)

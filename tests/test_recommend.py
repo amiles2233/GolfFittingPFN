@@ -331,3 +331,18 @@ def test_little_evidence_never_turns_a_prediction_around():
     predicted = torch.tensor([0.05], dtype=torch.float64)
     assert wary.centre(x, predicted) == 0.0
     assert float(wary.chance(x, predicted)) == pytest.approx(0.5)
+
+
+def test_a_network_uses_its_own_description_of_training_when_it_has_one(tmp_path, monkeypatch):
+    """Typical spreads and covered ranges belong to the prior a network was trained on."""
+    from golfpfn import recommend as module
+
+    shared = tmp_path / "patterns.json"
+    monkeypatch.setattr(module, "ARTIFACT", tmp_path / "advice.json")
+    checkpoint = tmp_path / "runs" / "some_network" / "best.pt"
+    assert module.own(None, shared) == shared
+    assert module.own(checkpoint, shared) == shared  # none of its own yet
+    mine = tmp_path / "some_network" / "patterns.json"
+    mine.parent.mkdir()
+    mine.write_text("{}")
+    assert module.own(checkpoint, shared) == mine

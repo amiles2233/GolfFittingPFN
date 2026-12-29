@@ -256,6 +256,8 @@ class Population:
             ("attack", "loft", "corr_attack_loft"),
             ("attack", "strike_high", "corr_attack_high"),
             ("face", "loft", "corr_face_loft"),
+            ("face", "strike_toe", "corr_face_toe"),
+            ("loft", "strike_high", "corr_loft_high"),
         ):
             i, j = SHOT_CHANNELS.index(a), SHOT_CHANNELS.index(b)
             structured[i, j] = structured[j, i] = self.params[name].si

@@ -21,6 +21,7 @@ from pathlib import Path
 
 import torch
 
+from golfpfn.averages import ARTIFACT as PATTERNS
 from golfpfn.averages import Patterns, Reporting, Settings, averaged
 from golfpfn.config import load_yaml
 from golfpfn.models.pfn.train import Trained
@@ -32,6 +33,7 @@ from golfpfn.recommend import (
     Scale,
     features,
     of,
+    own,
     predicted_gain,
     shots_with,
 )
@@ -79,7 +81,8 @@ def load_chunk(model: Trained, b: TaskBatch, how: Reporting | None, g: torch.Gen
     reported as averages. `drawn` says how each session was reported."""
     versions, drawn = [(b.context, b.context_mask)], {}
     if how is not None:
-        versions, drawn = averaged(b, how, Patterns.load(), Settings.load(), g)
+        patterns = Patterns.load(own(model.path, PATTERNS))
+        versions, drawn = averaged(b, how, patterns, Settings.load(), g)
     predicted = torch.stack([
         predicted_gain(model, model.logits({"context": c, "context_mask": m, "query": b.query}))
         for c, m in versions

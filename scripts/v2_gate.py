@@ -40,7 +40,7 @@ from golfpfn.tasks.run import load_run
 from golfpfn.tasks.schema import TaskBatch
 from golfpfn.units import YARD
 
-MARKS = Path("configs/experiments/v2_marks.yaml")
+MARKS = Path("configs/experiments/v2_marks.yaml")  # v3_marks.yaml for its corrected successor
 MARKED = ("carry", "lateral", "sg")
 YD = GAP_UNIT / YARD
 
@@ -72,15 +72,18 @@ def gaps(model: Trained, b: TaskBatch) -> dict[str, torch.Tensor]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--model", help="rehearse with another network, under runs/")
+    parser.add_argument("--marks", type=Path, default=MARKS)
     args = parser.parse_args()
-    st = load_yaml(MARKS)
+    st = load_yaml(args.marks)
+    version = args.marks.stem.removesuffix("_marks")
     marks = st["network"]
     device = "mps" if torch.backends.mps.is_available() else "cpu"
     checkpoint = RUNS / (args.model or st["model"])
     model = Trained.load(checkpoint, device)
     baseline_path = RUNS / st["baseline"]
     baseline = Trained.load(baseline_path, device) if baseline_path.exists() else None
-    out = RUNS / ("v2_gate" if args.model is None else f"v2_gate-{checkpoint.parent.name}")
+    gate = f"{version}_gate"
+    out = RUNS / (gate if args.model is None else f"{gate}-{checkpoint.parent.name}")
     rows: list[tuple[str, str, str, bool | None]] = []
 
     def band(name: str, value: float, limits: list[float]) -> None:
@@ -93,7 +96,7 @@ def main() -> None:
             continue
         experiment = Path("configs/experiments") / f"{st['sets'][name].rsplit('-seed', 1)[0]}.yaml"
         metrics = evaluate(model, baseline, b, list(Experiment.load(experiment).slots))
-        write_report(metrics, out / name.replace(" ", "_"), f"Simulator v2, {name}", [
+        write_report(metrics, out / name.replace(" ", "_"), f"Simulator {version}, {name}", [
             f"PFN: `{checkpoint}`. Tasks: `{st['sets'][name]}`."])  # fmt: skip
         cover = metrics["calibration"]["coverage"]
         for t in MARKED:
@@ -167,7 +170,7 @@ def main() -> None:
             rows.append(("old against new: sd of the true carry gap, yd", f"{spread:.1f}",
                          "reported", None))  # fmt: skip
 
-    lines = [f"# Simulator v2 gate: `{checkpoint}`", "", "| Check | Result | Mark | |",
+    lines = [f"# Simulator {version} gate: `{checkpoint}`", "", "| Check | Result | Mark | |",
              "|---|---|---|---|"]  # fmt: skip
     verdict = {True: "pass", False: "**FAIL**", None: ""}
     lines += [f"| {a} | {v} | {m} | {verdict[ok]} |" for a, v, m, ok in rows]

@@ -1,0 +1,10 @@
+# Carry-gap ranges for the v3 network (scripts/fit_gaps.py). Saved under
+# artifacts/v3_tier_f_train/.
+model: v3_tier_f_train/best.pt
+fit: v3_advice_fit-seed20300133        # 8,192 golfers
+run: v3_tier_f-seed20300121            # tested on these
+shifted: v3_tier_f-seed20300121-adaptation_wide
+seed: 20300134
+short:                  # A-119
+  shots: [3, 12]
+  p_only_current: 0.5

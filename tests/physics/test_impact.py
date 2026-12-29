@@ -26,8 +26,9 @@ def hit(sim, club, **kw):
 
 
 def test_head_on_collision_matches_the_closed_form(sim, driver):
-    """Zero loft, centred: ball speed = V (1 + e) / (1 + m/M), and no spin."""
+    """Zero loft, struck in front of the CG: ball speed = V (1 + e) / (1 + m/M), and no spin."""
     p = sim.impact_params
+    driver = driver.with_(cg_high=0.0)  # the catalogue's sweet spot is above the face centre
     out = hit(sim, driver, dynamic_loft=0.0)
     expected = 100 * MPH * (1 + p.cor_driver) / (1 + p.ball_mass / driver.head_mass.item())
     assert out.ball_speed.item() == pytest.approx(expected, rel=1e-9)

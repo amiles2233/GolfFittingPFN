@@ -113,8 +113,8 @@ class ImpactParams:
     tangential_iron_per_obliquity: float  # per rad of obliquity away from the reference
     tangential_reference_obliquity: float
     iron_moi_factor: float
-    # Restitution against impact speed for three flexible plates and a tour ball: the plate's
-    # nominal value, and the printed line's intercept and slope (per m/s of normal approach speed).
+    # Restitution against impact speed for heads of three nominal values and a tour ball: the
+    # nominal value, and the line's intercept and slope (per m/s of normal approach speed).
     cor_plate_stiff: float
     cor_plate_middle: float
     cor_plate_flexible: float
@@ -136,8 +136,6 @@ class ImpactParams:
     cor_reference_plate_iron: float
     cor_reference_speed_driver: float
     cor_reference_speed_iron: float
-    # Share of the plates' fall of restitution with speed that a whole club shows.
-    cor_speed_share: float
 
     def plate_cor(self, nominal: Any, speed: Any, softness: Any = 0.0, ops: Any = TORCH) -> Any:
         """Restitution of a head of that nominal value at that normal approach speed: linear in
@@ -154,9 +152,6 @@ class ImpactParams:
             )
             return stiff + (middle - stiff) * w1 + (flexible - middle) * w2
 
-        # The lines pivot about the driver's reference speed when `cor_speed_share` is below 1.
-        about = self.cor_reference_speed_driver
-        speed = about + self.cor_speed_share * (speed - about)
         tour = line("intercept") + line("slope") * speed
         soft = line("soft_intercept") + line("soft_slope") * speed
         return tour + softness * (soft - tour)

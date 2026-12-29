@@ -157,7 +157,8 @@ def test_lpga_iron_ball_speeds_are_predicted():
 
 
 def test_restitution_falls_with_speed_and_faster_for_a_stiff_face_or_a_soft_ball(sim):
-    """R19 Figures 2 and 3 (p. 3): the printed lines, at the share of their slope we apply."""
+    """Ten real heads (R22-04, Table 3) for a tour ball; R19 Figures 2 and 3 for what a soft one
+    adds. R19's own lab plates fall about twice as fast near the limit and are no longer used."""
     p = sim.impact_params
     slow, fast = 75 * MPH, 110 * MPH
     for nominal in (0.76, 0.83):
@@ -165,9 +166,11 @@ def test_restitution_falls_with_speed_and_faster_for_a_stiff_face_or_a_soft_ball
         assert p.plate_cor(nominal, fast, 1.0) < p.plate_cor(nominal, fast, 0.0)
     drop = {n: p.plate_cor(n, slow) - p.plate_cor(n, fast) for n in (0.76, 0.83)}
     assert drop[0.76] > drop[0.83]
-    # As printed, at the reference speed, where the share makes no difference: 0.95089 - 0.097.
-    at = p.plate_cor(0.83, p.cor_reference_speed_driver)
-    assert float(at) == pytest.approx(0.95089 - 0.00097 * p.cor_reference_speed_driver / MPH)
+    # Table 3's five heads at the limit (F to J) average 0.863, 0.849 and 0.839 at 68, 95 and 120
+    # mph; its four stiffest (A to D) 0.837, 0.799 and 0.779. Band: 0.01, the spread between heads.
+    for nominal, published in ((0.83, (0.863, 0.849, 0.839)), (0.789, (0.837, 0.799, 0.779))):
+        for mph, e in zip((68, 95, 120), published, strict=True):
+            assert float(p.plate_cor(nominal, mph * MPH)) == pytest.approx(e, abs=0.01)
 
 
 def test_the_reference_heads_are_the_ones_the_fitted_restitutions_apply_to(sim):

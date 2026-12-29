@@ -190,7 +190,11 @@ def test_simulated_sessions_reported_as_averages(classes_generator):
         assert torch.equal(got_n, n)
         assert torch.allclose(got_mean, mean, rtol=1e-4, atol=1e-4)
         speed = CHANNELS.index("ball_speed")
-        assert torch.allclose(got_sd[:, speed], sd[:, speed], rtol=1e-3)
+        # A spread that would take a made-up shot below zero is shrunk: only for the most erratic
+        # golfers (a spread above a quarter of the mean), and never widened.
+        steady = sd[:, speed] < 0.25 * mean[:, speed]
+        assert steady.any() and (got_sd[:, speed] <= sd[:, speed] * 1.001).all()
+        assert torch.allclose(got_sd[steady, speed], sd[steady, speed], rtol=1e-3)
         # The clubs are the ones that were hit.
         k = len(CLUB_FEATURES)
         for i in range(8):

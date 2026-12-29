@@ -64,6 +64,7 @@ class TaskStream(IterableDataset):
 class Trained:
     model: PFN
     bars: list[Bars]  # one per target, on the model's device
+    path: Path | None = None  # the checkpoint it was loaded from
 
     def logits(self, batch: dict | TaskBatch, chunk: int = 512) -> torch.Tensor:
         """Logits (n, c, targets, bins) for a batch, evaluated in chunks."""
@@ -99,7 +100,7 @@ class Trained:
         model.to(device).eval()
         atoms = saved.get("atoms", [None] * len(saved["borders"]))
         bars = [Bars(b, a).to(device) for b, a in zip(saved["borders"], atoms, strict=True)]
-        return cls(model, bars)
+        return cls(model, bars, Path(path))
 
 
 def loss_fn(logits: torch.Tensor, targets: torch.Tensor, bars: list[Bars]) -> torch.Tensor:

@@ -33,6 +33,7 @@ from pathlib import Path
 import torch
 from scipy import stats
 
+from golfpfn.averages import ARTIFACT as PATTERNS
 from golfpfn.averages import Patterns, Settings, rebuild
 from golfpfn.config import CONFIG_DIR, load_fixed
 from golfpfn.coverage import ARTIFACT as COVERAGE
@@ -169,6 +170,14 @@ def home(checkpoint: Path) -> Path:
 def of(checkpoint: Path, path: Path) -> Path:
     """A network's own copy of the calibration that `path` is for the default network."""
     return home(checkpoint) / path.name
+
+
+def own(checkpoint: Path | None, path: Path) -> Path:
+    """As `of`, for what describes a network's training prior (typical spreads, ranges covered).
+    A network without its own copy uses the one at the top, as all did before 2026-12-29."""
+    if checkpoint is None or not of(checkpoint, path).exists():
+        return path
+    return of(checkpoint, path)
 
 
 def with_catalogue(
@@ -464,7 +473,8 @@ def _ask(
     hit = hit.model_copy(update={"shots": [s for s in hit.shots if s.ball_speed is not None]})
     if averages:
         settings = Settings.load()
-        versions = rebuild(hit, Patterns.load(), settings, make_generator(SEED))
+        patterns = Patterns.load(own(model.path, PATTERNS))
+        versions = rebuild(hit, patterns, settings, make_generator(SEED))
     else:
         versions = [hit]
     hit = versions[0]
@@ -535,8 +545,8 @@ def _ask(
         if d > FAR:
             warnings.append(f"{name} is further from {current} than the clubs it trained on")
     # Networks trained on simulator v2 come with a measured description of their training sessions.
-    if model.model.cfg.layout >= 3 and COVERAGE.exists():
-        warnings += Coverage.load(COVERAGE).check(context, mask, query)
+    if model.model.cfg.layout >= 3:
+        warnings += Coverage.load(own(model.path, COVERAGE)).check(context, mask, query)
     others = sorted({session.clubs[s.club].slot for s in session.shots} - {slot})
     if others:
         warnings.append(f"shots with {', '.join(others)} were left out: one kind of club at a time")
