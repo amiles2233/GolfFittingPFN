@@ -175,14 +175,14 @@ def test_unknown_and_missing_inputs_reach_the_network_as_zeros(task_generator):
 def test_networks_from_before_phase_8_still_run(classes_generator, tmp_path):
     """Their inputs are rebuilt exactly: specs, monitor class, readings, and what is present."""
     from golfpfn.models.pfn import layout1
-    from golfpfn.tasks.encoding import SPEC_FIELDS
 
     b = classes_generator.shard(0)
     table = layout1.reference_specs()
     context, query = layout1.convert(b.context, b.context_mask, b.query, table)
-    d, s = decode_context(b.context), len(SPEC_FIELDS)
+    d, s = decode_context(b.context), len(layout1.OLD_SPEC)  # they had no release year
     real = b.context_mask
-    assert torch.equal(query, b.query[..., :s]) and torch.equal(context[..., :s], d["spec"])
+    assert torch.equal(query, b.query[..., :s])
+    assert torch.equal(context[..., :s], d["spec"][..., :s])
     assert torch.equal(
         context[..., s : s + 3].argmax(-1)[real], b.monitor[:, None].expand_as(real)[real]
     )
@@ -198,3 +198,42 @@ def test_networks_from_before_phase_8_still_run(classes_generator, tmp_path):
     torch.save(saved, tmp_path / "old.pt")
     trained = Trained.load(tmp_path / "old.pt")
     assert trained.model.cfg.layout == 1 and trained.logits(b[:4]).isfinite().all()
+
+
+def test_phase_8_networks_still_run(task_generator, tmp_path):
+    """Their inputs are today's without the release year and the place in the session, column for
+    column, and a network saved in that layout loads and predicts."""
+    from golfpfn.models.pfn import layout2
+    from golfpfn.tasks.encoding import CONTEXT_FEATURES, QUERY_FEATURES
+
+    b = task_generator.shard(0)
+    context, query = layout2.convert(b.context, b.query)
+    assert context.shape[-1] == 101 and query.shape[-1] == 41  # as the Phase 8 checkpoints hold
+    kept = [f for f in CONTEXT_FEATURES if not f.endswith("_year") and "order" not in f]
+    assert len(kept) == 101 and kept[:10] == [f"spec_{f}" for f in layout2_spec()]
+    assert torch.equal(context[..., 0], b.context[..., 0])
+    assert torch.equal(context[..., -1], b.context[..., CONTEXT_FEATURES.index(kept[-1])])
+    assert torch.equal(query[..., -1], b.query[..., len(QUERY_FEATURES) - 1])
+
+    net = PFN(PFNConfig(d_model=32, layers=1, heads=4, ff=64, bins=16, layout=2)).eval()
+    Trained(net, [Bars.from_samples(b.targets[..., t], 16) for t in range(5)]).save(
+        tmp_path / "phase8.pt", {}
+    )
+    trained = Trained.load(tmp_path / "phase8.pt")
+    assert trained.model.cfg.layout == 2 and trained.logits(b[:4]).isfinite().all()
+    # What such a network was never told cannot change its answer.
+    changed = b[:4]
+    context = changed.context.clone()
+    context[..., -2:] = 0.0
+    assert torch.equal(
+        trained.logits({"context": context, "context_mask": changed.context_mask,
+                        "query": changed.query}),
+        trained.logits(changed),
+    )  # fmt: skip
+
+
+def layout2_spec() -> tuple[str, ...]:
+    from golfpfn.tasks.encoding import SPEC_FIELDS
+
+    return SPEC_FIELDS[:10]
+

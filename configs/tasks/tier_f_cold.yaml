@@ -1,0 +1,17 @@
+# Tier F where no golfer warmed up, their own club is always hit first, and the order of the shots is
+# always known: can the network tell warming up from a better club? An evaluation set.
+name: F_cold
+cold_start: true
+flight: emulator   # emulator inside its domain, the ODE outside it
+mishits: true
+readings: devices  # weights in configs/monitors/profiles.yaml
+specs: partial
+club_effects: true
+heads: true        # heads of any release year (configs/prior/heads.yaml, configs/tasks/years.yaml)
+session: true      # blocks, warm-up and drift (configs/prior/session.yaml)
+# Training choices, not claims about golfers (A-135): a share of strong players, so that long hitters are
+# common enough to learn from; and sessions where one club's shots lack a group of readings.
+strong_share: 0.15
+strong_handicap: [-5, 5]
+ragged: 0.15
+population: full

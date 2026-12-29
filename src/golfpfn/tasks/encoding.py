@@ -4,6 +4,8 @@ Everything stays in SI here; standardization belongs to the model. A context row
 club that hit it, then its readings and the state of each (missing, measured, estimated, or of
 unknown origin). A query row is a club alone, in the same columns.
 
+A shot also carries its place in the session, when known. A club's specs include its release year.
+
 A club is described by its specs, and by how they differ from club A's, the current club. Either
 may be unknown: nobody weighs a head, but a fitter who adds 4 g to it knows the change exactly. What
 is unknown is zero with its flag off. `same_head` marks club A itself and club A adjusted, whose
@@ -30,9 +32,12 @@ SPEC_FIELDS = (
     "shaft_flex",
     "face_address",
     "cg_toe",
+    "year",
 )
 HIDEABLE = SPEC_FIELDS[2:]
 MAX_CLUBS = 6  # in one session, club A included
+# A shot's place in its session, counted from 1, and whether anyone knows it.
+ORDER = ("order", "order_known")
 CLUB_FEATURES = (
     *(f"spec_{f}" for f in SPEC_FIELDS),
     *(f"change_{f}" for f in HIDEABLE),
@@ -45,6 +50,7 @@ CONTEXT_FEATURES = (
     *CLUB_FEATURES,
     *(f"value_{c}" for c in CHANNELS),
     *(f"{s}_{c}" for s in STATES[1:] for c in CHANNELS),
+    *ORDER,
 )
 QUERY_FEATURES = CLUB_FEATURES
 
@@ -99,12 +105,21 @@ def encode_clubs(
     ], -1).double()  # fmt: skip
 
 
-def encode_context(clubs: torch.Tensor, values: torch.Tensor, state: torch.Tensor) -> torch.Tensor:
-    """Context rows: club rows (..., k, CLUB_FEATURES), readings and states (..., k, CHANNELS)."""
+def encode_context(
+    clubs: torch.Tensor,
+    values: torch.Tensor,
+    state: torch.Tensor,
+    order: torch.Tensor | None = None,
+) -> torch.Tensor:
+    """Context rows: club rows (..., k, CLUB_FEATURES), readings and states (..., k, CHANNELS),
+    and each shot's place in the session (..., k), counted from 1; 0 or None where unknown."""
     present = state > 0
     clean = torch.where(present, values, torch.zeros_like(values))
     states = [(state == i).double() for i in range(1, len(STATES))]
-    return torch.cat([clubs, clean, *states], dim=-1)
+    if order is None:
+        order = torch.zeros(state.shape[:-1])
+    order = order.to(clean)[..., None]
+    return torch.cat([clubs, clean, *states, order, (order > 0).to(clean)], dim=-1)
 
 
 def decode_clubs(rows: torch.Tensor) -> dict[str, torch.Tensor]:
@@ -130,9 +145,15 @@ def decode_context(context: torch.Tensor) -> dict[str, torch.Tensor]:
         )
     c, start = len(CHANNELS), len(CLUB_FEATURES)
     values = context[..., start : start + c]
-    flags = context[..., start + c :].unflatten(-1, (len(STATES) - 1, c)) > 0.5
+    flags = context[..., start + c : -len(ORDER)].unflatten(-1, (len(STATES) - 1, c)) > 0.5
     state = sum(flags[..., i, :].long() * (i + 1) for i in range(len(STATES) - 1))
-    return decode_clubs(context) | {"values": values, "state": state, "mask": state > 0}
+    return decode_clubs(context) | {
+        "values": values,
+        "state": state,
+        "mask": state > 0,
+        "order": context[..., -2],
+        "order_known": context[..., -1] > 0.5,
+    }
 
 
 def unchanged(query: torch.Tensor) -> torch.Tensor:

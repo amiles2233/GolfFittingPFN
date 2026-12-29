@@ -1,6 +1,6 @@
 # Phase 8: held-out evaluation tasks for the Phase 8 PFN on tier_f, with each candidate's true expected
 # strokes gained from 4096 shots. Prior shifts: scripts/generate_tasks.py --shift <name>.
-tier: tier_f
+tier: tier_f_phase8
 seed: 20270121
 tasks_per_shard: 64
 shards: 64

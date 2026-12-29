@@ -45,6 +45,7 @@ class ClubRecord(_Strict):
     shaft_flex: float | None = None
     face_address: float | None = None  # rad, right of target positive
     cg_toe: float | None = None  # m toward the toe from the face centre
+    year: float | None = None  # the model's release year
     # The same head as another club of the session (its label), adjusted: `changes` lists what was
     # changed and by how much, and everything else is taken to be equal, known or not.
     like: str | None = None
@@ -118,6 +119,8 @@ class Shot(_Strict):
     total: float | None = None
     total_lateral: float | None = None
     partial: bool = False  # a deliberate half or three-quarter swing, not a mishit
+    # Its place in the session, counted from 1 over every swing. Session.placed fills it in.
+    place: int | None = None
 
 
 class ClubAverage(_Strict):
@@ -156,6 +159,9 @@ class Session(_Strict):
     averages: dict[str, ClubAverage] = {}
     handicap: float | None = None
     female: bool | None = None
+    # The shots are listed in the order they were hit, all of them. The network is then told each
+    # shot's place, which lets it tell a golfer warming up from a better club.
+    ordered: bool = False
 
     @model_validator(mode="after")
     def _clubs_known(self) -> Self:
@@ -187,6 +193,16 @@ class Session(_Strict):
 
     def only(self, clubs: list[str]) -> "Session":
         return self.model_copy(update={"shots": [s for s in self.shots if s.club in clubs]})
+
+    def placed(self) -> "Session":
+        """With each shot's place in the session, if the shots are listed in the order hit."""
+        if not self.ordered:
+            return self
+        shots = [
+            s if s.place is not None else s.model_copy(update={"place": i})
+            for i, s in enumerate(self.shots, 1)
+        ]
+        return self.model_copy(update={"shots": shots})
 
     def full_swings(self) -> "Session":
         """Without partial swings, which the simulator does not produce."""
@@ -245,7 +261,7 @@ class Session(_Strict):
         """
         if self.averages:
             raise ValueError("a session with averages needs golfpfn.averages.rebuild first")
-        full = self.full_swings()
+        full = self.placed().full_swings()
         shots = full.shots[:max_shots]
         rows = torch.zeros(max_shots, len(CONTEXT_FEATURES), dtype=torch.float64)
         n = len(shots)
@@ -253,5 +269,6 @@ class Session(_Strict):
             full = full.model_copy(update={"shots": shots})
             clubs = full.club_rows(catalogue, current or shots[0].club)
             club = torch.stack([clubs[s.club] for s in shots])
-            rows[:n] = encode_context(club, full.values()[0], full.reading_states())
+            order = torch.tensor([s.place or 0 for s in shots])
+            rows[:n] = encode_context(club, full.values()[0], full.reading_states(), order)
         return rows, torch.arange(max_shots) < n

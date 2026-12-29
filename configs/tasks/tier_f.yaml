@@ -1,9 +1,17 @@
-# Tier F: the full simulator, as the PFN is trained on it: any launch monitor, some specs unknown, and
-# clubs that differ in ways no spec explains.
+# Tier F: the full simulator, as the PFN is trained on it: any launch monitor, some specs unknown, heads
+# of any release year that differ in ways no spec explains, and sessions in which the golfer warms up,
+# drifts and has a level of his own in every block of shots.
 name: F
 flight: emulator   # emulator inside its domain, the ODE outside it
 mishits: true
 readings: devices  # weights in configs/monitors/profiles.yaml
 specs: partial
 club_effects: true
+heads: true        # heads of any release year (configs/prior/heads.yaml, configs/tasks/years.yaml)
+session: true      # blocks, warm-up and drift (configs/prior/session.yaml)
+# Training choices, not claims about golfers (A-135): a share of strong players, so that long hitters are
+# common enough to learn from; and sessions where one club's shots lack a group of readings.
+strong_share: 0.15
+strong_handicap: [-5, 5]
+ragged: 0.15
 population: full

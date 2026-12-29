@@ -6,7 +6,7 @@ p_unknown:
   source_id: own-judgment
   confidence: guess
   note: Chance that a spec of club A is unknown, in sessions where any is
-  values: {loft: 0.2, lie: 0.4, length: 0.2, head_mass: 0.8, shaft_mass: 0.5, shaft_flex: 0.2, face_address: 0.5, cg_toe: 0.8}
+  values: {loft: 0.2, lie: 0.4, length: 0.2, head_mass: 0.8, shaft_mass: 0.5, shaft_flex: 0.2, face_address: 0.5, cg_toe: 0.8, year: 0.3}
 sessions:
   unit: "1"
   source_id: own-judgment

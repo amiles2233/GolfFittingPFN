@@ -1,0 +1,17 @@
+# Tier F where every other club is another head, released 10 or more years before or after the golfer's
+# own: old against new. An evaluation set, not a claim about fittings.
+name: F_generations
+year_gap: 10
+flight: emulator   # emulator inside its domain, the ODE outside it
+mishits: true
+readings: devices  # weights in configs/monitors/profiles.yaml
+specs: partial
+club_effects: true
+heads: true        # heads of any release year (configs/prior/heads.yaml, configs/tasks/years.yaml)
+session: true      # blocks, warm-up and drift (configs/prior/session.yaml)
+# Training choices, not claims about golfers (A-135): a share of strong players, so that long hitters are
+# common enough to learn from; and sessions where one club's shots lack a group of readings.
+strong_share: 0.15
+strong_handicap: [-5, 5]
+ragged: 0.15
+population: full
