@@ -48,8 +48,9 @@ def main() -> None:
     )
     parser.add_argument("--tiers", default="sf")
     parser.add_argument("--prefix", default="phase5", help="configs and runs: <prefix>_tier_*")
+    parser.add_argument("--out", help="folder under runs/; default <prefix>_gate")
     args = parser.parse_args()
-    out = RUNS / f"{args.prefix}_gate"
+    out = RUNS / (args.out or f"{args.prefix}_gate")
     summary: dict = {}
     for tier in args.tiers:
         pfn_run = RUNS / args.pfn.format(tier=tier)

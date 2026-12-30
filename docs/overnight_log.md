@@ -289,6 +289,9 @@ Missed marks: four (see "Failed marks so far"). **The Phase 8 network is still t
 - **20:20 to 20:40** Preflight. The three steps no rehearsal had run (Tier S, both baselines) pass at 1,000 steps. The video scripts give v2's
   published scores again. A random sample of tonight's 100,000 training batches is being generated ahead of time until 21:45, looking for
   crashes. Why carry ranges are wide on Phase 8's sessions, and tomorrow's scoring rules: `docs/simulator_v3_results.md`.
+- **20:45** `scripts/v3_after.sh` queued behind tonight's run (log: `runs/logs/v3_extra.log`), simulated checks only: where three clubs
+  stand, the breakdown by kind of comparison, V3 on v2's simulator, and the exact posterior on 256 Tier S tasks (about 1.1 h in
+  Phase 7, not the "hours" said before) with the Tier S network judged against it. Every step tried first with v2's networks or on a few tasks.
 - **Risk open:** macOS 26.7.5 waits for a restart with automatic installs on, and training cannot resume. The owner was asked to turn them off.
 
 Decisions made for the owner:

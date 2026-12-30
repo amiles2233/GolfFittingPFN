@@ -66,8 +66,10 @@ def scores(model: Trained, b: TaskBatch) -> tuple[torch.Tensor, torch.Tensor, to
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--model", help="another new network, under runs/")
+    parser.add_argument("--marks", type=Path, default=MARKS, help="whose sets and networks")
+    parser.add_argument("--out", default="v2_breakdown", help="folder under runs/")
     args = parser.parse_args()
-    st = load_yaml(MARKS)
+    st = load_yaml(args.marks)
     device = "mps" if torch.backends.mps.is_available() else "cpu"
     names = {"new": args.model or st["model"], "Phase 8": st["previous"]}
     models = {k: Trained.load(RUNS / v, device) for k, v in names.items()}
@@ -97,7 +99,7 @@ def main() -> None:
                          f"{rms['new']:.1f} / {rms['Phase 8']:.1f} | "
                          f"{share['new']:.0%} / {share['Phase 8']:.0%} |")  # fmt: skip
         lines.append("")
-    out = RUNS / "v2_breakdown"
+    out = RUNS / args.out
     out.mkdir(parents=True, exist_ok=True)
     text = "\n".join(lines)
     (out / ("report.md" if args.model is None else "report-other.md")).write_text(text + "\n")

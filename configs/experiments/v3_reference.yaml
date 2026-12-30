@@ -1,0 +1,24 @@
+# Simulator v3: 256 Tier S tasks for the exact reference posterior and the v3 Tier S PFN, with each
+# candidate's true expected strokes gained from 4096 shots. As phase8_reference.yaml, sessions as v3's.
+tier: tier_s
+seed: 20300127
+tasks_per_shard: 32
+shards: 8
+slots: {driver: 0.4, 4i: 0.1, 5i: 0.1, 6i: 0.1, 7i: 0.1, 8i: 0.1, 9i: 0.1}
+context_shots: [10, 25]   # unused: see sessions
+p_two_clubs: 0.0          # unused: see sessions
+candidates: 4
+query_shots: 16
+reference_shots: 64
+truth_shots: 4096
+sessions:
+  single: {weight: 0.3, a: [3, 25]}
+  second: {weight: 0.1, a: [6, 25]}
+  probe: {weight: 0.2, a: [3, 25], probe: [3, 15], multiple: 2.0}
+  candidates: {weight: 0.4, a: [3, 15], each: [2, 10]}
+reference:
+  chains: 4
+  tune: 1500           # 500 mixed badly past 25 shots; 1500 fixed 70-shot sessions (R-hat 1.01-1.02)
+  draws: 500           # per chain
+  adaptation: low_rank # nutpie mass matrix
+  rank_draws: 99       # thinned posterior draws per task
