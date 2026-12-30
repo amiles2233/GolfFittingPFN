@@ -65,3 +65,32 @@ Better where v2 was too tight, worse for category 1 lateral. With launch angle, 
 often: 1.7% of drives by 20 to 28 handicaps leave at under 1.1 times club speed, against 0.6%. Counted by Jones's own rule (shots outside Tukey's fences, of 11), our golfers have as many
 outlying drives as his: ball speed 0.43, 0.45, 0.51 and 0.60 against 0.4, 0.3, 0.6 and 0.6. With a 5-iron ours have more (0.8 against
 0.5): fat shots, which his artificial turf forgives.
+
+## Before the training: what to expect, and how it will be judged
+
+Written 2026-12-29, 20:30, before the full training started. Nothing here changes a mark.
+
+**Carry ranges on Phase 8's kind of session.** The rehearsal's 80% ranges held 84.5% of carries (limit 82%). Turning on, one at a time, what
+separates these sessions from the training ones (1,536 golfers each, rehearsal network) finds the cause:
+
+| Sessions | Held by the 80% range |
+|---|---|
+| Phase 8's kind | 84.4% |
+| with heads of any year | 84.0% |
+| with the training share of strong players | 84.6% |
+| with warm-up, drift and blocks | 82.6% |
+| as trained | 82.6% |
+| as trained, without warm-up, drift and blocks | 84.3% |
+
+So about 1.8 points are the network allowing for drift these sessions do not have, which is right for real ones, and v2 shows the same (81.9
+against 80.3%). The other 2.6 points look like short training. If the full run is as exact on its own sessions as v2 was, this mark lands at about
+0.82, either side. It will not be tuned for.
+
+**Videos.** Scored once, after everything else, by the rules in `docs/simulator_v2_results.md` ("Real data, scored once, last"), unchanged: same
+pairs, shots, lofts, years and order. `GOLFPFN_V2_MODEL=v3_tier_f_train/best.pt` points the same two scripts at the new network. Run again on the v2
+network today they give its published scores exactly (5 of 10, and 5 of 5).
+
+**A world that is not its own.** The marks score every network on v3's simulator, which favors the network trained on it. So the three networks
+are also compared on the sessions saved from v2's simulator (`v2_tier_f-seed20290121`, `v2_generations-seed20290125`,
+`v2_tier_f_phase8-seed20290123`): carry CRPS, error of the predicted carry gap, and share of the best gain. Reported, not marked. If v3 loses there
+by more than it wins at home, its advantage is mostly its own assumptions.
