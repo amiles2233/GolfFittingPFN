@@ -352,7 +352,7 @@ monitor's readings on screen. Putters, wedges, balls, lessons and rounds on a co
 **Grades.** These replace A to C for this set, because the networks since Phase 8 take unknown lofts and none can read carry alone.
 - *W1*: every shot shows ball speed and carry, 5 or more shots a club for two clubs, and both models are named.
 - *W2*: as W1 but 3 or 4 shots a club, or the screen or the golfer shows that shots were left out and they cannot be recovered.
-- *W3*: averages only, with ball speed and carry for two clubs. Kept for the averages tool, never counted as a comparison.
+- *W3*: averages only, with ball speed and carry for two clubs. Entered as a second set ("Averages" below), never counted as a comparison.
 - *None*: anything else.
 
 Carry is required. Total distance does not stand in for it: a video that gives ball speed and total for each shot but no carry is none, or W3
@@ -418,7 +418,13 @@ against them and the result is noted. Units are entered as shown.
 the two clubs with the most shots, ties going to the clubs hit first. Their other clubs and videos are kept as extras, apart. A golfer who
 is in the fifteen comparisons already scored is marked as seen before.
 
-**Sealing.** The night's work is transcription only. No network is run on any shot of this set until marks are committed. The shots go in
+**Averages.** A W3 video's averages are entered as a second set, kept and marked apart from the comparisons. For each club: the number of
+shots where shown, ball speed, carry and whatever else the averages screen gives, read twice like a table. One pair of clubs per golfer, from
+the first W3 video found for that golfer who has no W1 video: the two clubs with the most shots where counts are shown, otherwise the first
+two shown. Whether the screen or the golfer shows that shots were left out is written down; such averages cannot be checked, and the
+earlier ones here often left shots out. Videos that show every shot are read first, and averages after them.
+
+**Sealing.** The night's work is transcription only. No network is run on any shot or average of either set until marks are committed. The shots go in
 git-ignored `data/public/youtube/wide/`, and the hash of the finished file is written here when the set is sealed.
 
 **Stopping.** If YouTube asks for a sign-in or shows a check for automated traffic, that stage stops and is reported; nothing is done to get
@@ -491,6 +497,7 @@ are read like the rest, but none counts toward the set.
 - *No script.* The rule was that a script scored each thumbnail and only flagged videos were looked at. Every contact sheet is now
   looked at.
 - *Carry stays required*, now said outright: total distance with ball speed does not do.
+- *Averages are entered.* W3 videos were only kept; their averages are now a second sealed set with its own marks.
 
 All 84 searches are run afresh for the set; the pilot's 20 are kept apart in `pilot_searches.jsonl`.
 
