@@ -264,8 +264,8 @@ def simulate(
         sg = sg.gather(0, pick[None])[0]
     else:
         pin = centre[..., 1]
-        start = pin if holes.iron_distance_credit else pin[:, :, :1].expand_as(pin)
-        sg = holes.approach(start[..., None], pin[..., None], total, across)
+        pin_a = pin[:, :, :1].expand_as(pin)
+        sg = holes.iron_shot(pin_a[..., None], pin[..., None], total, across)
         expected = sg.mean((1, 3))
 
     def flat(x: torch.Tensor) -> torch.Tensor:

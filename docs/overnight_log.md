@@ -307,6 +307,7 @@ Missed marks: four (see "Failed marks so far"). **The Phase 8 network is still t
   to v2"). Next steps written down in `docs/next_steps.md`.
 - **Later on 2026-12-30** The owner asked whether iron distance can be valued from data. It can, roughly: `docs/simulator_evidence.md`, section 9.
   Nothing in the scoring changed.
+- **After that** On the owner's word, the credit was built (A-141), off for existing networks and to be on for the next training.
 
 Decisions made for the owner:
 

@@ -112,6 +112,8 @@ def loss_fn(logits: torch.Tensor, targets: torch.Tensor, bars: list[Bars]) -> to
 
 def train(experiment: Path, name: str | None = None, overwrite: bool = False) -> Path:
     exp = Experiment.load(experiment)
+    if exp.iron_credit is None and set(exp.slots) - {"driver"}:
+        raise ValueError(f"{experiment}: set iron_credit, whether irons earn strokes for distance")
     settings = dict(exp.training or {})
     model_cfg = PFNConfig(**load_yaml(CONFIG_DIR / "model" / f"{settings['model']}.yaml"))
     device = torch.device(settings.get("device", "mps"))

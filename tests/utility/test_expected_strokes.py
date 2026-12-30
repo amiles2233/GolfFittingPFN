@@ -90,3 +90,28 @@ def test_approach_rewards_proximity(holes):
 def test_aim_cancels_the_average_miss(holes):
     mean_lateral = t(12.0)
     assert (mean_lateral + holes.aim(mean_lateral)).item() == 0.0
+
+
+def test_irons_earn_distance_only_when_asked(holes):
+    """Off by default, so that networks trained without the credit are still scored as trained."""
+    credited = Holes.load(iron_credit=True)
+    pin_a, pin = t(150.0) * YARD, t(140.0, 150.0, 160.0) * YARD
+    plain = holes.iron_shot(pin_a, pin, pin + 5 * YARD, t(0.0))
+    got = credited.iron_shot(pin_a, pin, pin + 5 * YARD, t(0.0)) - plain
+    assert holes.iron_distance_credit == 0.0
+    torch.testing.assert_close(plain, plain[1].expand(3))
+    torch.testing.assert_close(got, t(-0.06, 0.0, 0.06))
+
+
+def test_iron_credit_is_within_real_scores(expected):
+    """What a golfer's score rises by per 10 yd farther out: the tour table's rise from 125 to
+    175 yd (Broadie 2012, Table B.1) plus the fall in average shot value between approaches of
+    100-150 and 150-200 yd (Broadie and Ko 2009, Table 2: -0.02 to -0.06 for golfers scoring about
+    80, -0.36 to -0.45 for 100). The shot values are against a scratch golfer, whose own rise is
+    somewhat steeper than the tour's: 0.05 per 10 yd in Broadie 2008's example (3.2 at 140 yd, 3.5
+    at 200)."""
+    d = t(125.0, 175.0) * YARD
+    tour = expected(torch.tensor(int(Lie.FAIRWAY)), d).diff().item() / 5
+    low, high = tour + (0.06 - 0.02) / 5, (3.5 - 3.2) / 6 + (0.45 - 0.36) / 5
+    credit = Holes.load(iron_credit=True).iron_distance_credit * 10 * YARD
+    assert low <= credit <= high

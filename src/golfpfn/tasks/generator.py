@@ -109,6 +109,9 @@ class Experiment:
     truth_shots: int = 0
     # Session designs and their weights (SessionMix); None for the original single/second mix.
     sessions: dict[str, dict] | None = None
+    # Whether irons earn strokes for distance (A-141). None, as experiments written before the
+    # credit have it, means they do not; training must say which.
+    iron_credit: bool | None = None
 
     @classmethod
     def load(cls, path: Path) -> "Experiment":
@@ -343,7 +346,7 @@ class Generator:
             tier,
             sim,
             perturb if tier.heads else perturb.usual(),
-            Holes.load(config_dir / "utility"),
+            Holes.load(config_dir / "utility", iron_credit=bool(exp.iron_credit)),
             SpecKnowledge.load(config_dir / "tasks" / "specs_known.yaml"),
             ClubEffects.load(config_dir / "prior" / "club_effects.yaml"),
             HeadPrior.load(config_dir / "prior" / "heads.yaml"),
@@ -431,8 +434,8 @@ class Generator:
         across = total_lateral + self.holes.aim(mean[..., 3])[..., None]
         if slot == "driver":
             return self.holes.tee_shot(hole[:, None, None], total, across)
-        start = pin if self.holes.iron_distance_credit else pin[:, :1].expand_as(pin)
-        return self.holes.approach(start[..., None], pin[..., None], total, across)
+        pin_a = pin[:, :1].expand_as(pin)
+        return self.holes.iron_shot(pin_a[..., None], pin[..., None], total, across)
 
     def truth(
         self,

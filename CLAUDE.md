@@ -82,6 +82,7 @@ the Phase 8 network on every simulated set and on real carry, but missed four ma
 2026-12-30 ("The switch to v2" there; `DEFAULT_MODEL` in `golfpfn.recommend`); `--model phase8_tier_f_train/best.pt` uses the old one.
 Configs without a prefix (`patterns.yaml`, `carry_gap.yaml`, `real_same_club.yaml`...) still belong to the Phase 8 network; v2's and v3's start with `v2_`, `v3_`.
 What to do next, in order: `docs/next_steps.md`.
+Irons can earn strokes for distance (`iron_credit: true` in an experiment, A-141): off for every network so far, to be on for the next one and all its evaluation and calibration sets.
 Simulator v3 (2026-12-30, `docs/simulator_v3_results.md`) corrected v2's scatter, restitution and driver history, and `tier_f` is now v3's.
 Its network (`runs/v3_tier_f_train`, all calibrations in `artifacts/v3_tier_f_train/`) beats Phase 8's in simulation but not v2's, expects too
 many disastrous drives, and missed marks, so it is not installed. `scripts/v3_tonight.sh` then `scripts/v3_after.sh` run the whole

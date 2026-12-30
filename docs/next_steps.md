@@ -54,7 +54,9 @@ shots.
 
 ## 6. Decisions only the owner can make
 
-- **Score irons with a distance credit of about 0.06 strokes per 10 yd** (now zero). No longer only a matter of taste: real scores put it at
+- **Train with the irons' distance credit of 0.06 strokes per 10 yd.** Decided and built (A-141), but no network has learned it. Set
+  `iron_credit: true` in the training experiment and in every set that evaluates or calibrates that network; training refuses to start if the
+  experiment does not say. Older experiments leave it off, so older networks are judged as they were trained. Why it is worth doing: real scores put it at
   0.046 to 0.068, and consistency still counts for more (`docs/simulator_evidence.md`, section 9). It changes what the network is trained on, so it
   belongs in the next retraining, with its marks committed first.
 - **Which failures matter.** Six of the ten old-against-new gaps would have to fall in range; no network has managed more than five.

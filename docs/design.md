@@ -29,7 +29,8 @@ These are choices about the inference problem, not physical claims.
    prior-driven in those dimensions. Evaluation is stratified by spec distance |B − A| and by
    one-club vs. two-club contexts.
 4. **Iron utility is proximity to a target at the golfer's own mean carry with that club.**
-   Distance credit is a separate, configurable term.
+   Distance credit is a separate, configurable term (`iron_credit` in an experiment, A-141). No
+   network trained up to 2026-12-30 has it.
 5. **Standard conditions.** Sea level, no wind, fixed temperature, one ball model with small
    nuisance variation, golfers normalized to right-handed.
 6. **PFN calibration is an average-over-the-prior property.** Per-task correctness is tested only

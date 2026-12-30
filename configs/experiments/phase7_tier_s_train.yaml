@@ -15,6 +15,7 @@ sessions:
   second: {weight: 0.1, a: [10, 25]}
   probe: {weight: 0.2, a: [10, 25], probe: [5, 15], multiple: 2.0}
   candidates: {weight: 0.4, a: [5, 15], each: [3, 10]}
+iron_credit: false   # irons earned nothing for distance (A-141)
 training:
   model: pfn_small
   device: mps

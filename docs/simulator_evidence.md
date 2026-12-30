@@ -252,12 +252,18 @@ farther away. Exploratory runs (1,500 simulated golfers, v3's simulator, 7-iron;
 
 - **Consistency counts for more.** Per 100 shots, 10% smaller misses are worth 7 to 10 strokes. 10 yd more, with misses growing in proportion,
   is worth about -1 to +3 at 0.04 to 0.08 per 10 yd.
-- **Rule A penalises length.** It charges the bigger misses of a longer club and credits nothing: about -5 for the same 10 yd. Its favourites
-  carry 4.5 yd shorter than the reference club on average. At 0.06, 17% of its better-or-worse verdicts are wrong.
+- **Rule A penalises length.** It charges the bigger misses of a longer club and credits nothing: about -5 for the same 10 yd. At 0.06,
+  17% of its better-or-worse verdicts are wrong.
 - **B does not reward strong lofts,** as the table above says: 3 deg stronger still scores 3 to 5 worse per 100.
 - **Not linear, but no cut-off found.** A yard is worth more on long approaches (tour table: 0.025 per 10 yd at 110 yd, 0.065 at 210).
 - **Gain captured by each rule's pick,** of the best possible, if the truth is 0.04 / 0.06 / 0.08: A 96 / 88 / 75%; B 100 / 97 / 90%; a flat 0.06
   98 / 100 / 98%.
+
+**Built, 2026-12-30** (A-141): `iron_credit: true` in an experiment adds 0.06 strokes per 10 yd of average total over club A's. Off for every
+existing network, whose saved test sets still reproduce exactly. On 750 simulated iron sessions as in training (heads of any year, carry gaps
+of sd 10.6 yd) it flips 13% of better-or-worse verdicts and changes the best of four clubs for 25% of golfers. The best club then carries
+1.5 yd farther than club A on average, against 0.4 yd shorter without it. (An earlier message said the old rule's picks carry 4.5 yd shorter;
+that was against a fixed reference club, and is not so in sessions like these.) **State: fixed at the next training.**
 
 Not settled: gapping within a set, and scores by distance for the same golfer with different clubs.
 

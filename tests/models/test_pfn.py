@@ -1,12 +1,16 @@
 """The PFN's heads and the symmetries its architecture promises."""
 
+from pathlib import Path
+
 import pytest
 import torch
 
 from golfpfn.models.pfn.bars import Bars
-from golfpfn.models.pfn.train import FIELDS, Trained, loss_fn
+from golfpfn.models.pfn.train import FIELDS, Trained, loss_fn, train
 from golfpfn.models.pfn.transformer import PFN, Featurizer, PFNConfig
 from golfpfn.tasks.encoding import decode_context
+
+FIXTURES = Path(__file__).parents[1] / "fixtures"
 
 
 @pytest.fixture(scope="module")
@@ -237,3 +241,10 @@ def layout2_spec() -> tuple[str, ...]:
 
     return SPEC_FIELDS[:10]
 
+
+def test_training_must_say_whether_irons_earn_distance(tmp_path):
+    """An experiment silent about the credit would train for hours on the old scoring."""
+    path = tmp_path / "silent.yaml"
+    path.write_text((FIXTURES / "experiment_f.yaml").read_text())
+    with pytest.raises(ValueError, match="iron_credit"):
+        train(path)
