@@ -6,7 +6,7 @@ import pytest
 import torch
 
 from golfpfn.models.pfn.bars import Bars
-from golfpfn.models.pfn.train import FIELDS, Trained, loss_fn, train
+from golfpfn.models.pfn.train import FIELDS, SG, GainLoss, Trained, loss_fn, train
 from golfpfn.models.pfn.transformer import PFN, Featurizer, PFNConfig
 from golfpfn.tasks.encoding import decode_context
 
@@ -248,3 +248,15 @@ def test_training_must_say_whether_irons_earn_distance(tmp_path):
     path.write_text((FIXTURES / "experiment_f.yaml").read_text())
     with pytest.raises(ValueError, match="iron_credit"):
         train(path)
+
+
+def test_gain_loss_counts_only_differences_between_clubs(bars):
+    g = torch.Generator().manual_seed(8)
+    logits = torch.randn(6, 4, 5, 32, generator=g, dtype=torch.float64)
+    true = bars.mean(logits[:, :, SG])
+    gain = GainLoss.build(bars, true, 1.0)
+    assert gain(logits, true).item() == pytest.approx(0.0, abs=1e-12)
+    level = torch.randn(6, 1, generator=g, dtype=torch.float64)  # a better golfer, the same clubs
+    assert gain(logits, true + level).item() == pytest.approx(0.0, abs=1e-12)
+    same = logits[:, :1].expand_as(logits)  # says every club is alike
+    assert gain(same, true).item() == pytest.approx(1.0)

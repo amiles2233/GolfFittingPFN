@@ -9,6 +9,12 @@ the data a run sees is determined by the config. MPS arithmetic is not bit-repro
 Loss: mean negative log density of the true outcomes of every query shot under the predicted
 distribution for its candidate (`Bars`), averaged over targets.
 
+With `gain_loss: w`, w times a second term is added (`GainLoss`): the squared error of the
+differences in expected strokes gained between a golfer's candidates, against the simulator's own
+expectations from the experiment's `truth_shots`. Single shots say little about which club is
+better, because their scatter is some ten times the difference; this says it directly. The tasks
+are the same with or without it.
+
 `no_context: true` trains the no-context baseline: the same network with the shots hidden, so it
 predicts from the candidate's and club A's specs alone, a prior predictive given the clubs.
 """
@@ -30,6 +36,7 @@ from golfpfn.tasks.generator import Experiment, Generator, Tier
 from golfpfn.tasks.schema import TARGETS, TaskBatch
 
 FIELDS = ("context", "context_mask", "query", "targets")
+SG = TARGETS.index("sg")
 
 
 def _generator(experiment: Path, seed: int) -> Generator:
@@ -56,7 +63,8 @@ class TaskStream(IterableDataset):
         shard = w
         while True:
             b = gen.shard(shard)
-            yield {f: getattr(b, f) for f in FIELDS}
+            fields = FIELDS if b.true_sg is None else (*FIELDS, "true_sg")
+            yield {f: getattr(b, f) for f in fields}
             shard += n
 
 
@@ -110,6 +118,31 @@ def loss_fn(logits: torch.Tensor, targets: torch.Tensor, bars: list[Bars]) -> to
     return total / len(bars)
 
 
+@dataclasses.dataclass(frozen=True)
+class GainLoss:
+    """Mean squared error of expected strokes gained (n, c), each golfer's candidates taken from
+    their own average so that only differences between clubs count, in units of `scale`, the typical
+    size of a true difference. The network's expectation is the mean of its
+    distribution (`Bars.mean`)."""
+
+    bars: Bars
+    scale: float
+    weight: float
+
+    @staticmethod
+    def centred(x: torch.Tensor) -> torch.Tensor:
+        return x - x.mean(1, keepdim=True)
+
+    @classmethod
+    def build(cls, bars: Bars, true_sg: torch.Tensor, weight: float) -> "GainLoss":
+        return cls(bars, float(cls.centred(true_sg).square().mean().sqrt()), weight)
+
+    def __call__(self, logits: torch.Tensor, true_sg: torch.Tensor) -> torch.Tensor:
+        """Unweighted, so 1 is what predicting no difference scores."""
+        mean = self.bars.mean(logits[:, :, SG])
+        return ((self.centred(mean) - self.centred(true_sg)) / self.scale).square().mean()
+
+
 def train(experiment: Path, name: str | None = None, overwrite: bool = False) -> Path:
     exp = Experiment.load(experiment)
     if exp.iron_credit is None and set(exp.slots) - {"driver"}:
@@ -118,6 +151,9 @@ def train(experiment: Path, name: str | None = None, overwrite: bool = False) ->
     model_cfg = PFNConfig(**load_yaml(CONFIG_DIR / "model" / f"{settings['model']}.yaml"))
     device = torch.device(settings.get("device", "mps"))
     no_context = bool(settings.get("no_context", False))
+    gain_weight = float(settings.get("gain_loss", 0.0))
+    if gain_weight and not exp.truth_shots:
+        raise ValueError(f"{experiment}: gain_loss needs truth_shots, to know the true differences")
     run = start_run(name or experiment.stem, {"kind": "pfn", "experiment": str(experiment),
                     "seed": exp.seed, "training": settings}, overwrite)  # fmt: skip
 
@@ -135,6 +171,7 @@ def train(experiment: Path, name: str | None = None, overwrite: bool = False) ->
     model.float().to(device)
     bars = [b.to(device) for b in bars_cpu]
     trained = Trained(model, bars)
+    gain = GainLoss.build(bars[SG], sample.true_sg, gain_weight) if gain_weight else None
     print(f"prior sample and validation set: {time.perf_counter() - t0:.0f} s")
 
     steps, warmup = int(settings["steps"]), int(settings["warmup"])
@@ -164,6 +201,8 @@ def train(experiment: Path, name: str | None = None, overwrite: bool = False) ->
             mask = torch.zeros_like(mask)
         logits = model(context, mask, batch["query"].float().to(device))
         loss = loss_fn(logits, batch["targets"].float().to(device), bars)
+        if gain is not None:
+            loss = loss + gain.weight * gain(logits, batch["true_sg"].float().to(device))
         opt.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), float(settings.get("clip", 1.0)))
@@ -188,6 +227,12 @@ def train(experiment: Path, name: str | None = None, overwrite: bool = False) ->
                 "valid_club_a_unchanged_candidates": unchanged[:, 1:].mean().item(),
                 "valid_nll_candidates": trained.nll(logits_v, valid.targets)[:, 1:].mean().item(),
             }
+            objective = record["valid_nll"]
+            if gain is not None:
+                record["valid_gain_loss"] = float(
+                    gain(logits_v.to(device), valid.true_sg.float().to(device))
+                )
+                objective += gain.weight * record["valid_gain_loss"]
             log.write(json.dumps(record) + "\n")
             log.flush()
             print(f"step {step + 1:6d}  train {running:.4f}  valid {record['valid_nll']:.4f}  "
@@ -195,9 +240,9 @@ def train(experiment: Path, name: str | None = None, overwrite: bool = False) ->
             every = int(settings.get("checkpoint_every", 0))
             if every and (step + 1) % every == 0:
                 trained.save(run / f"step{step + 1:06d}.pt", {"step": step + 1})
-            if record["valid_nll"] < best:
-                best = record["valid_nll"]
-                trained.save(run / "best.pt", {"step": step + 1, "valid_nll": best})
+            if objective < best:
+                best = objective
+                trained.save(run / "best.pt", {"step": step + 1, "valid_nll": record["valid_nll"]})
             model.train()
     trained.save(run / "last.pt", {"step": steps})
     log.close()
