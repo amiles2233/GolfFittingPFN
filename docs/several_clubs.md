@@ -53,4 +53,6 @@ learn it. If so, the loss on differences should help most.
 
 - The network's gap is 0.0054 for the half with fewer shots and 0.0086 for the half with more. The linear rule's is 0.0042 and 0.0035. The
   intervals for the two halves overlap, so this is a hint: the network falls behind as evidence builds up.
-- Its differences between clubs are too timid: correlation 0.60 with the exact ones, and 0.37 of their size.
+- Its differences between clubs have a correlation of 0.60 with the exact ones (linear rule: 0.72) and a slope of 0.37 on them. A slope near the
+  squared correlation (0.36) is what a calibrated predictor with less information gives. So the network is not overcautious about what it
+  knows; it has drawn less from the shots.
