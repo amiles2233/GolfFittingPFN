@@ -292,7 +292,8 @@ Missed marks: four (see "Failed marks so far"). **The Phase 8 network is still t
 - **20:45** `scripts/v3_after.sh` queued behind tonight's run (log: `runs/logs/v3_extra.log`), simulated checks only: where three clubs
   stand, the breakdown by kind of comparison, V3 on v2's simulator, and the exact posterior on 256 Tier S tasks (about 1.1 h in
   Phase 7, not the "hours" said before) with the Tier S network judged against it. Every step tried first with v2's networks or on a few tasks.
-- **Risk open:** macOS 26.7.5 waits for a restart with automatic installs on, and training cannot resume. The owner was asked to turn them off.
+- **20:54** The owner turned off automatic macOS installs (checked). Security responses still install by themselves; training cannot resume
+  after a restart.
 
 Decisions made for the owner:
 
