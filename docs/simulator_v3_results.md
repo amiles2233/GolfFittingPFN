@@ -152,6 +152,6 @@ known, and nothing was tuned to it.
 ### Three-club walk-ins
 
 `scripts/check_best_club.py`, 4,593 simulated golfers from every shot (from averages in brackets): the club with the highest expected gain is
-truly best 58% (56%) of the time and worst 16% (16%), and gains 3.8 (3.7) strokes per 100 shots over the average of the three;
-the longest gains 0.6 and perfect knowledge 6.0. Expected gains are right to 0.2 per 100. Chances of being best above 80% run 2 to 3 points high
-from shots, and 3 to 6 from averages.
+truly best 58% (56%) of the time and worst 15% (15%), and gains 3.8 (3.7) strokes per 100 shots over the average of the three;
+the longest gains 0.6 and perfect knowledge 6.0. Expected gains are right to 0.2 per 100. Stated chances of being the best run 1 to 6 points high
+above 70% and are within 2 points of the truth below that.
