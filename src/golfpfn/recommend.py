@@ -55,9 +55,12 @@ GAPS_AVERAGES = ARTIFACT.with_name("carry_gap_averages.json")
 CLUB_TESTS = ARTIFACT.with_name("club_tests.json")  # and for comparing without a current club
 CLUB_TESTS_AVERAGES = ARTIFACT.with_name("club_tests_averages.json")
 GAP_UNIT = 100 * YARD  # carry gaps are calibrated in 100 yd, which FLOOR and the fit's start suit
-# The network whose calibrations sit directly in artifacts/; another's are in a folder of its run's
-# name, so that fitting one never overwrites another's.
-DEFAULT_RUN = "phase8_tier_f_train"
+# The network that gives advice unless another is asked for (under runs/): simulator v2's, since
+# 2026-12-30 ("The switch to v2" in docs/simulator_v2_results.md).
+DEFAULT_MODEL = "v2_tier_f_train/best.pt"
+# The first network's calibrations sit directly in artifacts/; every other's are in a folder of its
+# run's name, so that fitting one never overwrites another's.
+TOP_RUN = "phase8_tier_f_train"
 N_FEATURES = 12  # of `features`
 COUNTS = (9, 3, 4)  # among them, log1p shots with: the current club, the candidate, other clubs
 DRIVER, FAR_LOG, SIZE_LOG, OTHER_HEAD, UNKNOWN = 1, 2, 5, 6, 7
@@ -164,11 +167,11 @@ def scale_features(x: torch.Tensor) -> torch.Tensor:
 def home(checkpoint: Path) -> Path:
     """The folder a network's calibrations live in."""
     run = checkpoint.parent.name
-    return ARTIFACT.parent if run == DEFAULT_RUN else ARTIFACT.parent / run
+    return ARTIFACT.parent if run == TOP_RUN else ARTIFACT.parent / run
 
 
 def of(checkpoint: Path, path: Path) -> Path:
-    """A network's own copy of the calibration that `path` is for the default network."""
+    """A network's own copy of the calibration that `path` is for the Phase 8 network."""
     return home(checkpoint) / path.name
 
 

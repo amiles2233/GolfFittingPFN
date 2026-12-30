@@ -22,12 +22,12 @@ from matplotlib.ticker import MaxNLocator  # noqa: E402
 from golfpfn.ingest.schema import Session  # noqa: E402
 from golfpfn.ingest.typed import read_typed  # noqa: E402
 from golfpfn.models.pfn.train import Trained  # noqa: E402
-from golfpfn.recommend import (
-    # noqa: E402
+from golfpfn.recommend import (  # noqa: E402
     ARTIFACT,
     AVERAGES,
     CLUB_TESTS,
     CLUB_TESTS_AVERAGES,
+    DEFAULT_MODEL,
     GAPS,
     GAPS_AVERAGES,
     LONG,
@@ -210,7 +210,7 @@ def main() -> None:
     parser.add_argument("session", type=Path)
     parser.add_argument("--title")
     parser.add_argument("--note", help="a line to print under the chart")
-    parser.add_argument("--model", default="phase8_tier_f_train/best.pt")
+    parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--out", type=Path, default=RUNS / "replay")
     args = parser.parse_args()
     checkpoint = RUNS / args.model

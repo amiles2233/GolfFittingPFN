@@ -1,0 +1,16 @@
+# Calibrating the v2 network's advice for sessions reported as averages (scripts/fit_advice.py,
+# src/golfpfn/averages.py). The golfers of v2_advice.yaml; only the reporting differs (A-118).
+model: v2_tier_f_train/best.pt
+fit: v2_advice_fit-seed20290133           # 8,192 golfers
+run: v2_tier_f-seed20290121         # tested on these
+shifted: v2_tier_f-seed20290121-adaptation_wide
+seed: 20290161
+averages:
+  p_mixed: 0.2          # the current club's shots known, the other clubs' averaged
+  p_spread: 0.5
+  p_count: 0.5
+  p_dropped: 0.5        # nobody says so; the advice warns that it may be
+  dropped: [0.0, 0.5]   # share of each club's shots left out, worst first
+short:                  # each golfer again, with the session cut short (A-119)
+  shots: [3, 12]        # at most this many with each club, drawn per session
+  p_only_current: 0.5   # and none with any other club

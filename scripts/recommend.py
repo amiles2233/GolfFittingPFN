@@ -40,6 +40,7 @@ from golfpfn.recommend import (
     AVERAGES,
     CLUB_TESTS,
     CLUB_TESTS_AVERAGES,
+    DEFAULT_MODEL,
     Advice,
     Calibration,
     ClubTests,
@@ -126,7 +127,7 @@ def exported(request: dict) -> tuple[Session, str, dict[str, ClubRecord]]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("request", type=Path)
-    parser.add_argument("--model", default="phase8_tier_f_train/best.pt", help="under runs/")
+    parser.add_argument("--model", default=DEFAULT_MODEL, help="under runs/")
     args = parser.parse_args()
     request = load_yaml(args.request)
     if "clubs" in request:

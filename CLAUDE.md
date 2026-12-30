@@ -55,6 +55,7 @@ rigorous about assumptions.
 - `docs/simulator_research.md`, `docs/simulator_evidence.md`, `docs/simulator_ranking.md`,
   `docs/simulator_v2_design.md`, `docs/simulator_v2_results.md`: simulator v2, from the brief to the
   results. `docs/overnight_log.md` is the log of the run that built it.
+- `docs/next_steps.md`: what to try next, and why.
 - `configs/`: priors, physics, monitors, utility, model, experiments.
 - `src/golfpfn/`: `sim/`, `utility/`, `tasks/`, `models/`, `eval/`, `ingest/`.
 
@@ -70,16 +71,17 @@ iron shots now follow a study on turf ("Iron strikes and fat shots" there); driv
 sources ("Driver delivery" there); the
 Phase 7 PFN predates all six. Phase 8 (any launch monitor, unknown specs, unexplained club
 differences: "What the network is told" there) is trained on the corrected prior and passed every mark
-("Phase 8 results" there), and is the default in `recommend.py`, its calibration and the real-data
-configs. See the phase table and "Known gaps" there too.
+("Phase 8 results" there); it was the default until 2026-12-30. See the phase table and "Known gaps" there too.
 Simulator v2 (2026-12-28, `docs/simulator_v2_design.md`): the impact model, the response to club
 changes, heads by release year and what changes within a session were rebuilt from sourced evidence, and
 `tier_f` is now that simulator; what it was is `tier_f_phase8`. Networks trained on it take a club's
 release year and each shot's place in the session (`models/pfn/layout2.py` keeps Phase 8's running).
 The v2 network (`runs/v2_tier_f_train`, calibrations in `artifacts/v2_tier_f_train/`) beat or matched
 the Phase 8 network on every simulated set and on real carry, but missed four marks of
-`configs/experiments/v2_marks.yaml` (`docs/simulator_v2_results.md`, "Verdict"), so the Phase 8 network
-is still the default; `recommend.py --model v2_tier_f_train/best.pt` uses the new one.
+`configs/experiments/v2_marks.yaml` (`docs/simulator_v2_results.md`, "Verdict"). The owner made it the default on
+2026-12-30 ("The switch to v2" there; `DEFAULT_MODEL` in `golfpfn.recommend`); `--model phase8_tier_f_train/best.pt` uses the old one.
+Configs without a prefix (`patterns.yaml`, `carry_gap.yaml`, `real_same_club.yaml`...) still belong to the Phase 8 network; v2's and v3's start with `v2_`, `v3_`.
+What to do next, in order: `docs/next_steps.md`.
 Simulator v3 (2026-12-30, `docs/simulator_v3_results.md`) corrected v2's scatter, restitution and driver history, and `tier_f` is now v3's.
 Its network (`runs/v3_tier_f_train`, all calibrations in `artifacts/v3_tier_f_train/`) beats Phase 8's in simulation but not v2's, expects too
 many disastrous drives, and missed marks, so it is not installed. `scripts/v3_tonight.sh` then `scripts/v3_after.sh` run the whole

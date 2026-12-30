@@ -272,14 +272,32 @@ or real, except lateral on real same-club shots, which is level to slightly wors
 | Network: advice for the same head adjusted | says 74.9%, helps 80.2%; band 5 points |
 | Real: old clubs against new | 5 of 10 inside the range; mark 6; was 3 |
 
-**To use the v2 network now:** `uv run python scripts/recommend.py <request> --model v2_tier_f_train/best.pt`. It reads a club's
-`year` and a session's `ordered: true` when given, and prints the coverage warnings.
-
-**To make it the default, if the owner decides to,** it still needs: the calibrations for sessions typed as averages
-(`fit_patterns.py`, `fit_advice.py`, `fit_gaps.py` and `fit_club_tests.py` on averages configs, saved under
-`artifacts/v2_tier_f_train/`; `artifacts/patterns.json` belongs to the old prior and must not be overwritten for the Phase 8
-network), the default `--model` in `scripts/recommend.py` and `scripts/replay.py`, and the two real-check configs.
+(Overtaken: the owner made v2 the default on 2026-12-30, below.)
 
 **Not done:** the Tier S network trained on the new physics is in `runs/v2_tier_s_train` (training began 07:16), but its gate
 against a fresh exact posterior (`fit_reference.py`, hours of sampling) was not run.
 
+## The switch to v2 (2026-12-30)
+
+**The v2 network is the default, on the owner's decision, with its four missed marks known.** It was chosen over the Phase 8 network, which it beats
+on both simulators, the owner's sessions, CaddieSet and the videos, and over v3, which is no better in simulation and expects too many disastrous
+drives (`docs/simulator_v3_results.md`, "Verdict"). The Phase 8 network and its calibrations are untouched: `--model phase8_tier_f_train/best.pt`.
+
+**Calibrations for sessions typed as averages**, which v2 lacked, fitted on 8,192 golfers of v2's simulator and tested on 4,096 others
+(`configs/experiments/v2_patterns.yaml`, `v2_advice_averages.yaml`, `v2_carry_gap_averages.yaml`, `v2_club_tests_averages.yaml`):
+
+| Check | Result |
+|---|---|
+| Advice at 65% or more: said and helped, all / same head / another head | 76 and 80% / 74 and 78% / 78 and 82% |
+| Advice at 35% or less: said and helped | 23 and 22% |
+| True carry gap inside the 80% range | 80% (drivers 81%, irons 80%; sessions cut short 80%) |
+| Two clubs, neither the golfer's own: leaning said and right / carry gap inside | 77 and 80% / 80% |
+| Golfers who adapt twice as variably as assumed: carry gap inside | 64% |
+
+The weak spot is old: drives in the network's top bin (carry beyond almost all it trained on, 178 of 12,083 candidates) hold 62%.
+
+**It can change advice a lot.** On the owner's saved requests, comparing one set of irons with another that was not hit, the chance of helping moved by 6, 15
+and 50 points; the largest is for a change both networks warn lies beyond the clubs they trained on.
+
+`configs/experiments/real_same_club.yaml`, `public_data.yaml` and the other configs without a prefix still name the Phase 8 network, so its published
+runs can be repeated; v2's are the `v2_` ones.

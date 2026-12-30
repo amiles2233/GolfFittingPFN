@@ -806,7 +806,7 @@ the earlier prior.
 ## Next retrain: checklist
 
 Logged 2026-12-26. All nine steps are done (2026-12-27); results are in "Phase 8 results" below. The new network
-is the default since the same day. In order, since each step changed what the next was fitted to.
+was the default from that day to 2026-12-30, when simulator v2's replaced it. In order, since each step changed what the next was fitted to.
 
 1. *Golfers.* Distances are short and iron gaps about half the real ones ("Public data"; "Do our golfers hit
    it far enough?" below). Scored 2026-12-26: distance does not measurably hurt advice, so it should not hold up
