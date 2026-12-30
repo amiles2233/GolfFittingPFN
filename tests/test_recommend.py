@@ -18,11 +18,11 @@ from golfpfn.recommend import (
     Rule,
     Scale,
     advise,
-    best_chances,
     compare,
     distance,
     features,
     shots_with,
+    standings,
 )
 from golfpfn.rng import make_generator
 from golfpfn.runs import file_hash
@@ -353,15 +353,18 @@ def test_a_network_uses_its_own_description_of_training_when_it_has_one(tmp_path
 def test_the_best_of_two_clubs_is_the_head_to_head():
     gain = torch.tensor([[[0.0, 0.03], [-0.03, 0.0]]], dtype=torch.float64)
     scale = torch.tensor([[[0.0, 0.05], [0.05, 0.0]]], dtype=torch.float64)
-    p = best_chances(gain, scale, 5.0)[0]
+    best, worst, expected = standings(gain, scale, 5.0)
+    p = best[0]
     assert float(p[1]) == pytest.approx(stats.t.cdf(0.03 / 0.05, 5.0), abs=0.01)
     assert float(p.sum()) == pytest.approx(1)
+    assert worst[0].tolist() == pytest.approx(p.flip(0).tolist())
+    assert expected[0].tolist() == pytest.approx([-0.015, 0.015])
 
 
 def test_chances_of_being_the_best_follow_the_head_to_heads():
     def ask(value, spread):
         v = torch.tensor(value, dtype=torch.float64)
-        return best_chances((v - v[:, None])[None], torch.tensor([spread]).double(), 6.0)[0]
+        return standings((v - v[:, None])[None], torch.tensor([spread]).double(), 6.0)[0][0]
 
     even = [[0.0, 1.0, 1.0], [1.0, 0.0, 1.0], [1.0, 1.0, 0.0]]
     assert ask([0.0, 0.0, 0.0], even).tolist() == pytest.approx([1 / 3] * 3, abs=0.01)
@@ -384,9 +387,12 @@ def test_the_best_club_is_named_from_three_hit_on(model, catalogue):
         s = Session(golfer_id="g", session_id="s", shots=[s for s in shots if s.club in hit],
                     clubs={k: ClubRecord(slot="driver", loft=lofts[k] * DEG)
                            for k in order})  # fmt: skip
-        return compare(s, model, TESTS, catalogue).best
+        return compare(s, model, TESTS, catalogue).standings
 
     one, other = ask("abc"), ask("cba")
-    assert set(one) == set("abc") and sum(one.values()) == pytest.approx(1)
-    assert one == pytest.approx(other, abs=1e-6)
+    assert set(one) == set("abc")
+    for name, total in (("best", 1), ("worst", 1), ("gain", 0)):
+        values = {k: getattr(s, name) for k, s in one.items()}
+        assert sum(values.values()) == pytest.approx(total, abs=1e-9)
+        assert values == pytest.approx({k: getattr(other[k], name) for k in values}, abs=1e-6)
     assert ask("abc", hit="ab") == {} and ask("ab", hit="ab") == {}

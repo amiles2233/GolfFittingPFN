@@ -1,9 +1,10 @@
-"""Check the chance of being the best club (recommend.best_chances) on simulated walk-ins.
+"""Check where each club of a test is said to stand (recommend.standings) on simulated walk-ins.
 
 Each golfer hits three clubs, none of them their own, whose shots are hidden. The three
-head-to-heads are calibrated as `recommend.compare` does and joined; the truth is which club really
-gains the most strokes. Fits nothing. Takes the config of scripts/fit_club_tests.py, whose
-calibrations must be there already; --run scores another set of golfers.
+head-to-heads are calibrated as `recommend.compare` does and joined; the truth is what each club
+really gains. Also what taking the favorite is worth against other ways to choose. Fits nothing.
+Takes the config of scripts/fit_club_tests.py, whose calibrations must be there already; --run
+scores another set of golfers.
 
 uv run python scripts/check_best_club.py configs/experiments/v2_club_tests.yaml
 """
@@ -18,7 +19,7 @@ from fit_club_tests import load
 from golfpfn.averages import Reporting
 from golfpfn.config import load_yaml
 from golfpfn.models.pfn.train import Trained
-from golfpfn.recommend import CLUB_TESTS, CLUB_TESTS_AVERAGES, ClubTests, best_chances, of
+from golfpfn.recommend import CLUB_TESTS, CLUB_TESTS_AVERAGES, ClubTests, of, standings
 from golfpfn.rng import make_generator
 from golfpfn.runs import RUNS, start_run
 from golfpfn.tasks.club_tests import all_pairs
@@ -28,11 +29,11 @@ from golfpfn.tasks.schema import TaskBatch
 BINS = (0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0)
 
 
-def chances(
+def ask(
     model: Trained, tests: ClubTests, batch: TaskBatch, how: Reporting | None, seed: int
-) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-    """Per golfer: each club's chance of being the best, its true strokes over the first club, its
-    average carry shown over the first club's, and whether it is a driver."""
+) -> dict[str, torch.Tensor]:
+    """Per golfer and club: the standings; the true gain on the average of the clubs; the average
+    carry shown over the first club's. Per golfer: whether these are drivers."""
     k, pairs = batch.query.shape[1] - 1, all_pairs(batch)
     n = pairs[1, 2].n
     gain, scale = torch.zeros(2, n, k, k, dtype=torch.float64)
@@ -45,34 +46,55 @@ def chances(
         scale[:, i - 1, j - 1] = scale[:, j - 1, i - 1] = spread
         if i == 1:
             true[:, j - 1], shown[:, j - 1] = d["gain"][:, 0], d["shown"][:, 0]
-    return best_chances(gain, scale, tests.odds.df, 10_000), true, shown, d["driver"][:, 0]
+    best, worst, expected = standings(gain, scale, tests.odds.df, 10_000)
+    return {"best": best, "worst": worst, "expected": expected, "shown": shown,
+            "true": true - true.mean(1, keepdim=True), "driver": d["driver"][:, 0]}  # fmt: skip
 
 
-def report(p: torch.Tensor, true: torch.Tensor, shown: torch.Tensor, driver: torch.Tensor):
-    best = torch.nn.functional.one_hot(true.argmax(1), p.shape[1]).double()
+def honest(p: torch.Tensor, happened: torch.Tensor, what: str) -> list[str]:
     rows = []
     for low, high in zip(BINS[:-1], BINS[1:], strict=True):
         m = (p >= low) & ((p < high) | (high == 1.0))
         if m.sum() >= 30:
-            se = float((best[m].mean() * (1 - best[m].mean()) / m.sum()).sqrt())
+            se = float((happened[m].mean() * (1 - happened[m].mean()) / m.sum()).sqrt())
             rows.append([f"{low:.0%} to {high:.0%}", str(int(m.sum())), f"{float(p[m].mean()):.0%}",
-                         f"{float(best[m].mean()):.0%} ± {se:.0%}"])  # fmt: skip
-    lines = table(["Chance stated", "Clubs", "Stated, average", "Truly the best"], rows)
-    rows = []
-    for name, m in (("all", driver | True), ("drivers", driver), ("irons", ~driver)):
-        top = p[m].max(1)
-        right = best[m].gather(1, top.indices[:, None]).mean()
-        lost = (true[m].max(1).values - true[m].gather(1, top.indices[:, None])[:, 0]).mean()
-        by_carry = m & ~shown.isnan().any(1)
-        longest = best[by_carry].gather(1, shown[by_carry].argmax(1)[:, None]).mean()
-        rows.append([name, str(int(m.sum())), f"{float(top.values.mean()):.0%}", f"{right:.0%}",
-                     f"{float(longest):.0%}", f"{1 / p.shape[1]:.0%}", f"{float(lost):.4f}",
-                     f"{float((p[m] - best[m]).square().sum(1).mean()):.3f} / "
-                     f"{1 - 1 / p.shape[1]:.3f}"])  # fmt: skip
-    return [*lines, *table(["Golfers", "Number", "Favorite: stated", "Favorite: truly the best",
-                            "Longest average carry: truly the best", "By chance",
-                            "Strokes lost by taking the favorite",
-                            "Brier score: ours / knowing nothing"], rows)]  # fmt: skip
+                         f"{float(happened[m].mean()):.0%} ± {se:.0%}"])  # fmt: skip
+    return table(["Chance stated", "Clubs", "Stated, average", what], rows)
+
+
+def report(d: dict[str, torch.Tensor]) -> list[str]:
+    true, k = d["true"], d["true"].shape[1]
+    best, worst = (torch.nn.functional.one_hot(i, k).double() for i in
+                   (true.argmax(1), true.argmin(1)))  # fmt: skip
+    lines = honest(d["best"], best, "Truly the best") + honest(d["worst"], worst, "Truly the worst")
+    rows, order = [], d["expected"].flatten().argsort()
+    for part in order.chunk(10):  # tenths of the clubs by expected gain
+        e, t = d["expected"].flatten()[part], true.flatten()[part]
+        mean, se = 100 * float(t.mean()), 100 * float(t.std() / len(t) ** 0.5)
+        rows.append([f"{100 * float(e.mean()):+.1f}", f"{mean:+.1f} ± {se:.1f}"])
+    lines += table(["Expected gain, strokes per 100 shots (tenths of the clubs)", "True"], rows)
+
+    known = ~d["shown"].isnan().any(1)  # else the longest carry is not known
+    ways = {"highest expected gain": d["expected"].argmax(1),
+            "favorite": d["best"].argmax(1), "longest average carry": d["shown"].argmax(1),
+            "the truly best": true.argmax(1)}  # fmt: skip
+    top, rows = d["best"].max(1).values, []
+    groups = {"all": known, "drivers": known & d["driver"], "irons": known & ~d["driver"]}
+    groups |= {f"favorite at {a:.0%} to {b:.0%}": known & (top >= a) & ((top < b) | (b == 1.0))
+               for a, b in ((0.33, 0.45), (0.45, 0.55), (0.55, 0.7), (0.7, 1.0))}  # fmt: skip
+    for group, m in groups.items():
+        for way, i in ways.items():
+            if m.sum() < 30 or (
+                group.startswith("favorite") and way.startswith(("longest", "the"))
+            ):
+                continue
+            t, b, w = (v[m].gather(1, i[m][:, None])[:, 0] for v in (true, best, worst))
+            tail = torch.quantile(t, torch.tensor([0.1, 0.9], dtype=torch.float64)) * 100
+            rows.append([group, way, str(int(m.sum())), f"{100 * float(t.mean()):+.1f}",
+                         f"{float(b.mean()):.0%}", f"{float(w.mean()):.0%}",
+                         f"{float(tail[0]):+.1f} to {float(tail[1]):+.1f}"])  # fmt: skip
+    return lines + table(["Golfers", "Club taken", "Number", "True gain per 100 shots",
+                          "Truly the best", "Truly the worst", "Middle 80%"], rows)  # fmt: skip
 
 
 def main() -> None:
@@ -89,7 +111,7 @@ def main() -> None:
     run = args.run or st["run"]
     said = ", reported as averages" if how else ""
     lines = [
-        "# Chance of being the best of three clubs",
+        "# Where each of three clubs stands",
         "",
         f"`{st['model']}` on `{run}`{said}.",
         "",
@@ -99,7 +121,7 @@ def main() -> None:
         if short:
             batch = cut(batch, tuple(st["short"]), 0.0, make_generator(st["seed"], 3))
         lines += [f"## {'Cut short' if short else 'Whole sessions'}", "",
-                  *report(*chances(model, tests, batch, how, st["seed"]))]  # fmt: skip
+                  *report(ask(model, tests, batch, how, st["seed"]))]  # fmt: skip
     text = "\n".join(lines)
     print(text)
     out = start_run(f"best_club-{args.config.stem}-{run}", st | {"scored": run}, overwrite=True)

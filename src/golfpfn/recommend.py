@@ -329,11 +329,12 @@ class ClubTests:
         return cls(**parts, head_start=start)
 
 
-def best_chances(
+def standings(
     gain: torch.Tensor, scale: torch.Tensor, df: float, draws: int = 100_000
-) -> torch.Tensor:
-    """(n, k): each club's chance of being the best of k, from the calibrated head-to-heads:
-    `gain` (n, k, k) is what club j gains on club i, `scale` (n, k, k) that gain's Student scale.
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """(n, k) each: every club's chance of being the best of k and of being the worst, and what it
+    is expected to gain on the average of the k. From the calibrated head-to-heads: `gain`
+    (n, k, k) is what club j gains on club i, `scale` (n, k, k) that gain's Student scale.
 
     Nothing is assumed beyond them. The spreads of all the differences between k clubs fix how the
     clubs' values vary together, as the distances between k points fix their shape. Where three
@@ -347,10 +348,12 @@ def best_chances(
     z = torch.randn(draws, k, generator=g, dtype=torch.float64)
     u = torch.rand(draws, generator=g, dtype=torch.float64).numpy()
     z = z * torch.as_tensor(df / stats.chi2.ppf(u, df)).sqrt()[:, None]
-    best = [
-        (v + z @ r.T).argmax(-1).bincount(minlength=k) for v, r in zip(value, root, strict=True)
-    ]
-    return torch.stack(best) / draws
+    best, worst = [], []
+    for v, r in zip(value, root, strict=True):
+        drawn = v + z @ r.T
+        best.append(drawn.argmax(-1).bincount(minlength=k))
+        worst.append(drawn.argmin(-1).bincount(minlength=k))
+    return torch.stack(best).double() / draws, torch.stack(worst).double() / draws, value
 
 
 @dataclass(frozen=True)
@@ -434,6 +437,15 @@ class Advice:
 
 
 @dataclass(frozen=True)
+class Standing:
+    """A club among the three or more hit in a test."""
+
+    best: float  # chance that it gains the most strokes on average, by however little
+    worst: float  # and the fewest
+    gain: float  # expected, strokes per shot, on the average of the clubs hit
+
+
+@dataclass(frozen=True)
 class Comparison:
     """Clubs of a test, none of them the golfer's own."""
 
@@ -442,9 +454,7 @@ class Comparison:
     pairs: list[tuple[str, Option]]
     warnings: list[str]
     averaged: tuple[str, ...] = ()
-    # Of three or more clubs that were hit, each one's chance of being the best: the most strokes
-    # gained on average, by however little.
-    best: dict[str, float] = field(default_factory=dict)
+    standings: dict[str, Standing] = field(default_factory=dict)  # of three or more clubs hit
 
 
 SEED = 0  # of made-up swings: the same averages always get the same advice
@@ -680,7 +690,7 @@ def compare(
     if any(a.long for a in asked.values()):
         warnings.insert(0, LONG)
     shots = {k: asked[k].shots if k in asked else 0 for k in clubs}
-    best = {}
+    ranked = {}
     if len(hit) > 2 and not repeated:  # of a club listed twice, neither is the best
         names = sorted(hit)  # the same draws for a club however the clubs are listed
         gain, scale = torch.zeros(2, len(hit), len(hit), dtype=torch.float64)
@@ -688,6 +698,6 @@ def compare(
             i, j = names.index(a), names.index(b)
             gain[i, j], gain[j, i] = expected, -expected
             scale[i, j] = scale[j, i] = spread
-        chances = best_chances(gain[None], scale[None], tests.odds.df)[0]
-        best = dict(zip(names, chances.tolist(), strict=True))
-    return Comparison(shots, pairs, warnings, asked[hit[0]].averaged, best)
+        numbers = torch.stack(standings(gain[None], scale[None], tests.odds.df))[:, 0].T
+        ranked = {k: Standing(*v) for k, v in zip(names, numbers.tolist(), strict=True)}
+    return Comparison(shots, pairs, warnings, asked[hit[0]].averaged, ranked)

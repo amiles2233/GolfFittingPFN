@@ -1248,27 +1248,40 @@ carry fell in the 80% range predicted before the second club was hit, and the fi
 the carry ranges, and little: about 30 to 50 golfers would settle it. The odds are still checked on simulated golfers only. See "Do the carry
 ranges hold on these golfers?" in `docs/video_screening.md`.
 
-**The best of three or more** (2026-12-29). With three or more clubs hit, `compare` also gives each one's chance of being the best: the most
-strokes gained on average, by however little. The network is not asked anything new. `best_chances` joins the calibrated head-to-heads: the
-spreads of all the differences between the clubs fix how their values vary together, and 100,000 seeded draws count how often each comes out on
-top. The joint shape, a Student t with one shared tail, is our choice (A-140). Clubs nobody hit are left out. So is the whole line when two of
-the clubs are the same one.
+**Three or more clubs** (2026-12-29). With three or more clubs hit, `compare` also says where each stands: its chance of being the best and of
+being the worst (by strokes, by however little), and what it is expected to gain on the average of the clubs hit. The network is not asked
+anything new. `standings` joins the calibrated head-to-heads: the spreads of all the differences between the clubs fix how their values vary
+together, and 100,000 seeded draws count how often each comes out first and last. The joint shape, a Student t with one shared tail, is our
+choice (A-140). The clubs are listed by expected gain: a club can be the likeliest best and the likeliest worst at once. Clubs nobody hit are left out. So is the whole block when two of the clubs are the same one.
 
 `scripts/check_best_club.py` tests it on simulated golfers who hit three clubs, none of them their own. Nothing was fitted to them. Whole
 sessions, 5,800 golfers a row:
 
-| | Favorite: said / truly the best | Longest average carry: truly the best | Brier score (knowing nothing: 0.667) |
-|---|---|---|---|
-| Phase 8 network, shots | 53 / 54 | 38% | 0.572 |
-| Phase 8 network, averages | 51 / 52 | 38% | 0.586 |
-| Phase 8 network, adaptation twice as variable | 55 / 53 | 41% | 0.573 |
-| v2 network, shots, on its own prior | 57 / 59 | 36% | 0.529 |
+| | Favorite: said / truly the best | Longest average carry: truly the best |
+|---|---|---|
+| Phase 8 network, shots | 53 / 54 | 38% |
+| Phase 8 network, averages | 51 / 52 | 38% |
+| Phase 8 network, adaptation twice as variable | 55 / 53 | 41% |
+| v2 network, shots, on its own prior | 57 / 59 | 36% |
 
-1. *The chances mean what they say* across the range, in each tenth to within about 3 points on shots. From averages, chances under 10% (6%
-   stated) come true 9 to 10% of the time. With adaptation twice as variable, chances of 70 to 80% are about 6 points too high.
-2. *The favorite is truly the best only about half the time.* Three clubs hit 3 to 10 times each rarely settle it, and the clubs are often
-   close: taking the favorite costs about 0.02 strokes a shot on average against the true best.
-3. *It judges strokes.* Irons earn nothing for distance, so the longest iron is the best no more often than chance.
+What a choice is worth, Phase 8 network, from shots (the 4,719 golfers whose monitor gives carry), against the average of the three clubs:
+
+| Club taken | True gain per 100 shots | Truly the best / worst | Middle 80% of golfers |
+|---|---|---|---|
+| At random | 0 | 33 / 33% | -5.0 to +4.9 |
+| Longest average carry | +0.6 | 38 / 29% | -4.2 to +5.5 |
+| The favorite (highest chance of being the best) | +2.1 | 54 / 19% | -2.1 to +7.6 |
+| The highest expected gain | +2.2 | 54 / 18% | -1.9 to +7.6 |
+| The truly best | +4.0 | 100 / 0% | +0.6 to +8.9 |
+
+1. *The numbers mean what they say.* On shots, chances of being best or worst hold to within about 3 points in every tenth, and the expected
+   gain to within 0.4 strokes per 100. From averages, chances of being the best under 10% (6% stated) come true about 9% of the time. With
+   adaptation twice as variable, chances of 70 to 80% are about 6 points too high.
+2. *Clubs hit 3 to 10 times each rarely settle it,* and the favorite is truly the best about half the time. It still pays: the favorite beats
+   the average of the three for 71% of golfers. At under 45% stated it gains 0.5 per 100 shots; at over 70%, 6.8.
+3. *Drivers gain little:* 0.8 per 100 drives, against 0.5 for the longest carry; with adaptation twice as variable the two are level.
+4. *It judges strokes.* Irons earn nothing for distance, so the longest iron is the best no more often than chance, and part of the irons' gain
+   over taking the longest (3.1 against 0.6) is that choice of score.
 
 ## Future work
 

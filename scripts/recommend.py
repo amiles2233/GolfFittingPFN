@@ -87,10 +87,13 @@ def text(a: Advice | Comparison) -> str:
     else:
         lines += ["No current club: every two clubs head to head", ""]
         lines += [f"  {k}: {swings(k, n)}" for k, n in a.shots.items()] + [""]
-        if a.best:
-            ranked = sorted(a.best.items(), key=lambda kv: -kv[1])
-            lines += ["  Chance of being the best of the clubs hit (strokes, not distance): "
-                      + ", ".join(f"{k} {p:.0%}" for k, p in ranked), ""]  # fmt: skip
+        if a.standings:
+            lines.append("  Of the clubs hit, best bet first (strokes per 100 shots against their "
+                         "average, not distance):")  # fmt: skip
+            for k, s in sorted(a.standings.items(), key=lambda kv: -kv[1].gain):
+                lines.append(f"    {k}: expected {100 * s.gain:+.1f}; {s.best:.0%} chance it is "
+                             f"the best, {s.worst:.0%} the worst")  # fmt: skip
+            lines.append("")
         for k, o in a.pairs:
             yd = [f"{v / YARD:+.0f}" for v in o.carry]
             lines.append(f"  {k} against {o.name}: {o.words}")
