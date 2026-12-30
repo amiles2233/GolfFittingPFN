@@ -80,6 +80,11 @@ The v2 network (`runs/v2_tier_f_train`, calibrations in `artifacts/v2_tier_f_tra
 the Phase 8 network on every simulated set and on real carry, but missed four marks of
 `configs/experiments/v2_marks.yaml` (`docs/simulator_v2_results.md`, "Verdict"), so the Phase 8 network
 is still the default; `recommend.py --model v2_tier_f_train/best.pt` uses the new one.
+Simulator v3 (2026-12-30, `docs/simulator_v3_results.md`) corrected v2's scatter, restitution and driver history, and `tier_f` is now v3's.
+Its network (`runs/v3_tier_f_train`, all calibrations in `artifacts/v3_tier_f_train/`) beats Phase 8's in simulation but not v2's, expects too
+many disastrous drives, and missed marks, so it is not installed. `scripts/v3_tonight.sh` then `scripts/v3_after.sh` run the whole
+training, calibration and checks; `v2_gate.py`, `v2_breakdown.py` take `--marks configs/experiments/v3_marks.yaml`;
+`scripts/compare_networks.py` scores the three networks on both simulators.
 `scripts/fit_coverage.py <training experiment> --write` measures what training sessions look like, for
 the check that warns of sessions outside them (`golfpfn.coverage`; needed after changing the training tier).
 `scripts/rank_assumptions.py` ranked the assumptions by effect before the rebuild. A network other

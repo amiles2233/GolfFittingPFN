@@ -2,7 +2,7 @@
 
 Built 2026-12-29 from documents the owner supplied and open copies found the same day, against `configs/experiments/v3_marks.yaml`,
 committed before anything was changed (`2eea3b7`). The corrected simulator is commit `7f6d58a` and the one after it that separates the sexes (A-139); `tier_f` now means it. Failures come
-first in each section. The network's sections are filled in after tonight's training.
+first in each section. The network finished 2026-12-30: ahead of the Phase 8 network, not of v2 ("The trained network", "Verdict").
 
 ## What changed, and why
 
@@ -149,9 +149,72 @@ off. Its low end is not: the 10th percentile sits 12 yd under theirs (v2: 0.5 yd
 fall under 70% of the golfer's median. That is the rise in simulated mishits noted above. Whether CaddieSet left mishits out is not
 known, and nothing was tuned to it.
 
+Share of shots under 70% of the golfer's own median carry, and the chance each network gives it (CaddieSet from 15 swings, the owner's from
+all the others):
+
+| Shots | Real | Phase 8 | v2 | v3 |
+|---|---|---|---|---|
+| CaddieSet drivers (625) | 1.1% | 3.6% | 3.5% | 6.9% |
+| CaddieSet irons (217, three golfers) | 0% | 7.2% | 5.3% | 7.3% |
+| Owner, all clubs (64) | 7.8% | 8.1% | 7.3% | 8.5% |
+
+The excess is in the disasters: under 85% of the median, CaddieSet's drivers have 13.8% and v3 expects 15.2%. The simulator makes about a third
+more of them than v2's (4.3% of drives against 3.1% at a 20 handicap). Next version: a source for how often golfers top or badly mishit by
+handicap, and how much that differs between golfers of one handicap; these two datasets stay a check.
+
 ### Three-club walk-ins
 
 `scripts/check_best_club.py`, 4,593 simulated golfers from every shot (from averages in brackets): the club with the highest expected gain is
 truly best 58% (56%) of the time and worst 15% (15%), and gains 3.8 (3.7) strokes per 100 shots over the average of the three;
 the longest gains 0.6 and perfect knowledge 6.0. Expected gains are right to 0.2 per 100. Stated chances of being the best run 1 to 6 points high
 above 70% and are within 2 points of the truth below that.
+
+### Against the exact posterior (Tier S, 256 golfers)
+
+`runs/v3_reference-seed20300127`, `runs/v3_tier_s_gate`; sampler R-hat at most 1.018, five divergences. v2 never had this check.
+
+**The network falls short of exact inference: 32% of the best gain against 58%** (regret 0.0075 strokes a shot higher, SE 0.0039). One golfer
+carries almost half of that (0.90 strokes, the exact posterior right and the network wrong). Without them it is 37% against 52%, 0.0040 (SE
+0.0017). Phase 8's gap on its own simulator was 0.0006 (SE 0.0011). Without that golfer:
+
+| Golfers | Network | Exact | Extra regret (SE) |
+|---|---|---|---|
+| Only the golfer's own club hit (79) | 44% | 44% | -0.0001 (0.0028) |
+| Every candidate hit (104) | 30% | 58% | +0.0071 (0.0031) |
+| Over 25 shots (81) | 29% | 61% | +0.0076 (0.0036) |
+| Drivers (108) | 44% | 51% | +0.0012 (0.0017) |
+| Irons (147) | 34% | 52% | +0.0060 (0.0026) |
+
+The groups were looked at after seeing the total, and are small. They point one way: with several clubs hit, the network leaves
+information in the shots unused. Phase 8's check had the same lean in that design (64% against 74%), marked then as worth watching. This is
+the simplified network, not the one that gives advice, but both are built and trained alike. Improving how the network learns may now be worth
+more than another correction to the simulator.
+
+### The videos, scored once, last (2026-12-30, 07:05)
+
+**Failed: old clubs against new, 3 of 10 true gaps inside the calibrated 80% range. The mark was at least 6.** v2 had 5 and Phase 8 had 3. Clubs of
+similar age: 5 of 5 (mark 3; v2 5, Phase 8 4).
+
+| Golfer | Older to newer | All shots (+/- 1 SE) | v2: predicted (80% range) | v3: predicted (80% range) | Inside, v3 |
+|---|---|---|---|---|---|
+| Rick Shiels | Great Big Bertha 1997 to 2015 | +38.6 +/- 9.7 | +10 (-4 to +25) | +3 (-10 to +16) | no |
+| Thomas Campbell | 360 Ti (2003) to SIM Max (2020) | +29.7 +/- 12.2 | +11 (-5 to +26) | +3 (-11 to +17) | no |
+| Elite Performance | 975D (1998) to GTS2 (2026) | +6.8 +/- 2.2 | +11 (-5 to +27) | +20 (-1 to +41) | yes |
+| SAS Golf | M2 (2016) to Stealth 2 (2023) | -5.1 +/- 4.1 | +1 (-10 to +11) | 0 (-7 to +7) | yes |
+| Michael Geiger | 910 (2010) to GT2 (2024) | -19.2 +/- 12.7 | +4 (-10 to +18) | -1 (-12 to +10) | no |
+| Drew Mahowald | AMP Cell (2013) to DS-Adapt X (2025) | +13.4 +/- 2.7 | +2 (-11 to +15) | 0 (-8 to +8) | no |
+| Drew Mahowald | G5 (2005) to G440 (2025) | +19.2 +/- 8.6 | +11 (-5 to +26) | +2 (-10 to +14) | no |
+| Ryan Rastall | 7-iron, Ultradyne 2 (1970s) to Blueprint (2019) | +13.5 +/- 3.1 | +1 (-7 to +8) | 0 (-5 to +5) | no |
+| Skylar Kistler | 6-iron, American Lady (old) to PXG 0211 | +32.0 +/- 5.7 | +5 (-6 to +17) | +3 (-7 to +14) | no |
+| Mark Brooks | 7-iron, Hogan Apex (1999) to Ping i230 (2022) | +6.6 +/- 3.0 | +1 (-7 to +9) | +1 (-6 to +8) | yes |
+
+v3 expects smaller gaps than v2 (mean +3.2 yd against +5.7; the videos' mean is +13.5) and gives narrower ranges, which would need to be 2.2 times as
+wide to fit best (v2: 1.5). Ten videos picked for big gaps cannot separate 3 from 5 with any confidence, but nothing here favors v3.
+
+## Verdict
+
+- **v3 is not installed.** It missed marks, and beat v2 on no real data beyond noise.
+- **v2 is the better candidate to replace the Phase 8 network:** ahead of it on both simulators, the owner's sessions, CaddieSet and the videos,
+  behind it only in advice on the same head. It has no calibrations for sessions typed as averages. That switch is the owner's decision.
+- **Next, in this order:** why the network leaves information unused when several clubs are hit; training on walk-ins; a sourced
+  mishit rate that differs between golfers; topped shots that roll rightly.

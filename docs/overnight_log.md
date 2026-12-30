@@ -300,6 +300,9 @@ Missed marks: four (see "Failed marks so far"). **The Phase 8 network is still t
   Phase 8's sessions (0.821, limit 0.82) and advice on another head (79% said, 86% helped).
 - **06:12** Real sessions and CaddieSet scored; three networks compared on two simulators (`scripts/compare_networks.py`): v3 beats Phase 8 and is
   level with v2. The exact posterior is running (`runs/logs/v3_reference.log`); the videos come after it.
+- **07:05** Everything has run. Against the exact posterior v3's Tier S network captures 32% of the best gain against 58% (37 and 52% without one
+  golfer), short mostly when several clubs are hit. Videos scored once: 3 of 10 (mark 6; v2 5) and 5 of 5. v3 not installed; Phase 8 still the
+  default. Nothing is running.
 
 Decisions made for the owner:
 
