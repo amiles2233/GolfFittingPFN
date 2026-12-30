@@ -5,6 +5,7 @@ scripts/fit_reference.py and make the other two with scripts/generate_tasks.py. 
 
 uv run python scripts/several_clubs.py exact    # values the posterior draws, once per exact set
 uv run python scripts/several_clubs.py score    # the network, the rules, any changes trained so far
+uv run python scripts/several_clubs.py detail   # where the gap lies; looked at after the verdict
 
 `score` prints and writes runs/several_clubs/report.md.
 """
@@ -163,17 +164,54 @@ def score(st: dict, change_checkpoint: str) -> None:
     print(text)
 
 
+def detail(st: dict, change_checkpoint: str) -> None:
+    """The gap on the several-club golfers by sampler quality and number of shots, and how far each
+    picker's differences between clubs follow the exact ones. No marks: it looks for causes."""
+    limit, run = st["exact"]["limit"], folder(st["sets"]["several clubs, exact"])
+    networks = {"network": Trained.load(RUNS / st["network"], "cpu")}
+    for label, name in st["changes"].items():
+        if (path := RUNS / name / "last.pt").exists():
+            networks[label] = Trained.load(path.with_name(change_checkpoint), "cpu")
+    fitting = load_run(folder(st["sets"]["rules"]))
+    holes = Generator.load(EXPERIMENTS / f"{st['sets']['rules']}.yaml").holes
+    saved = torch.load(run / "reference.pt", weights_only=False)["results"]
+    batch = TaskBatch.load(run / "tasks.pt")[saved["task"]]
+    draws = torch.load(run / "exact_sg.pt")
+    values = {k: predictions(m, batch)[0] for k, m in networks.items()}
+    values["rule: linear"] = Linear.fit(fitting, ShrunkAverages.fit(fitting, holes))(batch)
+    clean = torch.as_tensor((saved["divergences"] == 0) & (saved["max_rhat"] <= 1.01))
+    shots = batch.context_mask.sum(1)
+    few = shots <= shots.median()
+    groups = {"all": few | ~few, "clean sampling": clean, "fewer shots": few, "more shots": ~few}
+    exact_mean = draws.mean(1).double()
+    centered = exact_mean - exact_mean.mean(1, keepdim=True)
+    print(f"Median shots {int(shots.median())}")
+    for name, v in values.items():
+        gap = posterior_gap(draws, v.argmax(-1), make_generator(st["seed"], 2)).clamp(-limit, limit)
+        print(name)
+        for group, rows in groups.items():
+            m, low, high = interval(gap[rows])
+            print(f"  {group}, {int(rows.sum())}: {m:+.4f} ({low:+.4f} to {high:+.4f})")
+        mine = v.double() - v.double().mean(1, keepdim=True)
+        both = (mine * centered).sum()
+        r = float(both / ((mine**2).sum() * (centered**2).sum()).sqrt())
+        slope = float(both / (centered**2).sum())
+        print(f"  differences between clubs: correlation with exact {r:.2f}, slope {slope:.2f}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("step", choices=["exact", "score"])
+    parser.add_argument("step", choices=["exact", "score", "detail"])
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--checkpoint", default="best.pt", help="of the changed networks")
     args = parser.parse_args()
     st = load_yaml(MARKS)
     if args.step == "exact":
         exact(st, args.workers)
-    else:
+    elif args.step == "score":
         score(st, args.checkpoint)
+    else:
+        detail(st, args.checkpoint)
 
 
 if __name__ == "__main__":
