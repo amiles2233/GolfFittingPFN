@@ -1733,6 +1733,25 @@ A test that could inform the prior: shot-level rows with club delivery, balls al
 and one outlier rule for both (this one dropped 4 of 25 Pro V1 7-irons and none of 5 Kirklands). A
 200 rpm 7-iron spin gap needs about 35 to 55 shots per ball (2.8 SE, about 80% power).
 
+**Blog post: what is a missing value?** (logged 2026-12-28, idea only.) How different approaches treat missing
+data, for a general reader, with the launch monitor as the running example: a partial view of a hidden swing.
+Four answers:
+- *a hole to patch:* impute, then model;
+- *a value in its own right:* CatBoost, which can split on "missing";
+- *an unknown like any other:* hierarchical Bayes and multiple imputation, which average over it;
+- *the same, with the averaging learned in advance:* PFNs, trained on simulated sessions with gaps.
+
+*Point to make.* The divide is between a gap as a problem with the table and the table as a partial view of
+something hidden. It is not in the encoding: our network and TabPFN (installed code, up to v3.5) both use a
+placeholder and a flag, as ordinary regression has for decades.
+
+*Example.* Ball speed and carry alone, held out of training: 80% intervals for lateral hold 53% of shots for
+CatBoost, 79% for the network, 82% for TabPFN-4 and the hierarchical model ("CatBoost and TabPFN-4 comparison").
+
+*Say plainly.* That is one mix, on simulated golfers, and CatBoost and TabPFN-4 saw session summaries, not shots.
+On choice, CatBoost on equal data is not clearly behind. A PFN inherits its prior's story about gaps: ours says
+they do not depend on how the shot was hit (A-113, a guess). Outside claims need sources opened first.
+
 ## Phases
 
 | Phase | Scope | Gate |
