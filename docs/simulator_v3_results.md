@@ -94,3 +94,10 @@ network today they give its published scores exactly (5 of 10, and 5 of 5).
 are also compared on the sessions saved from v2's simulator (`v2_tier_f-seed20290121`, `v2_generations-seed20290125`,
 `v2_tier_f_phase8-seed20290123`): carry CRPS, error of the predicted carry gap, and share of the best gain. Reported, not marked. If v3 loses there
 by more than it wins at home, its advantage is mostly its own assumptions.
+
+**Known flaw, left in: topped shots roll wrongly.** Found the same evening by generating tonight's training batches ahead of time. A ball that
+never leaves the ground feels no air drag, so one topped drive in the batches looked at ran 860 m; past 150 yd it is about 1 drive in 100,000. And
+68% of topped drives (40% of irons) finish behind the tee, on the backspin the impact model gives them; real ones run forward. 1.2% of drives and
+1.1% of iron shots are topped. A topped drive costs 1.1 strokes on average and the best 5% of them 0.8, so even if every one were that good the
+average drive would gain 0.004 strokes. The roll model is the one v2 trained on. A fix means refitting the ground and flight constants and every
+test set, so it waits for the next version.

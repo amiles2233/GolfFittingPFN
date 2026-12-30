@@ -286,6 +286,11 @@ Missed marks: four (see "Failed marks so far"). **The Phase 8 network is still t
 - **Midday** Asked for by the owner: where each of three or more clubs hit stands (`recommend.standings`,
   A-140), checked on simulated walk-ins. Advice code only; nothing tonight's training reads was changed.
 
+- **20:20 to 20:40** Preflight. The three steps no rehearsal had run (Tier S, both baselines) pass at 1,000 steps. The video scripts give v2's
+  published scores again. A random sample of tonight's 100,000 training batches is being generated ahead of time until 21:45, looking for
+  crashes. Why carry ranges are wide on Phase 8's sessions, and tomorrow's scoring rules: `docs/simulator_v3_results.md`.
+- **Risk open:** macOS 26.7.5 waits for a restart with automatic installs on, and training cannot resume. The owner was asked to turn them off.
+
 Decisions made for the owner:
 
 1. The driver's spin-axis spread fails its mark and was not tuned: the study's own numbers disagree with each other.
@@ -293,3 +298,4 @@ Decisions made for the owner:
 3. The network trains tonight, as asked, not during the day, so the machine stays free.
 4. Iron scoring stays as it is (irons earn nothing for distance), since the owner has not said otherwise.
 5. Typical spreads and covered ranges are now kept per network, so the Phase 8 and v2 files are untouched.
+6. Topped shots roll wrongly (`docs/simulator_v3_results.md`). Left in: worth 0.004 strokes a drive at most, and a fix would need a refit.
