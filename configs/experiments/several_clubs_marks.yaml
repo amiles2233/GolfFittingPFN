@@ -1,0 +1,43 @@
+# Does the PFN leave information unused when a golfer hits several clubs, and what fixes it? Marks written and
+# committed on 2026-12-30, before the sets below were generated. Judged by scripts/several_clubs.py.
+#
+# What had been seen: the 256 golfers of v3_reference (docs/simulator_v3_results.md), where the several-clubs
+# group was picked after looking. They were scored again to plan this one, with the measure below: a gap of
+# 0.0079 (SE 0.0016) over the 104 who hit every candidate. They are not used again here.
+# The scoring code was tried on 1,582 old several-club sessions (v3_tier_s): regret 0.0153 for the network, 0.0246
+# for shrunk averages and 0.0139 for the linear rule, fitted on half of them and scored on the other.
+network: v3_tier_s_train/best.pt
+sets:
+  several clubs, exact: several_clubs_reference    # 384 golfers, every candidate hit: the group judged
+  own club, exact: own_club_reference              # 192 golfers, only their own club hit: for contrast
+  several clubs, many: several_clubs_test          # 16,384 golfers, no exact posterior
+  rules: several_clubs_fit                         # to fit the simple rules
+seed: 20301210
+
+# The gap, per golfer: how much more the exact posterior expects from its own pick than from the network's.
+# Expectation is over the posterior, so one golfer's luck counts for little; the pick comes from one half of
+# the posterior draws and is valued by the other, both ways round, so the posterior's own sampling noise cannot
+# make it look better. Each golfer's gap is then limited to +/- `limit`, strokes a shot. Reported beside it: the same
+# unlimited, and the difference in the simulated truth.
+exact:
+  shots: 256       # per posterior draw and club, the same random numbers for every club
+  limit: 0.10
+marks:
+  gap_confirmed: 0.002   # real if the 95% interval's lower end is above this
+  gap_settled: 0.002     # closed if its upper end is below this. In between, undecided.
+  # On the 16,384, regret of the network minus a rule's, or an earlier network's minus a new one's:
+  # "better" if the 95% interval's lower end is above 0.
+  # A change to training is recommended only if it is better by at least this, strokes a shot (one training seed
+  # each, so a smaller difference could be luck),
+  worthwhile: 0.001
+  # and does not harm the predictions: 80% intervals for carry, lateral and strokes gained hold this share,
+  coverage: [0.78, 0.82]
+  # and carry CRPS on the 16,384 is no more than this share worse.
+  carry_crps_worse_by: 0.01
+# The changes, one at a time from v3_tier_s_train, made only if the gap is confirmed. All reported. The one with
+# the least regret on the 16,384 is the one judged against gap_settled, so the exact set does not also choose it.
+changes:
+  loss on differences between clubs: several_gain_loss
+  twice the sessions with every candidate hit: several_more_sessions
+  larger network: several_larger
+  twice the steps: several_longer
