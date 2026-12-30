@@ -54,8 +54,9 @@ shots.
 
 ## 6. Decisions only the owner can make
 
-- **Should irons earn anything for distance?** Now they do not, so an iron that goes 32 yd farther can still be called worse. Options in
-  `docs/simulator_evidence.md`, section 9. Changing it means retraining.
+- **Score irons with a distance credit of about 0.06 strokes per 10 yd** (now zero). No longer only a matter of taste: real scores put it at
+  0.046 to 0.068, and consistency still counts for more (`docs/simulator_evidence.md`, section 9). It changes what the network is trained on, so it
+  belongs in the next retraining, with its marks committed first.
 - **Which failures matter.** Six of the ten old-against-new gaps would have to fall in range; no network has managed more than five.
 
 ## Smaller things

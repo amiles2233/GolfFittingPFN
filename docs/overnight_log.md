@@ -305,6 +305,8 @@ Missed marks: four (see "Failed marks so far"). **The Phase 8 network is still t
   default. Nothing is running.
 - **08:01** On the owner's word: v2's calibrations for averages fitted, and the v2 network made the default (`docs/simulator_v2_results.md`, "The switch
   to v2"). Next steps written down in `docs/next_steps.md`.
+- **Later on 2026-12-30** The owner asked whether iron distance can be valued from data. It can, roughly: `docs/simulator_evidence.md`, section 9.
+  Nothing in the scoring changed.
 
 Decisions made for the owner:
 

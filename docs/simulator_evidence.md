@@ -241,6 +241,26 @@ baseline could be sourced. **Nothing changed.** Options, for the owner:
 
 The cautious choice, taken for this run, is A unchanged. **State: out of scope**, with these options.
 
+**Update, 2026-12-30: mostly answerable from data, and A is wrong.** A yard is worth what the golfer's score rises by when they start a yard
+farther away. Exploratory runs (1,500 simulated golfers, v3's simulator, 7-iron; the scripts were not kept):
+
+| Strokes per 10 yd farther, approaches of about 125 to 175 yd | |
+|---|---|
+| Real scores: Broadie's tour table plus the fall in shot value in `broadie-ko-2009-distance-direction`, Table 2 | 0.046 (se 0.004) for golfers scoring 80, 0.056 (se 0.010) for 100; 0.01 more on a scratch baseline |
+| Shot Scope's average distance left by handicap (Golf Monthly, read by a subagent, not registered), scored with the tour table | 0.055 (scratch) to 0.11 (25 handicap) |
+| The simulator's own golfers, a line through six irons | about 0.10: too steep |
+
+- **Consistency counts for more.** Per 100 shots, 10% smaller misses are worth 7 to 10 strokes. 10 yd more, with misses growing in proportion,
+  is worth about -1 to +3 at 0.04 to 0.08 per 10 yd.
+- **Rule A penalises length.** It charges the bigger misses of a longer club and credits nothing: about -5 for the same 10 yd. Its favourites
+  carry 4.5 yd shorter than the reference club on average. At 0.06, 17% of its better-or-worse verdicts are wrong.
+- **B does not reward strong lofts,** as the table above says: 3 deg stronger still scores 3 to 5 worse per 100.
+- **Not linear, but no cut-off found.** A yard is worth more on long approaches (tour table: 0.025 per 10 yd at 110 yd, 0.065 at 210).
+- **Gain captured by each rule's pick,** of the best possible, if the truth is 0.04 / 0.06 / 0.08: A 96 / 88 / 75%; B 100 / 97 / 90%; a flat 0.06
+  98 / 100 / 98%.
+
+Not settled: gapping within a set, and scores by distance for the same golfer with different clubs.
+
 ## 10. What the network has seen
 
 | Case | State | How |
