@@ -296,6 +296,10 @@ Missed marks: four (see "Failed marks so far"). **The Phase 8 network is still t
   after a restart.
 - **20:55** Started early, at the owner's word: `scripts/v3_tonight.sh 20`. The scan of tonight's batches was stopped for it: at least 4,000 of
   the 96,000 the rehearsal had not used generated without a crash or a non-finite value. Training should end near 04:00.
+- **2026-12-30, 03:49** Training done; every step of `scripts/v3_tonight.sh` exited 0 by 06:07. Gate: 63 of 65 marks. Missed: carry ranges on
+  Phase 8's sessions (0.821, limit 0.82) and advice on another head (79% said, 86% helped).
+- **06:12** Real sessions and CaddieSet scored; three networks compared on two simulators (`scripts/compare_networks.py`): v3 beats Phase 8 and is
+  level with v2. The exact posterior is running (`runs/logs/v3_reference.log`); the videos come after it.
 
 Decisions made for the owner:
 

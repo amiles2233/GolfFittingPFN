@@ -101,3 +101,57 @@ never leaves the ground feels no air drag, so one topped drive in the batches lo
 1.1% of iron shots are topped. A topped drive costs 1.1 strokes on average and the best 5% of them 0.8, so even if every one were that good the
 average drive would gain 0.004 strokes. The roll model is the one v2 trained on. A fix means refitting the ground and flight constants and every
 test set, so it waits for the next version.
+
+## The trained network
+
+`runs/v3_tier_f_train/best.pt`: 100,000 steps in 6.7 h, ended 2026-12-30 03:49, validation loss 3.148 (its own sessions; not comparable
+with v2's 3.104). Calibrations, averages included, in `artifacts/v3_tier_f_train/`. Gate: `runs/v3_gate/report.md`. 63 of 65 judged marks.
+
+### Failed
+
+1. **Carry ranges on Phase 8's kind of session hold 82.1% of shots; the limit is 82%.** Slightly too wide, for the reason written down
+   before training: the network allows for drift these sessions do not have.
+2. **Advice on another head: said 79%, helped 86%.** The mark is within 5 points. Off on the cautious side, like v2's miss on the same
+   head. All advice together is 76% said and 81% helped, the same head 74% and 75%, both inside.
+
+### Against the other networks, on two simulators
+
+`scripts/compare_networks.py`, by the rule fixed before training. Error of the predicted carry gap (root mean square, yd) and share of
+the best possible gain from picking the highest prediction:
+
+| Sessions | On v3's simulator: Phase 8 / v2 / v3 | On v2's simulator: Phase 8 / v2 / v3 |
+|---|---|---|
+| New prior, gap error | 7.7 / 6.8 / 6.8 | 7.7 / 6.9 / 7.0 |
+| New prior, best gain | 47% / 56% / 55% | 48% / 55% / 55% |
+| Old against new, gap error | 11.9 / 10.1 / 10.1 | 12.7 / 10.9 / 11.0 |
+| Old against new, best gain | 56% / 68% / 68% | 55% / 64% / 64% |
+| Cold start, gap error | 7.7 / 7.3 / 7.4 | 8.6 / 7.3 / 7.3 |
+| Cold start, best gain | 50% / 58% / 57% | 48% / 52% / 52% |
+| Phase 8's kind, gap error | 4.2 / 4.0 / 4.0 | 4.4 / 4.3 / 4.3 |
+| Phase 8's kind, best gain | 38% / 40% / 42% | 38% / 38% / 38% |
+
+- **v3 and v2 beat the Phase 8 network in both simulators**, so that gain does not rest on either one's assumptions.
+- **v3 is not better than v2.** At home it is level (carry CRPS within 0.03 yd; only the choice on Phase 8's kind of session is ahead, by
+  0.1 to 4.3 points). On v2's simulator it is behind by 0.05 to 0.1 yd of carry CRPS on new and cold-start sessions. By the rule above, what
+  it wins is its own assumptions. A network reads a golfer's scatter off the session, so correcting the scatter it expects moves little.
+
+### Real shots (not the videos)
+
+| Check | Phase 8 | v2 | v3 | Mark |
+|---|---|---|---|---|
+| Owner's sessions, 64 shots, carry CRPS | 13.82 yd | 13.44 | 13.42 | worse than Phase 8 by at most 0.3 |
+| CaddieSet from 5 swings, carry CRPS | 12.1 yd | 11.9 | 12.1 | worse by at most 0.3 |
+| CaddieSet from 15 swings, carry CRPS | 11.5 yd | 11.2 | 11.5 | not marked |
+| CaddieSet drivers from 15 swings: predicted minus real mean carry | -2.6 yd | -2.5 | **-7.9** | not marked |
+
+**Worse than v2: v3 predicts these golfers' average drive about 8 yd short, even after 15 drives.** Its typical (median) drive is right, 0.0 yd
+off. Its low end is not: the 10th percentile sits 12 yd under theirs (v2: 0.5 yd). v3 expects more bad drives than they hit: 1.1% of theirs
+fall under 70% of the golfer's median. That is the rise in simulated mishits noted above. Whether CaddieSet left mishits out is not
+known, and nothing was tuned to it.
+
+### Three-club walk-ins
+
+`scripts/check_best_club.py`, 4,593 simulated golfers from every shot (from averages in brackets): the club with the highest expected gain is
+truly best 58% (56%) of the time and worst 16% (16%), and gains 3.8 (3.7) strokes per 100 shots over the average of the three;
+the longest gains 0.6 and perfect knowledge 6.0. Expected gains are right to 0.2 per 100. Chances of being best above 80% run 2 to 3 points high
+from shots, and 3 to 6 from averages.
