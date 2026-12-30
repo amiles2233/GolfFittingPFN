@@ -294,6 +294,8 @@ Missed marks: four (see "Failed marks so far"). **The Phase 8 network is still t
   Phase 7, not the "hours" said before) with the Tier S network judged against it. Every step tried first with v2's networks or on a few tasks.
 - **20:54** The owner turned off automatic macOS installs (checked). Security responses still install by themselves; training cannot resume
   after a restart.
+- **20:55** Started early, at the owner's word: `scripts/v3_tonight.sh 20`. The scan of tonight's batches was stopped for it: at least 4,000 of
+  the 96,000 the rehearsal had not used generated without a crash or a non-finite value. Training should end near 04:00.
 
 Decisions made for the owner:
 
