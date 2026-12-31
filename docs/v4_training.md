@@ -1,6 +1,9 @@
 # The next full training: v4
 
-Prepared 2026-12-31, not started. The owner decides when. Marks: `configs/experiments/v4_marks.yaml`, committed first (`88bd778`).
+Trained 2026-12-31. Marks: `configs/experiments/v4_marks.yaml`, committed first (`88bd778`).
+
+**Verdict: not installed; v2 stays.** v4 picks clubs better when several are hit and passes every check on real shots that has a mark, but it missed 3 of
+its 69 marks in simulation. Results are at the end; the plan before them is as written before the training.
 
 ## What changes from v3
 
@@ -45,3 +48,56 @@ nohup caffeinate -i zsh scripts/v4_tonight.sh > runs/logs/v4_tonight.out 2>&1 &
 ```
 
 Then `runs/v4_gate/report.md`, and by hand `scripts/real_same_club.py` and `scripts/public_data.py` with the `v4_` configs.
+
+## Results
+
+`runs/v4_tier_f_train/best.pt`: 200,000 steps in 7.1 h, every step of the script exit 0. Calibrations in `artifacts/v4_tier_f_train/`. Gate:
+`runs/v4_gate/report.md`, 66 of 69 marks.
+
+### Failed
+
+1. **Picks over all kinds of session are level with v2's, not better.** 41% of the best gain against 40%, difference -2.2 to +3.4 points; the lower end had to be above 0.
+2. **Several clubs hit, on v2's simulator: too close to call.** Regret lower by 0.0007 strokes a shot (-0.0002 to +0.0016); the interval had to be above 0.
+3. **Carry ranges on Phase 8's kind of session hold 82.3% of shots; the limit is 82%.** Slightly too wide. v3 missed the same mark at 82.1%.
+
+### Passed
+
+- **Several clubs hit, on its own simulator:** regret 0.0257 against v2's 0.0280, lower by 0.0024 (0.0013 to 0.0035); the mark was 0.001.
+- Carry error 0.1% above v2's (limit 1%), advice within 5 points of the truth, and every other range, device and cold-start mark.
+
+### Did the recipe work?
+
+Yes, but by less than on simplified golfers. v4 against v3 is the closest comparison, because both learned from the same simulator (the iron credit differs
+too). Looked at after the verdict; 6,144 golfers a set, every candidate hit. Regret, strokes a shot:
+
+| Sessions from | v2 | v3 | v4 | v4 better than v3 by | v4 better than v2 by |
+|---|---|---|---|---|---|
+| v4's (v3's simulator, irons credited) | 0.0280 | 0.0273 | 0.0257 | 0.0017 (0.0006 to 0.0028) | 0.0024 (0.0013 to 0.0035) |
+| v3's, no credit | 0.0235 | 0.0233 | 0.0206 | 0.0028 (0.0019 to 0.0036) | 0.0029 (0.0020 to 0.0039) |
+| v2's, no credit | 0.0218 | 0.0226 | 0.0211 | 0.0015 (0.0006 to 0.0024) | 0.0007 (-0.0002 to 0.0016) |
+
+- v4 beats v3 on all three, and without the credit too, so the credit is not what it wins by.
+- The recipe cut regret by 6 to 12% here, against 37% on simplified golfers (0.0145 to 0.0092). There is no exact answer on the full simulator, so how much is still
+  missing is not known.
+- Against v2, much of the gain goes when the sessions come from v2's simulator. Part of what v4 wins is its simulator's own assumptions.
+
+### Real shots, scored once
+
+| Check | v2 | v3 | v4 | Mark |
+|---|---|---|---|---|
+| Owner's sessions, 64 shots, carry CRPS | 13.44 yd | 13.42 | 13.26 | at most 13.74: pass |
+| CaddieSet from 5 swings, carry CRPS | 11.9 yd | 12.1 | 12.0 | at most 12.2: pass |
+| CaddieSet drivers from 15 swings: predicted minus real mean carry | -2.5 yd | -7.9 | -2.9 | within 5: pass |
+| Old clubs against new (videos), true gap inside the 80% range | 5 of 10 | 3 | **2** | reported |
+| Clubs of similar age (videos) | 5 of 5 | 5 | 5 | reported |
+
+- **The driver check was expected to fail and passed.** The prediction above was wrong. The flaw behind it is smaller, not gone: v4 gives CaddieSet's
+  drives a 6.0% chance of falling under 70% of the golfer's usual carry (v3 7.1%, v2 3.6%), and 1.1% do. Why the average came right is not known.
+- **The old-against-new videos are the worst yet.** v4 expects +3.2 yd on average where the videos show +13.5, as v3 did, and its ranges would need to be 2.2 times as
+  wide. Ten videos picked for big gaps cannot rank networks, but they do not favor v4.
+- None of these real checks tests whether the picks are better.
+
+### What next
+
+Keep the recipe, not this network. It beat v3 on every simulator, so the next training should use it, but after the simulator changes in `docs/next_steps.md` (items 3 and
+4), not by training longer on this one. One training seed only.

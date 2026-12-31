@@ -10,9 +10,10 @@ and what would settle it. Evidence is in `docs/simulator_v3_results.md` unless a
 club is better, which the training loss does not show. A loss on the differences between clubs and twice the steps each cut the gap to 0.0029, and
 together to 0.0017 (0.0011 to 0.0023), with better carry. A network three times the size did nothing.
 
-**Next.** The full (Tier F) training with both, and irons credited for distance, is prepared but not started: `docs/v4_training.md`, marks in
-`configs/experiments/v4_marks.yaml`. About 9 hours with everything after it. It is likely to share v3's excess of disastrous drives (item 3), which would keep it from being
-installed. Needs the owner's go-ahead.
+**Tried on the full simulator** (v4, 2026-12-31, `docs/v4_training.md`). The recipe carries over but gains less: regret 6 to 12% lower than v3's with several clubs hit, on
+all three sets of sessions. v4 beats v2 on its own simulator, not clearly on v2's, and is only level over all kinds of session. It missed 3 of 69 marks, so v2 stays.
+
+**Next.** Use the recipe for the next training, after items 3 and 4 change the simulator.
 
 **Settled when** the network is within 0.002 strokes a shot of exact inference on several-club sessions, the whole 95% interval. Nearly: it ends at 0.0023.
 
