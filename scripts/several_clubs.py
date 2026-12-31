@@ -90,7 +90,7 @@ def score(st: dict, change_checkpoint: str) -> None:
     marks, limit = st["marks"], st["exact"]["limit"]
     device = "mps" if torch.backends.mps.is_available() else "cpu"
     networks = {"network": Trained.load(RUNS / st["network"], device)}
-    for label, run in st["changes"].items():
+    for label, run in (st["changes"] | st["follow_ups"]).items():
         if (path := RUNS / run / "last.pt").exists():  # written when training ends
             networks[label] = Trained.load(path.with_name(change_checkpoint), device)
     many = load_run(folder(st["sets"]["several clubs, many"]))
@@ -169,7 +169,7 @@ def detail(st: dict, change_checkpoint: str) -> None:
     picker's differences between clubs follow the exact ones. No marks: it looks for causes."""
     limit, run = st["exact"]["limit"], folder(st["sets"]["several clubs, exact"])
     networks = {"network": Trained.load(RUNS / st["network"], "cpu")}
-    for label, name in st["changes"].items():
+    for label, name in (st["changes"] | st["follow_ups"]).items():
         if (path := RUNS / name / "last.pt").exists():
             networks[label] = Trained.load(path.with_name(change_checkpoint), "cpu")
     fitting = load_run(folder(st["sets"]["rules"]))
