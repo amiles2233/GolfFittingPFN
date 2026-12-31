@@ -86,7 +86,7 @@ others.
 - The training loss hides this. It fell only from 2.983 to 2.969 with twice the steps, while the gap more than halved. It should not be used to
   decide that training is done.
 
-**Recommended for the next full training, for now: twice the steps.** It ties for the best picks, is the only one of the two that also improves
+**Recommended at this point: twice the steps** (replaced below, once both together were scored). It ties for the best picks, is the only one of the two that also improves
 carry, and needs no new code. The cost is time: v3's full training took 6.7 hours for 100,000 steps, so about 13.5. The new loss is the
 alternative if that is too long, but its speed on the full simulator is unmeasured (it simulates extra shots for every candidate). Whatever is
 chosen, log the regret of the picks on several-club sessions during training.
@@ -101,4 +101,25 @@ run of each recipe, but for the new loss (below). The same 384 and 16,384 golfer
 - **Carry does not:** its CRPS is 1.4% worse than the original's, over the 1% allowed, where the first run was 0.7% worse. The repeat would have
   failed the marks. The new loss at 100,000 steps should be counted as costing about 1% on carry, at the limit. This favors twice the steps.
 
-**Still running:** the new loss with twice the steps.
+## Both together: the recommended change (2026-12-31)
+
+The new loss with twice the steps, the last follow-up, is the best network on every measure of picks:
+
+| | Gap, strokes a shot (95%) | Share of best gain (exact 72%) | Regret | Carry CRPS |
+|---|---|---|---|---|
+| original recipe | 0.0069 (0.0053 to 0.0086) | 48% | 0.0145 | 6.560 yd |
+| the new loss | 0.0029 (0.0021 to 0.0037) | 63% | 0.0105 | +0.7% |
+| twice the steps | 0.0029 (0.0020 to 0.0037) | 64% | 0.0105 | -1.7% |
+| **both** | **0.0017 (0.0011 to 0.0023)** | **69%** | **0.0092** | **-1.0%** |
+
+- **It passes the rule written before it was trained:** regret is lower than the best single change's by 0.0013 (0.0011 to 0.0016), where 0.001 was
+  asked for. 80% intervals hold 80.6% (carry), 80.3% (lateral) and 79.8% (strokes). Longer training removes the new loss's cost on carry.
+- **The target is not met by the mark.** The gap is now below 0.002, but its interval ends at 0.0023, so the verdict is "undecided", not "closed".
+- With only the golfer's own club hit, the gap is 0.0002 (0.0000 to 0.0005): closed.
+- What is left is mostly in golfers with more shots (0.0022, against 0.0012 with fewer). Its differences between clubs have a correlation of 0.96 with
+  the exact ones, up from 0.60.
+- One training run. The two runs of the new loss alone differed by 0.0001 in regret and 0.6 points in carry CRPS.
+
+**Recommended for the next full training: the loss on differences between clubs, and twice the steps.** Same network size, same sessions. Before it
+starts: measure the speed of the extra simulated shots (`truth_shots`) on the full simulator; twice the steps alone is about 13.5 hours. If the
+two are too slow together, twice the steps alone is the fallback.

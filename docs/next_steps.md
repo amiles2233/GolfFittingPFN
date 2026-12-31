@@ -7,14 +7,14 @@ and what would settle it. Evidence is in `docs/simulator_v3_results.md` unless a
 
 **Answered on simplified golfers, not yet settled** (2026-12-31, `docs/several_clubs.md`). On 384 new golfers who hit every candidate, the network gives up
 0.0069 strokes a shot against exact inference (95%: 0.0053 to 0.0086), and a linear rule beats it. It had not been trained long enough to learn which
-club is better, which the training loss does not show. Twice the steps, or a loss on the differences between clubs, each cut the gap to 0.0029. A
-network three times the size did nothing. Whether combining them closes it is being tested.
+club is better, which the training loss does not show. A loss on the differences between clubs and twice the steps each cut the gap to 0.0029, and
+together to 0.0017 (0.0011 to 0.0023), with better carry. A network three times the size did nothing.
 
-**Next.** The next full (Tier F) training with twice the steps, about 13.5 hours, or with the new loss if its speed on the full simulator allows. Write its
-marks first, with regret on several-club sessions among them, compare with v2 on the same sessions, and turn `iron_credit` on. Needs the owner's
-go-ahead.
+**Next.** The next full (Tier F) training with both. First measure how fast the full simulator makes the extra shots the loss needs; twice the steps alone is
+about 13.5 hours, and is the fallback. Write its marks first, with regret on several-club sessions among them, compare with v2 on the same
+sessions, and turn `iron_credit` on. Needs the owner's go-ahead.
 
-**Settled when** the network is within 0.002 strokes a shot of exact inference on several-club sessions. The best so far is 0.0026 (0.0018 to 0.0033).
+**Settled when** the network is within 0.002 strokes a shot of exact inference on several-club sessions, the whole 95% interval. Nearly: it ends at 0.0023.
 
 ## 2. Train on true walk-ins
 
