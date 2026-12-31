@@ -71,3 +71,12 @@ shots.
 - **A second training seed** would show how much of any difference between networks is luck. Worth it only when two are close.
 - **Sources still to open:** Betzler 2012 (closed, and largely covered by Jones 2019), and the Waikato thesis once its site is back.
 - `configs/experiments/ranking.yaml` still names `cor_speed_share`, which v3 removed, so `scripts/rank_assumptions.py` needs a small fix first.
+
+## Ideas to explore, not planned
+
+Raised with the owner on 2026-12-31. The tool stays as it is: it compares one club with its possible replacements, and going from a swing to a full bag was judged too complicated for now.
+
+- **Suggesting a club from shots with the current one.** Try many lofts, lengths and shafts with the network as it is and name the two or three most worth hitting, or none. The best of
+  many looks better than it is, so its odds would need their own calibration. Drivers first: with irons, a search would lean toward stronger lofts under the distance credit (A-141).
+- **Gapping.** Each club is judged alone; nothing charges an iron for overlapping its neighbor. A target carry typed in by the golfer would be simple, but the owner finds such targets
+  too subjective. Scoring the whole set over the distances a golfer faces would avoid them, but needs every club's carry and a source for those distances.
