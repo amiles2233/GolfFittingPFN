@@ -10,7 +10,8 @@ make() {  # config, seed, extra arguments; a set is finished when its log says w
   local run=runs/$name-seed$2${3:+-$4}
   if [[ -d $run ]] && grep -q "written to" $log 2>/dev/null; then echo "have $run"; return; fi
   uv run python scripts/generate_tasks.py $E/$name.yaml --workers 9 ${@:3} > $log 2>&1
-  echo "$(date) exit $? $run"
+  local code=$?
+  echo "$(date) exit $code $run"
 }
 make v4_tier_f 20310121
 make v4_club_tests_check 20310104

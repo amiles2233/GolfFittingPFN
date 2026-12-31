@@ -84,6 +84,7 @@ Configs without a prefix (`patterns.yaml`, `carry_gap.yaml`, `real_same_club.yam
 What to do next, in order: `docs/next_steps.md`.
 On sessions with several clubs hit, the Tier S network falls short of exact inference because it is trained too briefly (`docs/several_clubs.md`; `scripts/several_clubs.py`, marks in
 `configs/experiments/several_clubs_marks.yaml`); a flat training loss does not mean the club picks have stopped improving.
+The next full training, v4, is prepared and not started: `docs/v4_training.md`, `scripts/v4_tonight.sh`, marks in `configs/experiments/v4_marks.yaml` (`v2_gate.py --marks`).
 Irons can earn strokes for distance (`iron_credit: true` in an experiment, A-141): off for every network so far, to be on for the next one and all its evaluation and calibration sets.
 Simulator v3 (2026-12-30, `docs/simulator_v3_results.md`) corrected v2's scatter, restitution and driver history, and `tier_f` is now v3's.
 Its network (`runs/v3_tier_f_train`, all calibrations in `artifacts/v3_tier_f_train/`) beats Phase 8's in simulation but not v2's, expects too

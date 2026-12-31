@@ -10,9 +10,9 @@ and what would settle it. Evidence is in `docs/simulator_v3_results.md` unless a
 club is better, which the training loss does not show. A loss on the differences between clubs and twice the steps each cut the gap to 0.0029, and
 together to 0.0017 (0.0011 to 0.0023), with better carry. A network three times the size did nothing.
 
-**Next.** The next full (Tier F) training with both. First measure how fast the full simulator makes the extra shots the loss needs; twice the steps alone is
-about 13.5 hours, and is the fallback. Write its marks first, with regret on several-club sessions among them, compare with v2 on the same
-sessions, and turn `iron_credit` on. Needs the owner's go-ahead.
+**Next.** The full (Tier F) training with both, and irons credited for distance, is prepared but not started: `docs/v4_training.md`, marks in
+`configs/experiments/v4_marks.yaml`. About 9 hours with everything after it. It is likely to share v3's excess of disastrous drives (item 3), which would keep it from being
+installed. Needs the owner's go-ahead.
 
 **Settled when** the network is within 0.002 strokes a shot of exact inference on several-club sessions, the whole 95% interval. Nearly: it ends at 0.0023.
 
