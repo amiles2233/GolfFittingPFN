@@ -1,5 +1,5 @@
-# An evaluation set, not a belief: tier_f.yaml with no shots deleted, and said not to be (A-142). With one seed the four versions,
-# tier_f.yaml's included, hold the same golfers, shots and outcomes.
+# An evaluation set, not a belief: tier_f.yaml with no shots deleted, and said not to be (A-142).
+# With one seed all such versions, tier_f.yaml's included, hold the same golfers, shots and outcomes.
 name: F
 flight: emulator   # emulator inside its domain, the ODE outside it
 mishits: true
@@ -14,4 +14,4 @@ strong_share: 0.15
 strong_handicap: [-5, 5]
 ragged: 0.15
 population: full
-dropped: {share: 0.0, told: 1.0}
+dropped: {share: 0, uneven: 0, told: 1, counted: 0, each: 0}

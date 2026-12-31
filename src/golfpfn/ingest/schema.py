@@ -9,7 +9,7 @@ right-handed on the way in, as the simulator assumes.
 from typing import Literal, NamedTuple, Self
 
 import torch
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, NonNegativeInt, model_validator
 
 from golfpfn.sim.club import ClubSpec
 from golfpfn.sim.measurement import CHANNELS, STATES
@@ -17,7 +17,9 @@ from golfpfn.sim.readings import default_states
 from golfpfn.tasks.encoding import (
     CONTEXT_FEATURES,
     HIDEABLE,
+    SOME,
     SPEC_FIELDS,
+    UNSAID,
     club_number,
     encode_clubs,
     encode_context,
@@ -129,7 +131,8 @@ class ClubAverage(_Strict):
     mean: dict[str, float]  # per channel, signed for left and right
     sd: dict[str, float] = {}  # shot to shot, where stated
     shots: int | None = None  # behind the average
-    dropped: bool | None = None  # bad shots were left out; None: nobody said
+    # Bad shots left out of it: how many, or true for some. None: nobody said.
+    dropped: bool | NonNegativeInt | None = None
 
     @model_validator(mode="after")
     def _readable(self) -> Self:
@@ -162,9 +165,9 @@ class Session(_Strict):
     # The shots are listed in the order they were hit, all of them. The network is then told each
     # shot's place, which lets it tell a golfer warming up from a better club.
     ordered: bool = False
-    # Clubs whose bad shots were deleted from the list (true) or were not (false). A club left out:
-    # nobody said. An average says so itself (ClubAverage.dropped).
-    dropped: dict[str, bool] = {}
+    # How many bad shots were deleted from the list with a club, or true for some. A club that is
+    # not here: nobody said. An average says so itself (ClubAverage.dropped).
+    dropped: dict[str, bool | NonNegativeInt] = {}
 
     @model_validator(mode="after")
     def _clubs_known(self) -> Self:
@@ -275,7 +278,8 @@ class Session(_Strict):
             clubs = full.club_rows(catalogue, current or shots[0].club)
             club = torch.stack([clubs[s.club] for s in shots])
             order = torch.tensor([s.place or 0 for s in shots])
-            dropped = torch.tensor([int(self.dropped.get(s.club, -1)) for s in shots])
+            said = {k: SOME if v is True else int(v) for k, v in self.dropped.items()}
+            dropped = torch.tensor([said.get(s.club, UNSAID) for s in shots])
             rows[:n] = encode_context(
                 club, full.values()[0], full.reading_states(), order, dropped
             )

@@ -10,8 +10,15 @@ import torch
 from golfpfn.config import Fixed
 from golfpfn.rng import make_generator
 from golfpfn.sim.measurement import CHANNELS
-from golfpfn.tasks.dropped import CARRY, LATERAL, SPEED, Dropping, renumbered
-from golfpfn.tasks.encoding import CONTEXT_FEATURES, DROPPED, decode_context
+from golfpfn.tasks.dropped import CARRY, LATERAL, SPEED, Dropping, renumbered, what_is_said
+from golfpfn.tasks.encoding import (
+    CONTEXT_FEATURES,
+    DROPPED,
+    SOME,
+    UNSAID,
+    decode_context,
+    dropped_code,
+)
 from golfpfn.tasks.generator import Experiment, Generator, Tier
 from golfpfn.tasks.schema import TaskBatch
 from golfpfn.units import DEG
@@ -19,7 +26,8 @@ from golfpfn.units import DEG
 sys.path.insert(0, str(Path(__file__).parents[2] / "scripts"))
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "experiment_sessions.yaml"
 TIERS = ("tier_f", "tier_f_dropped", "tier_f_dropped_told", "tier_f_dropped_unsaid",
-         "tier_f_dropped_not")  # fmt: skip
+         "tier_f_dropped_not", "tier_f_dropped_counted", "tier_f_uneven_counted",
+         "tier_f_uneven_unsaid")  # fmt: skip
 
 
 def rule(**values: float) -> Dropping:
@@ -124,12 +132,58 @@ def test_what_is_said_is_true(shards):
     for t in TIERS[1:]:
         b, d = shards[t], decode_context(shards[t].context)
         lost = whole > b.context_mask.sum(1)
+        if t == "tier_f_dropped":  # said club by club in some sessions: see the next test
+            continue
         known = (d["dropped_known"] & b.context_mask).any(1)
         yes = (d["dropped"] & b.context_mask).any(1)
         assert torch.equal(yes, lost & known)
+        assert (d["dropped_count_known"] <= d["dropped_known"]).all()
+        assert (d["dropped"] == (d["dropped_count"] > 0))[d["dropped_count_known"]].all()
         assert torch.equal(d["dropped_known"], known[:, None] & b.context_mask)
         assert abs(float(known.double().mean()) - Tier.load(t).dropped["told"]) < 0.08
     assert not decode_context(shards["tier_f"].context)["dropped_known"].any()
+
+
+def test_what_is_said_of_each_club():
+    club = torch.tensor([[0, 0, 0, 1, 1, 2]] * 4)
+    bad = torch.tensor([[False, True, True, False, True, False]] * 4)
+    yes, no = torch.tensor([True] * 4), torch.tensor([False] * 4)
+    kinds = torch.arange(4)
+    said = what_is_said(bad, club, kinds > 0, kinds == 1, kinds == 2)
+    assert said[0].tolist() == [UNSAID] * 6
+    assert said[1].tolist() == [2, 2, 2, 1, 1, 0]
+    assert said[2].tolist() == [SOME] * 5 + [0]
+    assert said[3].tolist() == [SOME] * 6
+    nothing = what_is_said(bad & False, club, yes, no, no)  # "no" is a number: none
+    assert (nothing == 0).all()
+
+
+def test_counts_are_the_shots_missing_and_some_fitters_spare_club_a(shards):
+    before = decode_context(shards["tier_f"].context)
+    was = shards["tier_f"].context_mask
+    for t in ("tier_f_dropped_counted", "tier_f_uneven_counted"):
+        b, now = shards[t], decode_context(shards[t].context)
+        on = b.context_mask
+        assert now["dropped_count_known"][on].all()
+        for c in range(4):
+            lost = (was & (before["club"] == c)).sum(1) - (on & (now["club"] == c)).sum(1)
+            rows = on & (now["club"] == c)
+            assert (now["dropped_count"] == lost[:, None])[rows].all()
+            spared = t == "tier_f_uneven_counted" and c == 0
+            assert bool((lost > 0).any()) is not spared or c == 3
+    a, b = shards["tier_f_uneven_counted"], shards["tier_f_uneven_unsaid"]
+    assert torch.equal(a.context_mask, b.context_mask)
+
+
+def test_the_training_tier_says_it_in_every_way(shards):
+    b, d = shards["tier_f_dropped"], decode_context(shards["tier_f_dropped"].context)
+    on = b.context_mask
+    known, counted = ((d[k] & on).any(1) for k in ("dropped_known", "dropped_count_known"))
+    yes = d["dropped"] & on
+    assert abs(float(known.double().mean()) - 0.6) < 0.08
+    assert (yes.any(1) & counted).any() and (yes.any(1) & known & ~counted).any()
+    assert (yes.any(1) & (on & ~yes).any(1)).any()  # with some clubs and not with others
+    assert (dropped_code(d)[on & ~d["dropped_known"]] == UNSAID).all()
 
 
 def test_sets_saved_before_still_load(shards, tmp_path):
@@ -141,7 +195,7 @@ def test_sets_saved_before_still_load(shards, tmp_path):
     assert torch.equal(TaskBatch.load(tmp_path / "old.pt").context, b.context)
 
 
-def test_a_tier_must_say_both_shares(tmp_path):
+def test_a_tier_must_say_every_share(tmp_path):
     raw = (Path("configs/tasks/tier_f_dropped.yaml")).read_text()
     (tmp_path / "x.yaml").write_text(raw.replace(", told: 0.6", ""))
     with pytest.raises(ValueError, match="told"):
@@ -161,18 +215,21 @@ def test_the_gate_judges_the_sessions_that_lost_shots(shards):
     whole, said, unsaid = (
         shards[f"tier_f_dropped_{k}"] for k in ("not", "told", "unsaid")
     )  # fmt: skip
+    others = (shards[f"tier_f_{k}"] for k in ("dropped_counted", "uneven_counted", "uneven_unsaid"))
     net = PFN(PFNConfig(d_model=32, layers=1, heads=4, ff=64, bins=16, layout=3))
     m = Trained(net.eval(), [Bars.from_samples(whole.targets[..., t], 16) for t in range(5)])
     mean = whole.targets.mean(2)
     truth = {"true_carry": mean[..., 0], "true_sg": mean[..., 4]}
-    sets = tuple(dataclasses.replace(b, **truth) for b in (whole, said, unsaid))
+    sets = tuple(dataclasses.replace(b, **truth) for b in (whole, said, unsaid, *others))
     marks = load_yaml("configs/experiments/v5_marks.yaml")["network"]["deleted_shots"]
     rows = deleted_shots(m, m, "old", sets, whole.slot == 0,
                          lambda m, b: expected_sg(m, m.logits(b)), marks)  # fmt: skip
     verdict = {name.split(",")[0] + str(i): ok for i, (name, *_, ok) in enumerate(rows)}
-    assert len(rows) == 6 and all(ok is not None for ok in verdict.values())
+    assert len(rows) == 8 and all(ok is not None for ok in verdict.values())
     told = next(r for r in rows if "being told" in r[0])
     assert told[3] is False and told[1].startswith("+0.000")
+    number = next(r for r in rows if "the number" in r[0])
+    assert number[3] is False and any("new clubs only" in r[0] for r in rows)
     with pytest.raises(ValueError, match="same golfers"):
         deleted_shots(m, m, "old", (sets[0][torch.arange(512).flip(0)], *sets[1:]),
                       whole.slot == 0, lambda m, b: expected_sg(m, m.logits(b)), marks)  # fmt: skip

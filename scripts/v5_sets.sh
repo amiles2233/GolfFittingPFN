@@ -18,6 +18,9 @@ make v5_mix 20320122
 make v5_dropped_not 20320127
 make v5_dropped_told 20320127
 make v5_dropped_unsaid 20320127
+make v5_dropped_counted 20320127
+make v5_uneven_counted 20320127
+make v5_uneven_unsaid 20320127
 make v5_several_clubs 20320106
 make v5_club_tests_check 20320104
 make v5_tier_f_phase8 20320123

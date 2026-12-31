@@ -26,6 +26,7 @@ from golfpfn.tasks.encoding import (
     MAX_CLUBS,
     SPEC_FIELDS,
     decode_context,
+    dropped_code,
     encode_context,
 )
 from golfpfn.tasks.schema import TaskBatch
@@ -216,12 +217,7 @@ def averaged(
     key = torch.where(present[..., carry].any(1)[:, None], values[..., carry], values[..., speed])
     typical, factor = patterns.of(d["spec"][:, 0, SPEC_FIELDS.index("is_driver")] > 0.5)
 
-    said = torch.where(d["dropped_known"], d["dropped"].long(), -1)
-    if (said >= 0).any():  # where someone answered whether shots were deleted, the answer is true
-        hit = batch.context_mask & ~(mixed[:, None] & (d["club"] == 0))
-        count_of = torch.stack([(hit & (d["club"] == c)).sum(1) for c in range(MAX_CLUBS)], 1)
-        more = dropped & ((count_of * share).floor() > 0).any(1)
-        said = torch.where(more[:, None] & (said == 0), 1, said)
+    said = dropped_code(d)
     whole = batch.context_mask & mixed[:, None] & (d["club"] == 0)
     kept, blocks = whole.clone(), []
     for c in range(MAX_CLUBS):
@@ -238,7 +234,9 @@ def averaged(
         first = on[hit].long().argmax(1)
         row = batch.context[hit].double()[torch.arange(len(first)), first, : len(CLUB_FEATURES)]
         state = torch.where(on[hit][..., None], d["state"][hit], 0).amax(1)
+        # Where someone said how many were deleted, or that none were, these are counted too.
         told = said[hit][torch.arange(len(first)), first]
+        told = torch.where(told >= 0, told + out[hit], told)
         blocks.append((hit, mean, torch.where(stated.isnan(), typical[hit], stated),
                        shots.clamp(max=settings.most_shots), factor[hit], row, state,
                        told))  # fmt: skip

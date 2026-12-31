@@ -396,3 +396,28 @@ def test_the_best_club_is_named_from_three_hit_on(model, catalogue):
         assert sum(values.values()) == pytest.approx(total, abs=1e-9)
         assert values == pytest.approx({k: getattr(other[k], name) for k in values}, abs=1e-6)
     assert ask("abc", hit="ab") == {} and ask("ab", hit="ab") == {}
+
+
+def test_every_club_gets_two_average_carries(model, catalogue):
+    """All shots, and without the bad ones; the advice itself does not change."""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
+    from recommend import text
+
+    from golfpfn.carry import KINDS, N_FEATURES, Shown
+
+    zero = [0.0] * N_FEATURES
+    shown = Shown({k: zero for k in KINDS}, {k: [-2.0, *zero[1:]] for k in KINDS},
+                  {k: 1.28 for k in KINDS}, 0.775, "x")  # fmt: skip
+    s = session("ab")
+    ask = (s, "a", {"b": s.clubs["b"]}, model, CALIBRATION, catalogue)
+    without, a = advise(*ask), advise(*ask, shown=shown)
+    assert a.options == without.options and not without.carries
+    assert set(a.carries) == {"a", "b"}
+    for both in a.carries.values():
+        assert all(low < middle < high for middle, low, high in both)
+    assert "with bad shots taken out" in text(a) and "with bad shots" not in text(without)
+    with pytest.raises(ValueError, match="other kind of session"):
+        advise(*ask, shown=dataclasses.replace(shown, averages=True))

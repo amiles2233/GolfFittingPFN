@@ -4,6 +4,9 @@ What is left looks like a steadier golfer than the one who was there, and nothin
 so. Sessions like that belong in training, some of them marked. What is predicted does not change:
 the golfer's true shots with each club, bad ones included.
 
+Some fitters delete only with the clubs they are trying, not with the golfer's own, which makes the
+new clubs look longer: one describes it as a way to sell (`golfmonthly-2024-fitter-confessions`).
+
 One rule holds for a whole session. It sees what the monitor showed, not the truth: a club's shot is
 bad if it carried far less than the club's typical shot (or left far slower, where no carry is
 shown), and in some sessions if it went far off line. At least half of a club's shots stay.
@@ -16,8 +19,12 @@ import torch
 
 from golfpfn.config import CONFIG_DIR, Param, load_params
 from golfpfn.sim.measurement import CHANNELS
+from golfpfn.tasks.encoding import MAX_CLUBS, SOME, UNSAID
 
 CARRY, SPEED, LATERAL = (CHANNELS.index(c) for c in ("carry", "ball_speed", "lateral"))
+
+
+DROPPED_SHARES = ("share", "uneven", "told", "counted", "each")  # what a tier sets (Tier.dropped)
 
 
 def typical(x: torch.Tensor, on: torch.Tensor) -> torch.Tensor:
@@ -78,6 +85,24 @@ class Dropping:
             rank = (-worse).argsort(dim=1, stable=True).argsort(1)
             out |= mine & (worse > 0) & (rank < most)
         return out
+
+
+def what_is_said(
+    bad: torch.Tensor,
+    club: torch.Tensor,
+    told: torch.Tensor,
+    counted: torch.Tensor,
+    each: torch.Tensor,
+) -> torch.Tensor:
+    """(m, k): what someone says of the shots deleted (`bad`, m x k) with each shot's club (m, k):
+    how many where `counted`, whether any where `each`, otherwise whether any in the session; as
+    encoding.encode_context takes it. True, where `told` (m,): "no" if there were none to delete."""
+    lost = torch.zeros(len(bad), max(MAX_CLUBS, int(club.max()) + 1), dtype=torch.long)
+    lost = lost.scatter_add_(1, club, bad.long()).gather(1, club)
+    in_club = torch.where(lost > 0, SOME, 0)
+    in_session = torch.where(bad.any(1), SOME, 0)[:, None].expand_as(club)
+    out = torch.where(counted[:, None], lost, torch.where(each[:, None], in_club, in_session))
+    return torch.where(told[:, None], out, UNSAID)
 
 
 def renumbered(place: torch.Tensor, kept: torch.Tensor) -> torch.Tensor:

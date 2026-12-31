@@ -219,12 +219,12 @@ def test_phase_8_networks_still_run(task_generator, tmp_path):
     """Their inputs are today's without the release year and the place in the session, column for
     column, and a network saved in that layout loads and predicts."""
     from golfpfn.models.pfn import layout2
-    from golfpfn.tasks.encoding import CONTEXT_FEATURES, QUERY_FEATURES
+    from golfpfn.tasks.encoding import CONTEXT_FEATURES, DROPPED, QUERY_FEATURES
 
     b = task_generator.shard(0)
     context, query = layout2.convert(b.context, b.query)
     assert context.shape[-1] == 101 and query.shape[-1] == 41  # as the Phase 8 checkpoints hold
-    later = ("order", "order_known", "dropped", "dropped_known")
+    later = ("order", "order_known", *DROPPED)
     kept = [f for f in CONTEXT_FEATURES if not f.endswith("_year") and f not in later]
     assert len(kept) == 101 and kept[:10] == [f"spec_{f}" for f in layout2_spec()]
     assert torch.equal(context[..., 0], b.context[..., 0])
@@ -249,19 +249,19 @@ def test_phase_8_networks_still_run(task_generator, tmp_path):
 
 
 def test_networks_that_cannot_be_told_of_deleted_shots_still_run(task_generator, tmp_path):
-    """Layout 3, the simulator v2 to v4 networks': today's inputs without the last two columns."""
-    from golfpfn.tasks.encoding import CONTEXT_FEATURES
+    """Layout 3, the simulator v2 to v4 networks': no columns for deleted shots."""
+    from golfpfn.tasks.encoding import CONTEXT_FEATURES, DROPPED
 
     b = task_generator.shard(0)[:4]
     bars = [Bars.from_samples(b.targets[..., t], 16) for t in range(5)]
     said = b.context.clone()
-    said[..., -2:] = b.context_mask[..., None].to(said)
+    said[..., -len(DROPPED) :] = b.context_mask[..., None].to(said)
     told = {"context": said, "context_mask": b.context_mask, "query": b.query}
     for layout, listens in ((3, False), (4, True)):
         with torch.random.fork_rng():
             torch.manual_seed(0)
             net = PFN(PFNConfig(d_model=32, layers=1, heads=4, ff=64, bins=16, layout=layout))
-        assert net.featurizer.n_context == len(CONTEXT_FEATURES) - (0 if listens else 2)
+        assert net.featurizer.n_context == len(CONTEXT_FEATURES) - (0 if listens else len(DROPPED))
         Trained(net.eval(), bars).save(tmp_path / "net.pt", {})
         trained = Trained.load(tmp_path / "net.pt")
         assert trained.model.cfg.layout == layout

@@ -21,7 +21,7 @@ from golfpfn.ingest.typed import read_typed
 from golfpfn.recommend import advise
 from golfpfn.rng import make_generator
 from golfpfn.sim.measurement import CHANNELS
-from golfpfn.tasks.encoding import CLUB_FEATURES, decode_context
+from golfpfn.tasks.encoding import CLUB_FEATURES, CONTEXT_FEATURES, decode_context
 from golfpfn.units import DEG, MPH, RPM, YARD
 from test_recommend import CALIBRATION, catalogue, model  # noqa: F401
 
@@ -156,14 +156,17 @@ def test_the_tool_asks_whether_bad_shots_were_deleted(model, catalogue):  # noqa
         return a, [w for w in a.warnings if "delete" in w]
 
     silent, asked = ask()
-    assert len(asked) == 1 and "were any bad shots deleted with ten, nine?" in asked[0]
+    assert len(asked) == 1 and "how many bad shots were deleted with ten, nine?" in asked[0]
     yes, asked = ask(dropped=True)
     assert not asked
     no, asked = ask(dropped=False)
     assert not asked
     assert len({a.options[0].expected for a in (silent, yes, no)}) == 3  # the network is told
-    _, asked = ask(dropped=False, nine=True)  # a club may answer for itself
-    assert len(asked) == 1 and "some clubs and not with others" in asked[0]
+    mixed, asked = ask(dropped=False, nine=True)  # a club may answer for itself
+    assert not asked
+    two, asked = ask(dropped=False, nine=2)  # or say how many
+    assert not asked
+    assert len({a.options[0].expected for a in (no, mixed, two)}) == 3
 
     # An older network cannot be told: it says so if shots were deleted, and answers the same.
     net = type(model.model)(dataclasses.replace(model.model.cfg, layout=3)).eval()
@@ -173,7 +176,7 @@ def test_the_tool_asks_whether_bad_shots_were_deleted(model, catalogue):  # noqa
 
 
 def test_an_average_passes_on_that_shots_were_left_out():
-    for answer in (True, False, None):
+    for answer in (True, False, None, 3):
         clubs = {"ten": REQUEST["clubs"]["ten"] | {"dropped": answer}}
         session, _, _ = read_typed({"current": "ten", "clubs": clubs})
         version = rebuild(session, Patterns.load(), Settings.load(), make_generator(0))[0]
@@ -253,12 +256,19 @@ def test_simulated_sessions_reported_as_averages(classes_generator):
 
     # Where someone said nothing was deleted, and then shots are left out, the answer becomes yes.
     said = batch.context.clone()
-    said[..., -1] = batch.context_mask.to(said)
+    for k in ("dropped_known", "dropped_count_known"):
+        said[..., CONTEXT_FEATURES.index(k)] = batch.context_mask.to(said)
     b = dataclasses.replace(batch, context=said)
     how = Reporting(0.0, 1.0, 1.0, 1.0, (0.5, 0.5))
     (context, mask), *_ = averaged(b, how, patterns, settings, make_generator(3))[0]
     d = decode_context(context)
     assert d["dropped_known"][mask].all() and d["dropped"][mask].double().mean() > 0.9
+    # and the number is that of the shots left out of each club.
+    assert d["dropped_count_known"][mask].all()
+    for c in range(3):
+        then, now = (m & (x["club"] == c) for m, x in ((batch.context_mask, before), (mask, d)))
+        left_out = then.sum(1) - now.sum(1)
+        assert (d["dropped_count"] == left_out[:, None])[now].all()
 
 
 def test_patterns_are_valid(task_generator):

@@ -1,0 +1,17 @@
+# An evaluation set, not a belief: tier_f.yaml with the bad shots of every session deleted, and how many with each club is said (A-142).
+# With one seed all such versions, tier_f.yaml's included, hold the same golfers, shots and outcomes.
+name: F
+flight: emulator   # emulator inside its domain, the ODE outside it
+mishits: true
+readings: devices  # weights in configs/monitors/profiles.yaml
+specs: partial
+club_effects: true
+heads: true        # heads of any release year (configs/prior/heads.yaml, configs/tasks/years.yaml)
+session: true      # blocks, warm-up and drift (configs/prior/session.yaml)
+# Training choices, not claims about golfers (A-135): a share of strong players, so that long hitters are
+# common enough to learn from; and sessions where one club's shots lack a group of readings.
+strong_share: 0.15
+strong_handicap: [-5, 5]
+ragged: 0.15
+population: full
+dropped: {share: 1, uneven: 0, told: 1, counted: 1, each: 0}

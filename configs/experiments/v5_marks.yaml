@@ -1,5 +1,6 @@
 # Pass marks for the v5 network: v4's training with one change, sessions whose bad shots were deleted (A-142). Written and committed 2026-12-31,
-# before it was trained. Settings and marks, not priors. Judged by scripts/v2_gate.py --marks (network), and by hand, once, on the
+# before it was trained; the marks for counts, one-sided deletion and the two carry averages were added the same day, also before.
+# Settings and marks, not priors. Judged by scripts/v2_gate.py --marks (network), and by hand, once, on the
 # real data. A mark is never loosened to get a pass; a failure is reported as one.
 #
 # All of v4's marks stand unchanged, on new golfers, including the three v4 failed. The section `deleted_shots` is new.
@@ -27,10 +28,14 @@ sets:
   several clubs: v5_several_clubs-seed20320106       # 6,144 golfers, every candidate hit, nothing deleted
   several clubs, v2's simulator: v2_club_tests_check-seed20290104
   training mix: v5_mix-seed20320122                  # some sessions with the bad shots deleted
-  # The same 4,096 golfers, shots and outcomes three times:
+  # The same 4,096 golfers, shots and outcomes six times:
   none deleted, said: v5_dropped_not-seed20320127
   deleted, said: v5_dropped_told-seed20320127
   deleted, not said: v5_dropped_unsaid-seed20320127
+  deleted, counted: v5_dropped_counted-seed20320127       # how many with each club is said
+  # Only the shots with the clubs the golfer is trying: how a fitter can make a new club look longer (docs/bad_shots.md)
+  new clubs only, counted: v5_uneven_counted-seed20320127
+  new clubs only, not said: v5_uneven_unsaid-seed20320127
 seed: 20320141
 resamples: 2000
 
@@ -56,6 +61,8 @@ network:
     training mix: [0.78, 0.82]
     none deleted, said: [0.78, 0.82]
     deleted, said: [0.78, 0.82]
+    deleted, counted: [0.78, 0.82]
+    new clubs only, counted: [0.78, 0.82]
     deleted, not said: [0.74, 0.86]   # every session here lost its bad shots; in training half the sessions were treated so
   coverage_by_device: {new prior: [0.75, 0.85], unseen readings: [0.73, 0.87]}
   # Share of the best possible gain on `as Phase 8`, new minus previous: lower end of the 95% interval.
@@ -82,6 +89,14 @@ network:
     told_helps_by: 0.0
     # Not said: carry CRPS no worse than v2's. Its carry error there is reported: with nobody saying, it cannot be zero.
     unsaid_crps_worse_by: 0.0
+    # Counted against said without a number, the same shots: the number must help. Carry CRPS lower, whole 95% interval.
+    count_helps_by: 0.0
+    # Bad shots deleted with the new clubs only, and counted: predicted minus true carry gap over the clubs that lost shots, yd, either way.
+    # What v2 makes of the same sessions, and the network when nobody says, are reported.
+    uneven_gap_off: 1.5
+  # The two averages the tool shows for each club (src/golfpfn/carry.py, A-143), on `new prior` and `training mix`, drivers and irons apart:
+  # share inside the 80% range, and average miss, yd, either way. v2's on its own golfers: 79 to 83%, up to 0.7 yd.
+  shown_carry: {inside: [0.76, 0.84], average_miss: 1.0}
 
 # --- real data, scored once, after everything above; test data, never fitted to ---
 real:

@@ -2,7 +2,7 @@
 
     current: Elyte 10.5                 # leave out in a club test: no club is the golfer's own
     monitor: unknown                    # optional: a name from configs/monitors/profiles.yaml
-    dropped: false                      # were bad shots deleted? For every club that does not say
+    dropped: false                      # were bad shots deleted? With every club that does not say
     clubs:
       Elyte 10.5:
         type: driver                    # or 4i ... 9i
@@ -10,7 +10,7 @@
         average: {ball_speed: 139, launch: 14.2, spin: 3400, carry: 232}
         shots: 8                        # optional: how many are behind the average
         spread: {carry: 13}             # optional: shot-to-shot standard deviations
-        dropped: false                  # optional: were bad shots left out?
+        dropped: 2                      # optional: how many bad shots were left out, or true
       Elyte 9:
         type: driver
         like: Elyte 10.5                # the same head, adjusted
@@ -29,7 +29,7 @@ club needs shots or an average. A spec left out is unknown.
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, NonNegativeInt
 
 from golfpfn.config import load_yaml
 from golfpfn.ingest.schema import ClubAverage, ClubRecord, Session, Shot
@@ -79,7 +79,7 @@ class TypedClub(_Strict):
     changes: dict[str, float] = {}
     average: dict[str, float] | None = None
     spread: dict[str, float] = {}
-    dropped: bool | None = None
+    dropped: bool | NonNegativeInt | None = None
     shots: int | list[dict[str, float]] | None = None
 
     def record(self) -> ClubRecord:

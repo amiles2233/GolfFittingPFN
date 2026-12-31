@@ -40,8 +40,8 @@ from golfpfn.sim.readings import GROUPS, Devices, at, device_names
 from golfpfn.sim.session import SessionPrior
 from golfpfn.sim.tier_s import GaussianPopulation, latents
 from golfpfn.tasks.clubs import ClubEffects, SpecKnowledge, Years
-from golfpfn.tasks.dropped import Dropping, renumbered
-from golfpfn.tasks.encoding import encode_clubs, encode_context, spec_features
+from golfpfn.tasks.dropped import DROPPED_SHARES, Dropping, renumbered, what_is_said
+from golfpfn.tasks.encoding import UNSAID, encode_clubs, encode_context, spec_features
 from golfpfn.tasks.schema import TARGETS, TaskBatch
 from golfpfn.utility.holes import Holes
 
@@ -65,9 +65,11 @@ class Tier:
     strong_share: float = 0.0  # share of golfers drawn as strong players, and their handicaps
     strong_handicap: tuple[float, float] = (-5.0, 5.0)
     ragged: float = 0.0  # share of sessions where one club's shots lack a group of readings
-    # Share of sessions whose bad shots, if any, are deleted (tasks/dropped.py), and share of all
-    # sessions, those included, in which someone says whether any were. None: nothing deleted,
-    # nothing said.
+    # None: no shots deleted, and nobody says so. Otherwise (tasks/dropped.py, DROPPED_SHARES):
+    # `share` of sessions have their bad shots deleted, if any; in `uneven` of those only with clubs
+    # other than the golfer's own. In `told` of all sessions someone says whether any were: in
+    # `counted` of those how many with each club, in `each` yes or no for each club, and otherwise
+    # one yes or no for the session.
     dropped: dict[str, float] | None = None
     # Evaluation sets: every other club another head at least this many years from club A's; and
     # sessions that start cold with club A, their order known.
@@ -91,8 +93,8 @@ class Tier:
             raise ValueError(f"{name}: unknown readings or specs option")
         if tier.readings == "classes" and set(tier.monitors or {"": 0}) - set(MONITORS):
             raise ValueError(f"{name}: monitors must be among {MONITORS}")
-        if tier.dropped is not None and set(tier.dropped) != {"share", "told"}:
-            raise ValueError(f"{name}: dropped needs `share` and `told`")
+        if tier.dropped is not None and set(tier.dropped) != set(DROPPED_SHARES):
+            raise ValueError(f"{name}: dropped needs {', '.join(DROPPED_SHARES)}")
         return tier
 
 
@@ -602,13 +604,14 @@ class Generator:
             # outcomes whatever was deleted.
             digest = hashlib.sha256(b"dropped" + g.get_state().numpy().tobytes()).digest()
             g_drop = torch.Generator().manual_seed(int.from_bytes(digest[:8], "little") >> 1)
-            u = torch.rand(m, 2, generator=g_drop, dtype=torch.float64)
-            deleted = u[:, 0] < self.tier.dropped["share"]
-            told = u[:, 1] < self.tier.dropped["told"]
+            shares = torch.tensor([self.tier.dropped[k] for k in ("share", "uneven", "told")])
+            u = torch.rand(m, 4, generator=g_drop, dtype=torch.float64)
+            deletes, uneven, told = (u[:, :3] < shares).T
             bad = self.dropping.bad(values, state > 0, club_of, in_context, g_drop)
-            bad &= in_context & deleted[:, None]
+            bad &= in_context & deletes[:, None] & ~(uneven[:, None] & (club_of == 0))
             in_context = in_context & ~bad
-            deleted = bad.any(1)  # "were any deleted?": no, if there were none to delete
+            counted, each = self.tier.dropped["counted"], self.tier.dropped["each"]
+            said = what_is_said(bad, club_of, told, u[:, 3] < counted, u[:, 3] < counted + each)
             if order is not None:
                 order = renumbered(order, in_context)
             # The remaining shots close up, as a session's rows always come first.
@@ -617,8 +620,7 @@ class Generator:
             order = None if order is None else order.gather(1, up)
             values, state = (x.gather(1, up[..., None].expand_as(x)) for x in (values, state))
             state = state * in_context[..., None]
-            said = torch.where(told, deleted.long(), -1)[:, None].expand_as(in_context)
-            said = torch.where(in_context, said, -1)
+            said = torch.where(in_context, said.gather(1, up), UNSAID)
         known = self.knowledge.draw(m, len(clubs), g) if self.tier.specs == "partial" else None
         # Club A is number 0; the others' numbers mean nothing, so they are shuffled.
         number = 1 + torch.rand(m, len(clubs) - 1, generator=g).argsort(-1)

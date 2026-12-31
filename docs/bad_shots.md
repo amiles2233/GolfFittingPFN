@@ -66,13 +66,37 @@ one shot. In those:
 So distances suffer most. The picks get worse by 0.0021 (0.0005 to 0.0038) with v2 and 0.0035 (0.0019 to 0.0052) with v4, more than a typical improvement between networks.
 The true averages include the bad shots; a golfer who wants "carry when I hit it well" is asking something else. How much is lost depends on the rule, which is a guess.
 
+## Why fitters delete, and why some do not
+
+Searched 2026-12-31. All opinion and anecdote; no study, no agreed rule and no figure for how often it happens.
+
+- **For:** one really bad swing skews a club's average (`amateurgolf-2019-club-champion`), and an odd top or shank says little about the club (`golfmonthly-2024-fitter-confessions`).
+- **Against:** the misses are part of the golfer's game, so the fitting should see them (`pluggedingolf-2021-bad-day`).
+- **The trap:** keep every shot with the old club and delete the poor ones with the new (`golfmonthly-2024-fitter-confessions`).
+
+**What it does to a fitting's numbers.** 4,096 simulated golfers, 8 shots with each of four clubs, the rule of A-142; 8.5% of shots deleted:
+
+| Deleted | New club's shown average minus v4's prediction, drivers / irons | Shown gap minus true gap, drivers / irons |
+|---|---|---|
+| Nothing | -1.7 / +0.2 yd | -0.1 / +0.1 yd |
+| From every club | +2.8 / +6.3 | +0.3 / +0.2 |
+| From the new club only | +2.8 / +6.3 | **+4.4 / +6.3** |
+
+So deleting evenly moves the averages and leaves the gaps alone, and is even less noisy. Deleting on one side makes the new club look longer. Deleting also hides which club scores better:
+picking by average strokes captured 42% of the best possible gain with every shot kept and 36% after even deletion; by longest average carry, 22% and 6%.
+
+**What follows for comparing us with documented fittings:** compare gaps, not averages; compare averages only with our number "with bad shots taken out"; and do not read a miss that
+favors the new club as evidence against us unless every shot is shown.
+
 ## What to do
 
 1. Do not make disasters rarer in the simulator. Consider more of them for good players, but only after allowing for trees.
 2. Train on some sessions with the bad shots removed, by rules like a fitter's (shortest shots, tops, far offline), and tell the network when that was done.
    **Prepared 2026-12-31, not trained:** `docs/v5_training.md`.
-3. Have the tool ask: "Were any bad shots deleted?" **Done** for typed sessions and exports (`dropped: true` or `false`). v2 cannot use the answer, so with it the tool
-   only warns when shots were deleted.
+3. Have the tool ask how many bad shots were deleted with each club. **Done** for typed sessions and exports (`dropped:` and a number, or `true` for some). v2 cannot use
+   the answer, so with it the tool only warns when shots were deleted.
+   The tool also shows two average carries for each club, of all shots and with the bad ones taken out (A-143, `scripts/fit_carry.py`). **Done for v2**: on new simulated golfers
+   both averages are within 0.7 yd on average and their 80% ranges hold 79 to 83%. Where golfers' responses vary twice as much as assumed, the ranges hold only 72 to 77%.
 4. Still wanted: a count by golfer. Sites that refused automated reading and may help if saved by hand: MyGolfSpy (Shot Scope's average with and without mishits, by
    handicap), USGA's *Golfer Performance Measurement, 2023 update* (627 golfers on TrackMan), Golf Digest's *How we processed shots*.
 

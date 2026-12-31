@@ -33,8 +33,10 @@ from pathlib import Path
 import torch
 from scipy import stats
 
+from golfpfn import carry
 from golfpfn.averages import ARTIFACT as PATTERNS
 from golfpfn.averages import Patterns, Settings, rebuild
+from golfpfn.carry import Shown
 from golfpfn.config import CONFIG_DIR, load_fixed
 from golfpfn.coverage import ARTIFACT as COVERAGE
 from golfpfn.coverage import Coverage
@@ -54,6 +56,8 @@ GAPS = ARTIFACT.with_name("carry_gap.json")  # the same two for carry gaps
 GAPS_AVERAGES = ARTIFACT.with_name("carry_gap_averages.json")
 CLUB_TESTS = ARTIFACT.with_name("club_tests.json")  # and for comparing without a current club
 CLUB_TESTS_AVERAGES = ARTIFACT.with_name("club_tests_averages.json")
+CARRY = ARTIFACT.with_name("carry_shown.json")  # and for each club's average carry (carry.py)
+CARRY_AVERAGES = ARTIFACT.with_name("carry_shown_averages.json")
 GAP_UNIT = 100 * YARD  # carry gaps are calibrated in 100 yd, which FLOOR and the fit's start suit
 # The network that gives advice unless another is asked for (under runs/): simulator v2's, since
 # 2026-12-30 ("The switch to v2" in docs/simulator_v2_results.md).
@@ -430,6 +434,9 @@ class Option:
         return 1 - self.better - self.worse
 
 
+Range = tuple[float, float, float]  # expected, and the ends of its 80% range
+
+
 @dataclass(frozen=True)
 class Advice:
     current: str
@@ -437,6 +444,8 @@ class Advice:
     options: list[Option]
     warnings: list[str]
     averaged: tuple[str, ...] = ()  # clubs whose swings were made up from an average
+    # Each club's average carry, m: of all shots, and with the bad ones taken out (carry.py).
+    carries: dict[str, tuple[Range, Range]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -458,6 +467,7 @@ class Comparison:
     warnings: list[str]
     averaged: tuple[str, ...] = ()
     standings: dict[str, Standing] = field(default_factory=dict)  # of three or more clubs hit
+    carries: dict[str, tuple[Range, Range]] = field(default_factory=dict)  # as Advice.carries
 
 
 SEED = 0  # of made-up swings: the same averages always get the same advice
@@ -479,6 +489,7 @@ class _Asked:
     long: bool  # drives in the network's wide top bin
     warnings: list[str]
     averaged: tuple[str, ...]
+    carries: dict[str, tuple[Range, Range]]
 
 
 def _ask(
@@ -488,6 +499,7 @@ def _ask(
     model: Trained,
     averaged: bool,
     catalogue: dict[str, ClubSpec],
+    shown: Shown | None = None,
 ) -> _Asked:
     """`averaged`: whether the calibration to be used is the one for sessions with averages."""
     if not candidates:
@@ -562,7 +574,17 @@ def _ask(
     gap = gap.mean(0, keepdim=True)
     x_gap, _ = features(context[None], mask[None], query[None], gap)
     same = unchanged(query[None])[0, 1:].tolist()
-    hits = shots_with(context[None], mask[None], query[None])[0, 1:].tolist()
+    hit_with = shots_with(context[None], mask[None], query[None])
+    hits = hit_with[0, 1:].tolist()
+    carries = {}
+    if shown is not None:
+        if shown.averages != averaged:
+            raise ValueError("the calibration for average carry is for the other kind of session")
+        average = carry.predicted(model, logits, shown.least).mean(0, keepdim=True)
+        x_carry = carry.features(context[None], mask[None], query[None], hit_with, average)
+        two = shown.range(x_carry, average)[0].tolist()
+        carries = {k: (tuple(v[0]), tuple(v[1]))
+                   for k, v in zip([current, *candidates], two, strict=True)}  # fmt: skip
 
     warnings = []
     if blind:
@@ -570,7 +592,7 @@ def _ask(
     for k, a in averages.items():
         if a.shots is None:
             warnings.append(f"{k}: shot count not given, {settings.assumed_shots} assumed")
-        if a.dropped is not False:
+        if a.dropped or a.dropped is None:
             how = "leaves" if a.dropped else "may leave"
             warnings.append(f"{k}: the average {how} out bad shots, which flatters the club")
     # Networks from before layout 4 cannot be told that bad shots were deleted (A-142).
@@ -581,15 +603,12 @@ def _ask(
             names = ", ".join(deleted)
             warnings.append(
                 f"bad shots were deleted with {names}: this network cannot allow for that and "
-                "takes the golfer for steadier than they are"
+                "takes the golfer for steadier than they are; their carries are likely too long"
             )
     else:
         if unsaid := [k for k in listed if k not in hit.dropped]:
-            warnings.append(f"were any bad shots deleted with {', '.join(unsaid)}? Say `dropped: "
-                            "true` or `dropped: false`")  # fmt: skip
-        if deleted and len(deleted) + len(unsaid) < len(listed):
-            warnings.append("bad shots were deleted with some clubs and not with others: "
-                            "in training it was all or none")  # fmt: skip
+            warnings.append(f"how many bad shots were deleted with {', '.join(unsaid)}? Say "
+                            "`dropped:` and the number, 0 for none, or true for some")  # fmt: skip
     if n_current < 5:
         warnings.append(f"only {n_current} shots with {current}: fewer than the network trained on")
     if len(shots) > 45:
@@ -608,10 +627,10 @@ def _ask(
     if others:
         warnings.append(f"shots with {', '.join(others)} were left out: one kind of club at a time")
     return _Asked(x[0], predicted[0], x_gap[0], gap[0], far[0].tolist(), same, hits, n_current,
-                  bool(top.any()), warnings, tuple(averages))  # fmt: skip
+                  bool(top.any()), warnings, tuple(averages), carries)  # fmt: skip
 
 
-LONG = "drives this long are poorly told apart: do not rely on the carry gaps"
+LONG = "drives this long are poorly told apart: do not rely on their carries or the gaps"
 
 
 def _option(
@@ -646,25 +665,32 @@ def advise(
     calibration: Calibration,
     catalogue: dict[str, ClubSpec],
     gaps: Calibration | None = None,
+    shown: Shown | None = None,
 ) -> Advice:
     """Compare candidates with `current`, a club of the session and the golfer's own. Shots with it,
     and with other clubs of the same slot, are the evidence; other slots are left out. Clubs that
     came as averages get made-up swings (averages.py) and need the calibration fitted for them.
-    With `gaps`, the calibration for carry, every option also says how much further it carries."""
+    With `gaps`, the calibration for carry, every option also says how much further it carries;
+    with `shown`, every club's average carry is given too."""
     if gaps is not None and gaps.averages != calibration.averages:
         raise ValueError("one calibration is for sessions with averages and the other is not")
-    a = _ask(session, current, candidates, model, calibration.averages, catalogue)
+    a = _ask(session, current, candidates, model, calibration.averages, catalogue, shown)
     options = [
         _option(name, a.far[i], a.hits[i], a.same[i], (calibration, a.x[i], a.predicted[i]),
                 None if gaps is None else (gaps, a.x_gap[i], a.gap[i]))
         for i, name in enumerate(candidates)
     ]  # fmt: skip
-    warnings = [LONG, *a.warnings] if a.long and gaps is not None else a.warnings
-    return Advice(current, a.shots, options, warnings, a.averaged)
+    carried = gaps is not None or shown is not None
+    warnings = [LONG, *a.warnings] if a.long and carried else a.warnings
+    return Advice(current, a.shots, options, warnings, a.averaged, a.carries)
 
 
 def compare(
-    session: Session, model: Trained, tests: ClubTests, catalogue: dict[str, ClubSpec]
+    session: Session,
+    model: Trained,
+    tests: ClubTests,
+    catalogue: dict[str, ClubSpec],
+    shown: Shown | None = None,
 ) -> Comparison:
     """Every two clubs of a test in which no club is the golfer's own, head to head. At least one
     must have been hit; of two clubs nobody hit, nothing is said."""
@@ -683,7 +709,7 @@ def compare(
     for k in hit:
         others = [o for o in fixed if o != k]
         records = {o: fixed[o] for o in others}
-        asked[k] = _ask(session, k, records, model, tests.averages, catalogue)
+        asked[k] = _ask(session, k, records, model, tests.averages, catalogue, shown)
         at[k] = {o: i for i, o in enumerate(others)}
     pairs, calibrated, repeated = [], {}, False
     ordered = [*hit, *(k for k in clubs if k not in hit)]
@@ -720,4 +746,6 @@ def compare(
             scale[i, j] = scale[j, i] = spread
         numbers = torch.stack(standings(gain[None], scale[None], tests.odds.df))[:, 0].T
         ranked = {k: Standing(*v) for k, v in zip(names, numbers.tolist(), strict=True)}
-    return Comparison(shots, pairs, warnings, asked[hit[0]].averaged, ranked)
+    # A club's carry is asked with itself as the current club; one nobody hit, with the first hit.
+    carries = {k: asked[k if k in asked else hit[0]].carries[k] for k in clubs} if shown else {}
+    return Comparison(shots, pairs, warnings, asked[hit[0]].averaged, ranked, carries)

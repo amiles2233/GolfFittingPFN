@@ -21,6 +21,7 @@ step tier_f_train-nocontext uv run python scripts/train_pfn.py $E/v5_tier_f_trai
 step fit_coverage uv run python scripts/fit_coverage.py $E/v5_tier_f_train.yaml --write
 step fit_advice uv run python scripts/fit_advice.py $E/v5_advice.yaml --write
 step fit_gaps uv run python scripts/fit_gaps.py $E/v5_carry_gap.yaml --write
+step fit_carry uv run python scripts/fit_carry.py $E/v5_carry_gap.yaml --write
 step fit_club_tests uv run python scripts/fit_club_tests.py $E/v5_club_tests.yaml --write
 step gate uv run python scripts/v2_gate.py --marks $E/v5_marks.yaml
 echo "$(date) GATEDONE" >> $L/v5_run.log
@@ -28,6 +29,7 @@ echo "$(date) GATEDONE" >> $L/v5_run.log
 step fit_patterns uv run python scripts/fit_patterns.py $E/v5_patterns.yaml --no-real --write
 step fit_advice_averages uv run python scripts/fit_advice.py $E/v5_advice_averages.yaml --write
 step fit_gaps_averages uv run python scripts/fit_gaps.py $E/v5_carry_gap_averages.yaml --write
+step fit_carry_averages uv run python scripts/fit_carry.py $E/v5_carry_gap_averages.yaml --write
 step fit_club_tests_averages uv run python scripts/fit_club_tests.py $E/v5_club_tests_averages.yaml --write
 step best_club uv run python scripts/check_best_club.py $E/v5_club_tests.yaml
 step best_club_averages uv run python scripts/check_best_club.py $E/v5_club_tests_averages.yaml

@@ -91,6 +91,8 @@ class Featurizer(nn.Module):
         for j in range(d["values"].shape[-1]):
             set_(c + j, d["values"][d["mask"][:, j], j])
         set_(self.n_context - self.tail, d["order"][d["order_known"]])
+        at = CONTEXT_FEATURES.index("dropped_count")
+        set_(at, d["dropped_count"][d["dropped_count_known"]], centre=False)
         self.mean.copy_(mean)
         self.sd.copy_(sd)
 
@@ -114,7 +116,7 @@ class Featurizer(nn.Module):
         if self.tail:
             known = context[..., flags + 1 : flags + 2]
             order = (context[..., flags : flags + 1] - self.mean[flags]) / self.sd[flags]
-            parts += [order * known, known, context[..., flags + 2 :]]
+            parts += [order * known, known, context[..., flags + 2 :] / self.sd[flags + 2 :]]
         return torch.cat(parts, -1) * context_mask[..., None], clubs(query)
 
 

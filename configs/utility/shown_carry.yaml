@@ -1,0 +1,2 @@
+# What counts as a bad shot in the second of the two carry averages the tool shows (src/golfpfn/carry.py, A-143).
+least_carry: {dist: fixed, value: 0.775, unit: "1", source_id: own-judgment, confidence: guess, note: "Share of the club's typical (median) carry below which a shot is taken out: the middle of the range fitters are given in configs/tasks/dropped.yaml, for which there is no source either"}

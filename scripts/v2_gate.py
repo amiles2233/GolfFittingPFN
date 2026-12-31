@@ -21,6 +21,8 @@ from pathlib import Path
 import torch
 from phase8_gate import advice_check, captured
 
+from golfpfn.carry import Shown, kept_shots, predicted
+from golfpfn.carry import features as features_carry
 from golfpfn.config import load_yaml
 from golfpfn.eval.report import evaluate, expected_sg, write_report
 from golfpfn.eval.scores import crps_bars
@@ -36,6 +38,7 @@ from golfpfn.recommend import (
     predicted_gap,
     shots_with,
 )
+from golfpfn.recommend import CARRY as SHOWN
 from golfpfn.runs import RUNS
 from golfpfn.sim.measurement import CHANNELS
 from golfpfn.tasks.encoding import decode_clubs, decode_context, unchanged
@@ -115,22 +118,53 @@ def carry_crps(model: Trained, b: TaskBatch) -> float:
     return float(carry_crps_each(model, b).nanmean())
 
 
+def inputs(b: TaskBatch) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    return b.context, b.context_mask, b.query
+
+
+def shown_carry(
+    model: Trained, cal: Shown, sets: dict[str, TaskBatch], marks: dict
+) -> list[tuple[str, str, str, bool | None]]:
+    """The two average carries the tool shows for each club, against the truth."""
+    rows: list[tuple[str, str, str, bool | None]] = []
+    (low, high), limit = marks["inside"], marks["average_miss"]
+    for name, b in sets.items():
+        average = predicted(model, model.logits(b), cal.least)
+        x = features_carry(*inputs(b), shots_with(*inputs(b)), average)
+        kept, noise = kept_shots(b.targets[..., CARRY].double(), cal.least)
+        truth = torch.stack([b.true_carry.double(), kept], -1)
+        inside, miss = cal.inside(x, average, truth, torch.stack([0 * noise, noise], -1))
+        for kind, use in (("drivers", x[..., 0, 1] > 0.5), ("irons", x[..., 0, 1] < 0.5)):
+            for k, what in enumerate(("all shots", "bad shots taken out")):
+                share, off = float(inside[use][:, k].double().mean()), float(miss[use][:, k].mean())
+                rows.append((f"{name}: average carry, {what}, {kind}: 80% range", f"{share:.3f}",
+                             f"{low:g} to {high:g}", low <= share <= high))  # fmt: skip
+                rows.append((f"{name}: average carry, {what}, {kind}: average miss, yd",
+                             f"{off / YARD:+.2f}", f"within {limit:g}",
+                             abs(off / YARD) <= limit))  # fmt: skip
+    return rows
+
+
 def deleted_shots(
     model: Trained,
     previous: Trained,
     old_name: str,
-    sets: tuple[TaskBatch, TaskBatch, TaskBatch],
+    sets: tuple[TaskBatch, ...],
     driver: torch.Tensor,
     predict: Callable[[Trained, TaskBatch], torch.Tensor],
     marks: dict[str, float],
 ) -> list[tuple[str, str, str, bool | None]]:
     """Rows on the sessions that lost bad shots. `sets` are the same golfers with nothing deleted,
-    with bad shots deleted and that said, and with them deleted and nobody saying so."""
-    whole, said, unsaid = sets
-    if not (torch.equal(whole.targets, said.targets) and torch.equal(said.targets, unsaid.targets)):
+    with bad shots deleted and that said, with nobody saying so, and with their number said; then
+    deleted with the new clubs only, their number said and nobody saying so."""
+    whole, said, unsaid, counted, uneven, uneven_unsaid = sets
+    if not all(torch.equal(whole.targets, b.targets) for b in sets):
         raise ValueError("the sets with and without deleted shots are not of the same golfers")
     lost = whole.context_mask.sum(1) > said.context_mask.sum(1)
-    said, unsaid, driver = said[lost], unsaid[lost], driver[lost]
+    new_lost = whole.context_mask.sum(1) > uneven.context_mask.sum(1)
+    fewer = shots_with(*inputs(uneven)) < shots_with(*inputs(whole))  # (n, c): the club lost shots
+    uneven, uneven_unsaid, fewer = uneven[new_lost], uneven_unsaid[new_lost], fewer[new_lost, 1:]
+    said, unsaid, counted, driver = said[lost], unsaid[lost], counted[lost], driver[lost]
     rows: list[tuple[str, str, str, bool | None]] = []
 
     def off(m: Trained, b: TaskBatch, use: torch.Tensor) -> float:
@@ -145,7 +179,8 @@ def deleted_shots(
                      f"within {limit:g}", abs(now) <= limit))  # fmt: skip
 
     crps = {k: carry_crps_each(m, b).nanmean(1) for k, m, b in (
-        ("said", model, said), ("unsaid", model, unsaid), ("old", previous, unsaid))}  # fmt: skip
+        ("said", model, said), ("unsaid", model, unsaid), ("counted", model, counted),
+        ("old", previous, unsaid))}  # fmt: skip
     old = float(crps["old"].nanmean())  # what is said makes no difference to an older network
     for k, sign, limit in (("said", 1, marks["carry_crps_better_by"]),
                            ("unsaid", -1, marks["unsaid_crps_worse_by"])):  # fmt: skip
@@ -154,11 +189,29 @@ def deleted_shots(
         rows.append((f"deleted, {label}: carry CRPS below {old_name}'s ({old:.2f} yd) by",
                      f"{better:+.1%}", f"at least {sign * limit:.0%}",
                      better >= sign * limit))  # fmt: skip
-    gain = crps["unsaid"] - crps["said"]
-    d, low, high = interval(gain[~gain.isnan()])
-    limit = marks["told_helps_by"]
-    rows.append(("deleted: carry CRPS lower for being told, yd", f"{d:+.3f} ({low:+.3f} to "
-                 f"{high:+.3f})", f"interval above {limit:g}", low > limit))  # fmt: skip
+    steps = (
+        ("being told", "unsaid", "said", "told_helps_by"),
+        ("the number", "said", "counted", "count_helps_by"),
+    )
+    for what, less, more, mark in steps:
+        gain = crps[less] - crps[more]
+        d, low, high = interval(gain[~gain.isnan()])
+        limit = marks[mark]
+        rows.append((f"deleted: carry CRPS lower for {what}, yd", f"{d:+.3f} ({low:+.3f} to "
+                     f"{high:+.3f})", f"interval above {limit:g}", low > limit))  # fmt: skip
+
+    def gap_off(m: Trained, b: TaskBatch) -> float:
+        gap = predicted_gap(m, m.logits(b))[0] * YD
+        true = (b.true_carry[:, 1:] - b.true_carry[:, :1]).double() / YARD
+        return float((gap - true)[fewer].mean())
+
+    now, then, silent = (gap_off(*x) for x in (
+        (model, uneven), (previous, uneven), (model, uneven_unsaid)))  # fmt: skip
+    limit = marks["uneven_gap_off"]
+    rows.append((f"new clubs only, counted: carry gap, predicted minus true, yd, "
+                 f"{int(fewer.sum())} clubs that lost shots ({old_name}'s {then:+.1f}; not said "
+                 f"{silent:+.1f})", f"{now:+.2f}", f"within {limit:g}",
+                 abs(now) <= limit))  # fmt: skip
 
     true, at = said.true_sg.double(), torch.arange(said.n)
     new, then = (true.max(1).values - true[at, predict(m, said).argmax(1)]
@@ -288,7 +341,8 @@ def main() -> None:
                          f"{new / old - 1:+.1%}", f"at most {limit:+.0%}",
                          new / old - 1 <= limit))  # fmt: skip
 
-    names = ("none deleted, said", "deleted, said", "deleted, not said")
+    names = ("none deleted, said", "deleted, said", "deleted, not said", "deleted, counted",
+             "new clubs only, counted", "new clubs only, not said")  # fmt: skip
     if "deleted_shots" in marks and all(k in data for k in names):
         exp = experiment(names[0])
         rows += deleted_shots(
@@ -307,6 +361,14 @@ def main() -> None:
         naive = float((g["shown"] - g["true"])[both].mean())
         rows.append(("cold start: the session's own averages minus the true gap, yd",
                      f"{naive:+.2f}", "reported", None))  # fmt: skip
+
+    if "shown_carry" in marks:
+        try:
+            shown = Shown.load(checkpoint, of(checkpoint, SHOWN))
+            sets = {k: data[k] for k in ("new prior", "training mix") if k in data}
+            rows += shown_carry(model, shown, sets, marks["shown_carry"])
+        except (RuntimeError, FileNotFoundError) as e:
+            rows.append(("average carry calibration", str(e)[:80], "", None))
 
     for name, path in (("advice", ARTIFACT), ("carry gaps", GAPS)):
         try:

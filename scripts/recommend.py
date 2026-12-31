@@ -17,7 +17,7 @@ Or the name of an exported session and the clubs to compare:
     notes: data/golftec/sessions.yaml
     session: Export_ShotsHistory_x      # file name without .csv
     current: 8 IRON                     # the export's label
-    dropped: false                      # were bad shots deleted from the export?
+    dropped: {8 IRON: 2}                # bad shots deleted, by club; or true or false for all
     candidates:
       longer: {slot: 8i, like: 8 IRON, changes: {length: 0.0127}}   # current club, adjusted (SI)
       another head: {slot: 8i, loft: 0.593, length: 0.95}   # specs left out are unknown
@@ -31,6 +31,7 @@ uv run python scripts/recommend.py data/golftec/request.yaml
 import argparse
 from pathlib import Path
 
+from golfpfn.carry import Shown
 from golfpfn.config import CONFIG_DIR, load_yaml
 from golfpfn.ingest.schema import ClubRecord, Session
 from golfpfn.ingest.shots_history import HistoryMapping, read_sessions
@@ -39,6 +40,8 @@ from golfpfn.models.pfn.train import Trained
 from golfpfn.recommend import (
     ARTIFACT,
     AVERAGES,
+    CARRY,
+    CARRY_AVERAGES,
     CLUB_TESTS,
     CLUB_TESTS_AVERAGES,
     DEFAULT_MODEL,
@@ -106,6 +109,14 @@ def text(a: Advice | Comparison) -> str:
                 f"{k} {o.worse:.0%}, about the same {o.same:.0%}, {o.name} {o.better:.0%}",
                 f"    {o.name} carries {yd[0]} yd against {k}, 80% range {yd[1]} to {yd[2]}",
             ]
+    if a.carries:
+        lines += ["", "Average carry, yd (80% range): all shots | with bad shots taken out, as a "
+                  "fitter's screen may show it"]  # fmt: skip
+        for k, both in a.carries.items():
+            every, kept = (f"{v[0] / YARD:.0f} ({v[1] / YARD:.0f} to {v[2] / YARD:.0f})"
+                           for v in both)  # fmt: skip
+            lines.append(f"  {k}: {every} | {kept}")
+        lines.append("The odds count all shots.")
     margin = Scale.load().margin
     lines += ["", LEGEND if isinstance(a, Advice) else HEAD_TO_HEAD]
     lines += [f"About the same: within {margin:g} strokes a shot, {100 * margin:g} in 100 shots."]
@@ -124,7 +135,11 @@ def exported(request: dict) -> tuple[Session, str, dict[str, ClubRecord]]:
     candidates = {k: ClubRecord.model_validate(v) for k, v in request["candidates"].items()}
     session = sessions[request["session"]]
     if (dropped := request.get("dropped")) is not None:
-        session = session.model_copy(update={"dropped": dict.fromkeys(session.clubs, dropped)})
+        session = Session.model_validate(
+            dict(session)
+            | {"dropped": dropped if isinstance(dropped, dict)
+               else dict.fromkeys(session.clubs, bool(dropped))}
+        )  # fmt: skip
     return session, request["current"], candidates
 
 
@@ -144,14 +159,17 @@ def main() -> None:
     slot = session.clubs[current or next(iter(session.clubs))].slot
     averaged = any(session.clubs[k].slot == slot for k in session.averages)
     model = Trained.load(checkpoint)
+    path = of(checkpoint, CARRY_AVERAGES if averaged else CARRY)
+    shown = Shown.load(checkpoint, path) if path.exists() else None  # older networks have none
     if current is None:
         path = of(checkpoint, CLUB_TESTS_AVERAGES if averaged else CLUB_TESTS)
         tests = ClubTests.load(checkpoint, path)
-        advice = compare(session, model, tests, load_catalogue())
+        advice = compare(session, model, tests, load_catalogue(), shown)
     else:
         path = of(checkpoint, AVERAGES if averaged else ARTIFACT)
         calibration = Calibration.load(checkpoint, path)
-        advice = advise(session, current, candidates, model, calibration, load_catalogue())
+        advice = advise(session, current, candidates, model, calibration, load_catalogue(),
+                        shown=shown)  # fmt: skip
     print(text(advice))
 
 
