@@ -49,3 +49,6 @@ changes:
 follow_ups:
   new loss and twice the sessions: several_combined
   new loss, other seeds: several_gain_loss_repeat
+  # Added at about 21:30, after twice the steps was scored (regret 0.0105, the same as the new loss) and before any
+  # follow-up was. Judged by the same rule as the combination above.
+  new loss and twice the steps: several_loss_longer
