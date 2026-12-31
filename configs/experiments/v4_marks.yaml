@@ -1,0 +1,74 @@
+# Pass marks for the v4 network: simulator v3 as it stands, trained with the recipe of docs/several_clubs.md (a loss
+# on the differences between clubs, twice the steps) and irons credited for distance (A-141). Written and committed
+# 2026-12-31, before it was trained. Settings and marks, not priors. Judged by scripts/v2_gate.py --marks (network), and by
+# hand, once, on the real data. A mark is never loosened to get a pass; a failure is reported as one.
+#
+# What had been seen: every result in docs/several_clubs.md and docs/simulator_v3_results.md. On the 6,144 several-club golfers of
+# v3_club_tests_check, regret is 0.0235 strokes a shot for v2 and 0.0233 for v3 (60% of the best gain each); on v2's own
+# (v2_club_tests_check) 0.0218 and 0.0226. Nothing from a network trained with the new recipe on the full simulator.
+model: v4_tier_f_train/best.pt
+baseline: v4_tier_f_train-nocontext/best.pt
+previous: v2_tier_f_train/best.pt         # the network in use, which this one would replace
+previous_name: v2
+also_compare: v3_tier_f_train/best.pt     # reported beside the others, not marked
+# Neither learned the credit. Where the sessions have it, it is added to their picks, from their own predicted totals.
+# Where they do not (v2's simulator), it is taken off the new network's picks the same way.
+trained_with_iron_credit: [v4_tier_f_train]
+advice_config: configs/experiments/v4_advice.yaml
+sets:
+  new prior: v4_tier_f-seed20310121                  # heads of any year, warm-up, shot order
+  unseen readings: v4_tier_f_heldout-seed20310124    # sets of readings never trained on
+  as Phase 8: v4_tier_f_phase8-seed20310123          # one generation of heads, no drift, no order
+  old against new: v4_generations-seed20310125       # every other head 10 or more years from club A's
+  cold start: v4_cold_start-seed20310126             # no warm-up, club A hit first, order known
+  fresh golfers: v4_advice_fresh-seed20310132        # for the advice calibration
+  several clubs: v4_club_tests_check-seed20310104    # 6,144 golfers, every candidate hit
+  several clubs, v2's simulator: v2_club_tests_check-seed20290104
+seed: 20310141
+resamples: 2000
+
+network:
+  # What the recipe is for. Regret of v2's picks minus the new network's, strokes a shot, golfers paired: at least
+  # `better_by` with the 95% interval above 0 at home; above 0 on v2's own simulator, so the gain is not
+  # just this simulator's assumptions.
+  several_clubs: {better_by: 0.001, elsewhere_better_by: 0.0}
+  # Not paid for elsewhere: share of the best gain, new minus v2, over all kinds of session: lower end above this.
+  choice_against_previous_new_prior: 0.0
+  # And carry CRPS over changed candidates of `new prior`, no more than this share worse than v2's.
+  carry_crps_worse_by: 0.01
+
+  # From here on, v3's marks unchanged, but against v2 instead of the Phase 8 network.
+  # Share of true shots inside the 80% interval, for carry, lateral and strokes gained, over changed
+  # candidates of each set, and over every device in it (all candidates).
+  coverage:
+    new prior: [0.78, 0.82]
+    unseen readings: [0.76, 0.84]
+    as Phase 8: [0.78, 0.82]        # v3 missed this at 0.821: it allows for drift these sessions lack
+    old against new: [0.76, 0.84]
+    cold start: [0.76, 0.84]
+  coverage_by_device: {new prior: [0.75, 0.85], unseen readings: [0.73, 0.87]}
+  # Share of the best possible gain on `as Phase 8`, new minus previous: lower end of the 95% interval.
+  choice_against_previous: -0.03
+  # Regret of the network minus that of the no-context baseline on each set: upper end of the 95%
+  # interval, strokes per shot.
+  regret_against_baseline: 0.0
+  # Among changes the calibrated advice gives at least a 65% chance: how far the share that helped may
+  # be from the chance stated, over all, the same head adjusted, and another head.
+  advice_calibration: 0.05
+  # Cold start: mean of predicted minus true carry gap over candidates that were hit, yd.
+  cold_start_gap_bias: [-1.5, 1.5]
+  # Old against new: the true carry gap inside the calibrated 80% range, share of candidates.
+  generations_gap_coverage: [0.74, 0.86]
+
+# --- real data, scored once, after everything above; test data, never fitted to ---
+real:
+  # Same-club checks on real shots (CaddieSet from 5 swings; the owner's sessions): carry CRPS may
+  # be worse than v2's (11.9 and 13.44 yd) by at most this, yd.
+  same_club_crps_worse_by: 0.3
+  # CaddieSet drivers from 15 swings: predicted minus real mean carry, yd, either way. v2 -2.5, v3 -7.9, because simulator
+  # v3 expects too many disastrous drives. The simulator is the same, so THIS MARK IS LIKELY TO FAIL, and a failure keeps
+  # v4 from being installed. Twice the steps or the new loss are not expected to mend it.
+  caddieset_driver_mean_off: 5.0
+  # The ten old-against-new videos and the five of similar age, by the rules in docs/simulator_v2_results.md: reported,
+  # not judged. Three networks have been scored on them already. Any sealed set in docs/video_screening.md keeps its own rules.
+  videos: reported

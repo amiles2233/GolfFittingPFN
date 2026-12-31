@@ -14,13 +14,16 @@ network, runs/v2_gate-<its run>/).
 """
 
 import argparse
+from collections.abc import Callable
 from pathlib import Path
 
 import torch
 from phase8_gate import advice_check, captured
 
 from golfpfn.config import load_yaml
-from golfpfn.eval.report import evaluate, write_report
+from golfpfn.eval.report import evaluate, expected_sg, write_report
+from golfpfn.eval.scores import crps_bars
+from golfpfn.eval.several import interval
 from golfpfn.models.pfn.train import Trained
 from golfpfn.recommend import (
     ARTIFACT,
@@ -37,12 +40,14 @@ from golfpfn.sim.measurement import CHANNELS
 from golfpfn.tasks.encoding import decode_clubs, decode_context, unchanged
 from golfpfn.tasks.generator import Experiment
 from golfpfn.tasks.run import load_run
-from golfpfn.tasks.schema import TaskBatch
+from golfpfn.tasks.schema import TARGETS, TaskBatch
 from golfpfn.units import YARD
+from golfpfn.utility.holes import Holes
 
 MARKS = Path("configs/experiments/v2_marks.yaml")  # v3_marks.yaml for its corrected successor
 MARKED = ("carry", "lateral", "sg")
 YD = GAP_UNIT / YARD
+CARRY, TOTAL = TARGETS.index("carry"), TARGETS.index("total")
 
 
 def gaps(model: Trained, b: TaskBatch) -> dict[str, torch.Tensor]:
@@ -69,6 +74,41 @@ def gaps(model: Trained, b: TaskBatch) -> dict[str, torch.Tensor]:
     }
 
 
+class Picks:
+    """Each network's predicted strokes gained on a set, on the set's own terms. A network trained
+    without the irons' distance credit (A-141) has it added where the set pays it, and one trained
+    with it has it taken off where the set does not, from its own predicted average totals."""
+
+    def __init__(self, trained_with_credit: list[str]) -> None:
+        self.trained = trained_with_credit
+        self.rate = Holes.load(iron_credit=True).iron_distance_credit
+
+    def on(self, experiment: Experiment) -> Callable[[Trained, TaskBatch], torch.Tensor]:
+        paid = bool(experiment.iron_credit)
+
+        def predict(m: Trained, b: TaskBatch) -> torch.Tensor:
+            logits = m.logits(b)
+            sg = expected_sg(m, logits)
+            knows = m.path is not None and m.path.parent.name in self.trained
+            if paid == knows:
+                return sg
+            bars = m.bars[TOTAL].to("cpu", torch.float64)
+            total = bars.mean(logits[:, :, TOTAL].double().cpu())
+            iron = torch.tensor([s != "driver" for s in experiment.slots])[b.slot][:, None]
+            return sg + (1 if paid else -1) * self.rate * total * iron
+
+        return predict
+
+
+def carry_crps(model: Trained, b: TaskBatch) -> float:
+    """Yards, over changed candidates."""
+    logits = model.logits(b)[:, 1:, CARRY].double().cpu()
+    bars = model.bars[CARRY].to("cpu", torch.float64)
+    y = b.targets[:, 1:, :, CARRY].double()
+    each = crps_bars(bars, logits.flatten(0, 1), y.flatten(0, 1)).mean(-1)
+    return float(each[~unchanged(b.query)[:, 1:].flatten()].mean()) / YARD
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--model", help="rehearse with another network, under runs/")
@@ -90,12 +130,22 @@ def main() -> None:
         low, high = limits
         rows.append((name, f"{value:.3f}", f"{low:g} to {high:g}", low <= value <= high))
 
+    def experiment(name: str) -> Experiment:
+        stem = st["sets"][name].rsplit("-seed", 1)[0]
+        return Experiment.load(Path("configs/experiments") / f"{stem}.yaml")
+
+    old_name = st.get("previous_name", "Phase 8")
+    # A rehearsal network stands in for the real one, and is trained as it is.
+    with_credit = st.get("trained_with_iron_credit", [])
+    if args.model and with_credit:
+        with_credit = [*with_credit, checkpoint.parent.name]
+    picks = Picks(with_credit)
+
     data = {k: load_run(RUNS / v) for k, v in st["sets"].items() if (RUNS / v / "tasks").exists()}
     for name, b in data.items():
         if name not in marks["coverage"]:
             continue
-        experiment = Path("configs/experiments") / f"{st['sets'][name].rsplit('-seed', 1)[0]}.yaml"
-        metrics = evaluate(model, baseline, b, list(Experiment.load(experiment).slots))
+        metrics = evaluate(model, baseline, b, list(experiment(name).slots))
         write_report(metrics, out / name.replace(" ", "_"), f"Simulator {version}, {name}", [
             f"PFN: `{checkpoint}`. Tasks: `{st['sets'][name]}`."])  # fmt: skip
         cover = metrics["calibration"]["coverage"]
@@ -119,18 +169,24 @@ def main() -> None:
     if "as Phase 8" in data:
         previous = Trained.load(RUNS / st["previous"], device)
         (new, old), (low, high) = captured(
-            model, previous, data["as Phase 8"], st["resamples"], st["seed"]
-        )
+            model, previous, data["as Phase 8"], st["resamples"], st["seed"],
+            picks.on(experiment("as Phase 8")),
+        )  # fmt: skip
         limit = marks["choice_against_previous"]
-        rows.append((f"as Phase 8: share of best gain, {new:.0%} against {old:.0%} for Phase 8's",
+        rows.append((f"as Phase 8: share of best gain, {new:.0%} against {old:.0%} for "
+                     f"{old_name}'s",
                      f"{low:+.3f} to {high:+.3f}", f"lower end above {limit:g}",
                      low > limit))  # fmt: skip
-        if "new prior" in data:  # reported: what the Phase 8 network makes of the new sessions
+        if "new prior" in data:  # what the previous network makes of the new sessions
             (new, old), (low, high) = captured(
-                model, previous, data["new prior"], st["resamples"], st["seed"]
-            )
+                model, previous, data["new prior"], st["resamples"], st["seed"],
+                picks.on(experiment("new prior")),
+            )  # fmt: skip
+            limit = marks.get("choice_against_previous_new_prior")
             rows.append((f"new prior: share of best gain, {new:.0%} against {old:.0%} for "
-                         "Phase 8's", f"{low:+.3f} to {high:+.3f}", "reported", None))  # fmt: skip
+                         f"{old_name}'s", f"{low:+.3f} to {high:+.3f}",
+                         "reported" if limit is None else f"lower end above {limit:g}",
+                         None if limit is None else low > limit))  # fmt: skip
 
     if "also_compare" in st:  # reported beside the others, never judged
         other = Trained.load(RUNS / st["also_compare"], device)
@@ -139,10 +195,36 @@ def main() -> None:
             if name not in data:
                 continue
             (new, old), (low, high) = captured(
-                model, other, data[name], st["resamples"], st["seed"]
+                model, other, data[name], st["resamples"], st["seed"], picks.on(experiment(name))
             )
             rows.append((f"{name}: share of best gain, {new:.0%} against {old:.0%} for `{label}`",
                          f"{low:+.3f} to {high:+.3f}", "reported", None))  # fmt: skip
+
+    if "several_clubs" in marks:
+        previous = Trained.load(RUNS / st["previous"], device)
+        for name, mark in (("several clubs", "better_by"),
+                           ("several clubs, v2's simulator", "elsewhere_better_by")):  # fmt: skip
+            if name not in data:
+                continue
+            b, predict = data[name], picks.on(experiment(name))
+            true, at = b.true_sg.double(), torch.arange(b.n)
+            new, old = (true.max(1).values - true[at, predict(m, b).argmax(1)]
+                        for m in (model, previous))  # fmt: skip
+            least = marks["several_clubs"][mark]
+            driver = b.slot == list(experiment(name).slots).index("driver")
+            for kind, use in (("", driver | ~driver), (", drivers", driver), (", irons", ~driver)):
+                d, low, high = interval((old - new)[use])
+                rows.append((f"{name}{kind}: regret {float(new[use].mean()):.4f} against "
+                             f"{float(old[use].mean()):.4f} for {old_name}'s; lower by",
+                             f"{d:+.4f} ({low:+.4f} to {high:+.4f})",
+                             "reported" if kind else f"at least {least:g}, interval above 0",
+                             None if kind else d >= least and low > 0))  # fmt: skip
+        if "new prior" in data:
+            new, old = (carry_crps(m, data["new prior"]) for m in (model, previous))
+            limit = marks["carry_crps_worse_by"]
+            rows.append((f"new prior: carry CRPS, {new:.2f} yd against {old:.2f} for {old_name}'s",
+                         f"{new / old - 1:+.1%}", f"at most {limit:+.0%}",
+                         new / old - 1 <= limit))  # fmt: skip
 
     if "cold start" in data:
         g = gaps(model, data["cold start"])

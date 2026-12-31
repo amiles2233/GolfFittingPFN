@@ -1,12 +1,23 @@
 """The PFN's heads and the symmetries its architecture promises."""
 
+import re
 from pathlib import Path
 
 import pytest
 import torch
 
 from golfpfn.models.pfn.bars import Bars
-from golfpfn.models.pfn.train import FIELDS, SG, GainLoss, Trained, loss_fn, train
+from golfpfn.models.pfn.train import (
+    FIELDS,
+    SG,
+    GainLoss,
+    TaskStream,
+    Trained,
+    loss_fn,
+    share_of_best,
+    tasks,
+    train,
+)
 from golfpfn.models.pfn.transformer import PFN, Featurizer, PFNConfig
 from golfpfn.tasks.encoding import decode_context
 
@@ -260,3 +271,23 @@ def test_gain_loss_counts_only_differences_between_clubs(bars):
     assert gain(logits, true + level).item() == pytest.approx(0.0, abs=1e-12)
     same = logits[:, :1].expand_as(logits)  # says every club is alike
     assert gain(same, true).item() == pytest.approx(1.0)
+
+
+def test_a_shard_cut_into_batches_is_the_same_tasks(tmp_path):
+    raw = (FIXTURES / "experiment_f.yaml").read_text()
+    path = tmp_path / "shards.yaml"
+    path.write_text(re.sub(r"tasks_per_shard: \d+", "tasks_per_shard: 12", raw))
+    stream = iter(TaskStream(path, 7, batch_tasks=4))
+    cut = [next(stream) for _ in range(6)]
+    whole = tasks(path, 7, 24)
+    for f in FIELDS:
+        assert torch.equal(torch.cat([b[f] for b in cut]), getattr(whole, f))
+    with pytest.raises(ValueError, match="divide"):
+        TaskStream(path, 7, batch_tasks=5)
+
+
+def test_share_of_best_gain():
+    true = torch.tensor([[1.0, 3.0, 2.0], [0.0, -1.0, -2.0], [0.0, 0.0, 2.0]])
+    assert share_of_best(true, true) == pytest.approx(1.0)
+    assert share_of_best(torch.tensor([[1.0, 0, 0]] * 3), true) == pytest.approx(0.0)  # club A
+    assert share_of_best(torch.tensor([[0.0, 1, 0]] * 3), true) == pytest.approx(0.25)
