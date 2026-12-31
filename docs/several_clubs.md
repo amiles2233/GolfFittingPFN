@@ -92,6 +92,13 @@ alternative if that is too long, but its speed on the full simulator is unmeasur
 chosen, log the regret of the picks on several-club sessions during training.
 
 **Limits.** Simplified golfers (Tier S) only: the gap cannot be measured on the full simulator, which has no exact answer, though regret can. One training
-run of each recipe so far. The same 384 and 16,384 golfers scored every network.
+run of each recipe, but for the new loss (below). The same 384 and 16,384 golfers scored every network.
 
-**Still running:** the new loss with other seeds (how much runs differ), and the new loss with twice the steps.
+**The repeat** (the new loss with other sessions and starting weights, finished 2026-12-31):
+
+- The picks hold up: gap 0.0030 (0.0022 to 0.0038) and regret 0.0106, against 0.0029 and 0.0105. The two runs differ by 0.0001 in regret, so the
+  improvement of 0.004 is not luck of the seed.
+- **Carry does not:** its CRPS is 1.4% worse than the original's, over the 1% allowed, where the first run was 0.7% worse. The repeat would have
+  failed the marks. The new loss at 100,000 steps should be counted as costing about 1% on carry, at the limit. This favors twice the steps.
+
+**Still running:** the new loss with twice the steps.
