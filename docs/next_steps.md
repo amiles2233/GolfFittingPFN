@@ -31,8 +31,11 @@ training run with items 3 and 4.
 v3 expects 7%, v2 3.5%). A count of 13,700 measured tee shots says otherwise: on real courses such drives are as common as in the simulator at 21 to 28 handicaps and more
 common below that (`docs/bad_shots.md`). Fitters usually delete them, so recorded sessions can look steadier than the golfer is, and the network is never told.
 
-**First.** Training sessions with the bad shots removed by a fitter's kind of rule, a flag that says so, and the question in the tool. Marks written before training. Not yet known:
-how much golfers of one handicap differ. CaddieSet and the owner's sessions stay a check, never a target.
+**Prepared, not trained** (2026-12-31, `docs/v5_training.md`): the sessions, a flag that says whether shots were deleted, the question in the tool, and marks. In simulation, deleting
+them makes today's networks expect a golfer's own club to carry 5 to 7 yd too far, and costs their picks 0.002 to 0.0035 strokes a shot. Not yet known: how much golfers of one
+handicap differ, and what rule fitters really use. CaddieSet and the owner's sessions stay a check, never a target.
+
+**Next.** The owner's call: train v5 as it is, or first add item 2 (true walk-ins) or item 4, which would each need their own work and marks.
 
 ## 4. Topped shots that roll rightly
 

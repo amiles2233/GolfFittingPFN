@@ -51,11 +51,28 @@ It matters for the tool more than for the simulator:
 - **The CaddieSet driver check may punish a network for being right.** If shots were removed, a network that expects more bad drives than were recorded *should* predict a
   shorter average. v3's 7.9 yd miss may be partly this. The marks stay as they were judged.
 
+## What deleting them does to the networks
+
+8,192 simulated golfers (simulator v3), each session as it was and again with its bad shots deleted by the made-up rule of A-142, nobody saying so. 4,399 lost at least
+one shot. In those:
+
+| | v2: nothing deleted | v2: deleted | v4: nothing deleted | v4: deleted |
+|---|---|---|---|---|
+| Own driver's average carry, expected minus true | +1.0 yd | +6.8 yd | +0.2 yd | +6.2 yd |
+| Own iron's | 0.0 yd | +5.0 yd | -0.5 yd | +4.5 yd |
+| Carry error (CRPS) | 12.63 yd | 13.04 yd | 12.64 yd | 13.03 yd |
+| Regret of the club picks, strokes a shot | 0.0419 | 0.0440 | 0.0364 | 0.0400 |
+
+So distances suffer most. The picks get worse by 0.0021 (0.0005 to 0.0038) with v2 and 0.0035 (0.0019 to 0.0052) with v4, more than a typical improvement between networks.
+The true averages include the bad shots; a golfer who wants "carry when I hit it well" is asking something else. How much is lost depends on the rule, which is a guess.
+
 ## What to do
 
 1. Do not make disasters rarer in the simulator. Consider more of them for good players, but only after allowing for trees.
 2. Train on some sessions with the bad shots removed, by rules like a fitter's (shortest shots, tops, far offline), and tell the network when that was done.
-3. Have the tool ask: "Were any bad shots deleted?"
+   **Prepared 2026-12-31, not trained:** `docs/v5_training.md`.
+3. Have the tool ask: "Were any bad shots deleted?" **Done** for typed sessions and exports (`dropped: true` or `false`). v2 cannot use the answer, so with it the tool
+   only warns when shots were deleted.
 4. Still wanted: a count by golfer. Sites that refused automated reading and may help if saved by hand: MyGolfSpy (Shot Scope's average with and without mishits, by
    handicap), USGA's *Golfer Performance Measurement, 2023 update* (627 golfers on TrackMan), Golf Digest's *How we processed shots*.
 

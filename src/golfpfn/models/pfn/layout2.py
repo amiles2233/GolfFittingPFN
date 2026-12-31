@@ -1,16 +1,18 @@
 """The input layout of Phase 8, so its networks still run on today's tasks.
 
-It had no release year for a club and no place in the session for a shot. Both are dropped, which
-is what such a network would have been given: nothing.
+It had no release year for a club, no place in the session for a shot, and could not be told that
+bad shots were deleted. All are left out, which is what such a network would have been given:
+nothing. Layout 3, the simulator v2 to v4 networks', lacks only the last (transformer.py).
 """
 
 import torch
 
-from golfpfn.tasks.encoding import CONTEXT_FEATURES, ORDER, QUERY_FEATURES
+from golfpfn.tasks.encoding import CONTEXT_FEATURES, DROPPED, ORDER, QUERY_FEATURES
 
 
 def _kept(names: tuple[str, ...]) -> list[int]:
-    return [i for i, f in enumerate(names) if not f.endswith("_year") and f not in ORDER]
+    later = (*ORDER, *DROPPED)
+    return [i for i, f in enumerate(names) if not f.endswith("_year") and f not in later]
 
 
 CONTEXT_KEPT, QUERY_KEPT = _kept(CONTEXT_FEATURES), _kept(QUERY_FEATURES)

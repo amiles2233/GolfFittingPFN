@@ -224,7 +224,8 @@ def test_phase_8_networks_still_run(task_generator, tmp_path):
     b = task_generator.shard(0)
     context, query = layout2.convert(b.context, b.query)
     assert context.shape[-1] == 101 and query.shape[-1] == 41  # as the Phase 8 checkpoints hold
-    kept = [f for f in CONTEXT_FEATURES if not f.endswith("_year") and "order" not in f]
+    later = ("order", "order_known", "dropped", "dropped_known")
+    kept = [f for f in CONTEXT_FEATURES if not f.endswith("_year") and f not in later]
     assert len(kept) == 101 and kept[:10] == [f"spec_{f}" for f in layout2_spec()]
     assert torch.equal(context[..., 0], b.context[..., 0])
     assert torch.equal(context[..., -1], b.context[..., CONTEXT_FEATURES.index(kept[-1])])
@@ -239,12 +240,32 @@ def test_phase_8_networks_still_run(task_generator, tmp_path):
     # What such a network was never told cannot change its answer.
     changed = b[:4]
     context = changed.context.clone()
-    context[..., -2:] = 0.0
+    context[..., -4:] = 0.0
     assert torch.equal(
         trained.logits({"context": context, "context_mask": changed.context_mask,
                         "query": changed.query}),
         trained.logits(changed),
     )  # fmt: skip
+
+
+def test_networks_that_cannot_be_told_of_deleted_shots_still_run(task_generator, tmp_path):
+    """Layout 3, the simulator v2 to v4 networks': today's inputs without the last two columns."""
+    from golfpfn.tasks.encoding import CONTEXT_FEATURES
+
+    b = task_generator.shard(0)[:4]
+    bars = [Bars.from_samples(b.targets[..., t], 16) for t in range(5)]
+    said = b.context.clone()
+    said[..., -2:] = b.context_mask[..., None].to(said)
+    told = {"context": said, "context_mask": b.context_mask, "query": b.query}
+    for layout, listens in ((3, False), (4, True)):
+        with torch.random.fork_rng():
+            torch.manual_seed(0)
+            net = PFN(PFNConfig(d_model=32, layers=1, heads=4, ff=64, bins=16, layout=layout))
+        assert net.featurizer.n_context == len(CONTEXT_FEATURES) - (0 if listens else 2)
+        Trained(net.eval(), bars).save(tmp_path / "net.pt", {})
+        trained = Trained.load(tmp_path / "net.pt")
+        assert trained.model.cfg.layout == layout
+        assert torch.equal(trained.logits(told), trained.logits(b)) != listens
 
 
 def layout2_spec() -> tuple[str, ...]:

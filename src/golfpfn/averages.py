@@ -165,6 +165,9 @@ def rebuild(
     driver = torch.tensor([session.clubs[k].slot == "driver" for k in labels])
     typical, factor = patterns.of(driver)
     sd = torch.where(stated.isnan(), typical, stated)
+    dropped = session.dropped | {
+        k: a.dropped for k, a in session.averages.items() if a.dropped is not None
+    }
     out = []
     for _ in range(settings.sets):
         values, on = made_up(mean, sd, torch.tensor(count), factor, max(count), g)
@@ -173,7 +176,9 @@ def rebuild(
                             for at, c in enumerate(CHANNELS) if known[i, at]})
             for i, k in enumerate(labels) for j in range(max(count)) if on[i, j]
         ]  # fmt: skip
-        out.append(session.model_copy(update={"shots": [*session.shots, *shots], "averages": {}}))
+        out.append(session.model_copy(
+            update={"shots": [*session.shots, *shots], "averages": {}, "dropped": dropped}
+        ))  # fmt: skip
     return out
 
 
@@ -211,6 +216,12 @@ def averaged(
     key = torch.where(present[..., carry].any(1)[:, None], values[..., carry], values[..., speed])
     typical, factor = patterns.of(d["spec"][:, 0, SPEC_FIELDS.index("is_driver")] > 0.5)
 
+    said = torch.where(d["dropped_known"], d["dropped"].long(), -1)
+    if (said >= 0).any():  # where someone answered whether shots were deleted, the answer is true
+        hit = batch.context_mask & ~(mixed[:, None] & (d["club"] == 0))
+        count_of = torch.stack([(hit & (d["club"] == c)).sum(1) for c in range(MAX_CLUBS)], 1)
+        more = dropped & ((count_of * share).floor() > 0).any(1)
+        said = torch.where(more[:, None] & (said == 0), 1, said)
     whole = batch.context_mask & mixed[:, None] & (d["club"] == 0)
     kept, blocks = whole.clone(), []
     for c in range(MAX_CLUBS):
@@ -227,18 +238,21 @@ def averaged(
         first = on[hit].long().argmax(1)
         row = batch.context[hit].double()[torch.arange(len(first)), first, : len(CLUB_FEATURES)]
         state = torch.where(on[hit][..., None], d["state"][hit], 0).amax(1)
+        told = said[hit][torch.arange(len(first)), first]
         blocks.append((hit, mean, torch.where(stated.isnan(), typical[hit], stated),
-                       shots.clamp(max=settings.most_shots), factor[hit], row, state))  # fmt: skip
+                       shots.clamp(max=settings.most_shots), factor[hit], row, state,
+                       told))  # fmt: skip
 
     versions = []
     for _ in range(settings.sets):
         rows, masks = [torch.where(kept[..., None], batch.context.double(), 0.0)], [kept]
-        for hit, mean, sd, shots, chol, row, state in blocks:
+        for hit, mean, sd, shots, chol, row, state, told in blocks:
             longest = int(shots.max())
             made, on = made_up(mean, sd, shots, chol, longest, g)
             made = encode_context(
-                row[:, None].expand(-1, longest, -1), made, state[:, None].expand(-1, longest, -1)
-            )
+                row[:, None].expand(-1, longest, -1), made, state[:, None].expand(-1, longest, -1),
+                dropped=told[:, None].expand(-1, longest),
+            )  # fmt: skip
             block = torch.zeros(n, longest, made.shape[-1], dtype=torch.float64)
             mask = torch.zeros(n, longest, dtype=torch.bool)
             block[hit], mask[hit] = torch.where(on[..., None], made, 0.0), on

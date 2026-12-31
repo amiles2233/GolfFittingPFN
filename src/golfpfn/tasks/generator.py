@@ -40,6 +40,7 @@ from golfpfn.sim.readings import GROUPS, Devices, at, device_names
 from golfpfn.sim.session import SessionPrior
 from golfpfn.sim.tier_s import GaussianPopulation, latents
 from golfpfn.tasks.clubs import ClubEffects, SpecKnowledge, Years
+from golfpfn.tasks.dropped import Dropping, renumbered
 from golfpfn.tasks.encoding import encode_clubs, encode_context, spec_features
 from golfpfn.tasks.schema import TARGETS, TaskBatch
 from golfpfn.utility.holes import Holes
@@ -64,6 +65,10 @@ class Tier:
     strong_share: float = 0.0  # share of golfers drawn as strong players, and their handicaps
     strong_handicap: tuple[float, float] = (-5.0, 5.0)
     ragged: float = 0.0  # share of sessions where one club's shots lack a group of readings
+    # Share of sessions whose bad shots, if any, are deleted (tasks/dropped.py), and share of all
+    # sessions, those included, in which someone says whether any were. None: nothing deleted,
+    # nothing said.
+    dropped: dict[str, float] | None = None
     # Evaluation sets: every other club another head at least this many years from club A's; and
     # sessions that start cold with club A, their order known.
     year_gap: float = 0.0
@@ -86,6 +91,8 @@ class Tier:
             raise ValueError(f"{name}: unknown readings or specs option")
         if tier.readings == "classes" and set(tier.monitors or {"": 0}) - set(MONITORS):
             raise ValueError(f"{name}: monitors must be among {MONITORS}")
+        if tier.dropped is not None and set(tier.dropped) != {"share", "told"}:
+            raise ValueError(f"{name}: dropped needs `share` and `told`")
         return tier
 
 
@@ -313,6 +320,7 @@ class Generator:
     heads: HeadPrior
     years: Years
     session: SessionPrior
+    dropping: Dropping
     gaussian: GaussianPopulation | None = None  # Tier S golfers
 
     @classmethod
@@ -352,6 +360,7 @@ class Generator:
             HeadPrior.load(config_dir / "prior" / "heads.yaml"),
             Years.load(config_dir / "tasks" / "years.yaml"),
             SessionPrior.load(config_dir / "prior" / "session.yaml").cold(tier.cold_start),
+            Dropping.load(config_dir / "tasks" / "dropped.yaml"),
             gaussian,
         )
 
@@ -587,6 +596,29 @@ class Generator:
             on = (u[:, 1] < self.tier.ragged) & (hit.sum(1) > 1)
             rows = (club_of == club[:, None]) & on[:, None]
             state = torch.where(rows[..., None] & lost[:, None, :], 0, state)
+        said = None
+        if self.tier.dropped is not None:
+            # Its own random stream, so that the same seed gives the same golfers, shots and
+            # outcomes whatever was deleted.
+            digest = hashlib.sha256(b"dropped" + g.get_state().numpy().tobytes()).digest()
+            g_drop = torch.Generator().manual_seed(int.from_bytes(digest[:8], "little") >> 1)
+            u = torch.rand(m, 2, generator=g_drop, dtype=torch.float64)
+            deleted = u[:, 0] < self.tier.dropped["share"]
+            told = u[:, 1] < self.tier.dropped["told"]
+            bad = self.dropping.bad(values, state > 0, club_of, in_context, g_drop)
+            bad &= in_context & deleted[:, None]
+            in_context = in_context & ~bad
+            deleted = bad.any(1)  # "were any deleted?": no, if there were none to delete
+            if order is not None:
+                order = renumbered(order, in_context)
+            # The remaining shots close up, as a session's rows always come first.
+            up = (~in_context).long().argsort(dim=1, stable=True)
+            in_context, club_of = in_context.gather(1, up), club_of.gather(1, up)
+            order = None if order is None else order.gather(1, up)
+            values, state = (x.gather(1, up[..., None].expand_as(x)) for x in (values, state))
+            state = state * in_context[..., None]
+            said = torch.where(told, deleted.long(), -1)[:, None].expand_as(in_context)
+            said = torch.where(in_context, said, -1)
         known = self.knowledge.draw(m, len(clubs), g) if self.tier.specs == "partial" else None
         # Club A is number 0; the others' numbers mean nothing, so they are shuffled.
         number = 1 + torch.rand(m, len(clubs) - 1, generator=g).argsort(-1)
@@ -594,7 +626,7 @@ class Generator:
         number = torch.where((n_shots > 0) | (torch.arange(len(clubs)) == 0), number, -1)
         rows = encode_clubs(specs, known, same_head, number)
         shot_clubs = rows[torch.arange(m)[:, None], club_of] * in_context[..., None]
-        context = encode_context(shot_clubs, values, state, order)
+        context = encode_context(shot_clubs, values, state, order, said)
         query = rows[:, [0, *range(3, len(clubs))]]
 
         # Queries: true outcomes of fresh shots with each candidate, and their strokes gained.

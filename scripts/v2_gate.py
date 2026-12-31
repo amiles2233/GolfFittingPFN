@@ -10,7 +10,8 @@ uv run python scripts/v2_gate.py
 uv run python scripts/v2_gate.py --model v2_rehearsal/best.pt    # a rehearsal
 
 Prints and writes runs/v2_gate/report.md, with one full report per set beside it (for another
-network, runs/v2_gate-<its run>/).
+network, runs/v2_gate-<its run>/). With --marks, another version's: v3_, v4_ or
+v5_marks.yaml; the last also judges sessions whose bad shots were deleted.
 """
 
 import argparse
@@ -100,13 +101,74 @@ class Picks:
         return predict
 
 
-def carry_crps(model: Trained, b: TaskBatch) -> float:
-    """Yards, over changed candidates."""
+def carry_crps_each(model: Trained, b: TaskBatch) -> torch.Tensor:
+    """(n, c - 1) yards, NaN for a candidate that is club A again."""
     logits = model.logits(b)[:, 1:, CARRY].double().cpu()
     bars = model.bars[CARRY].to("cpu", torch.float64)
     y = b.targets[:, 1:, :, CARRY].double()
-    each = crps_bars(bars, logits.flatten(0, 1), y.flatten(0, 1)).mean(-1)
-    return float(each[~unchanged(b.query)[:, 1:].flatten()].mean()) / YARD
+    each = crps_bars(bars, logits.flatten(0, 1), y.flatten(0, 1)).mean(-1) / YARD
+    return torch.where(unchanged(b.query)[:, 1:], torch.nan, each.view(y.shape[:2]))
+
+
+def carry_crps(model: Trained, b: TaskBatch) -> float:
+    """Yards, over changed candidates."""
+    return float(carry_crps_each(model, b).nanmean())
+
+
+def deleted_shots(
+    model: Trained,
+    previous: Trained,
+    old_name: str,
+    sets: tuple[TaskBatch, TaskBatch, TaskBatch],
+    driver: torch.Tensor,
+    predict: Callable[[Trained, TaskBatch], torch.Tensor],
+    marks: dict[str, float],
+) -> list[tuple[str, str, str, bool | None]]:
+    """Rows on the sessions that lost bad shots. `sets` are the same golfers with nothing deleted,
+    with bad shots deleted and that said, and with them deleted and nobody saying so."""
+    whole, said, unsaid = sets
+    if not (torch.equal(whole.targets, said.targets) and torch.equal(said.targets, unsaid.targets)):
+        raise ValueError("the sets with and without deleted shots are not of the same golfers")
+    lost = whole.context_mask.sum(1) > said.context_mask.sum(1)
+    said, unsaid, driver = said[lost], unsaid[lost], driver[lost]
+    rows: list[tuple[str, str, str, bool | None]] = []
+
+    def off(m: Trained, b: TaskBatch, use: torch.Tensor) -> float:
+        mean = m.bars[CARRY].to("cpu", torch.float64).mean(m.logits(b)[:, :1, CARRY].double())
+        return float((mean[:, 0] - b.true_carry[:, 0].double())[use].mean()) / YARD
+
+    limit = marks["own_carry_off"]
+    for kind, use in (("drivers", driver), ("irons", ~driver)):
+        now, then, silent = off(model, said, use), off(previous, said, use), off(model, unsaid, use)
+        rows.append((f"deleted, said: own club's carry, predicted minus true, yd, {int(use.sum())} "
+                     f"{kind} ({old_name}'s {then:+.1f}; not said {silent:+.1f})", f"{now:+.2f}",
+                     f"within {limit:g}", abs(now) <= limit))  # fmt: skip
+
+    crps = {k: carry_crps_each(m, b).nanmean(1) for k, m, b in (
+        ("said", model, said), ("unsaid", model, unsaid), ("old", previous, unsaid))}  # fmt: skip
+    old = float(crps["old"].nanmean())  # what is said makes no difference to an older network
+    for k, sign, limit in (("said", 1, marks["carry_crps_better_by"]),
+                           ("unsaid", -1, marks["unsaid_crps_worse_by"])):  # fmt: skip
+        better = 1 - float(crps[k].nanmean()) / old
+        label = "said" if k == "said" else "not said"
+        rows.append((f"deleted, {label}: carry CRPS below {old_name}'s ({old:.2f} yd) by",
+                     f"{better:+.1%}", f"at least {sign * limit:.0%}",
+                     better >= sign * limit))  # fmt: skip
+    gain = crps["unsaid"] - crps["said"]
+    d, low, high = interval(gain[~gain.isnan()])
+    limit = marks["told_helps_by"]
+    rows.append(("deleted: carry CRPS lower for being told, yd", f"{d:+.3f} ({low:+.3f} to "
+                 f"{high:+.3f})", f"interval above {limit:g}", low > limit))  # fmt: skip
+
+    true, at = said.true_sg.double(), torch.arange(said.n)
+    new, then = (true.max(1).values - true[at, predict(m, said).argmax(1)]
+                 for m in (model, previous))  # fmt: skip
+    d, low, high = interval(then - new)
+    limit = marks["picks_better_by"]
+    rows.append((f"deleted, said: regret {float(new.mean()):.4f} against {float(then.mean()):.4f} "
+                 f"for {old_name}'s; lower by", f"{d:+.4f} ({low:+.4f} to {high:+.4f})",
+                 f"interval above {limit:g}", low > limit))  # fmt: skip
+    return rows
 
 
 def main() -> None:
@@ -225,6 +287,15 @@ def main() -> None:
             rows.append((f"new prior: carry CRPS, {new:.2f} yd against {old:.2f} for {old_name}'s",
                          f"{new / old - 1:+.1%}", f"at most {limit:+.0%}",
                          new / old - 1 <= limit))  # fmt: skip
+
+    names = ("none deleted, said", "deleted, said", "deleted, not said")
+    if "deleted_shots" in marks and all(k in data for k in names):
+        exp = experiment(names[0])
+        rows += deleted_shots(
+            model, Trained.load(RUNS / st["previous"], device), old_name,
+            tuple(data[k] for k in names), data[names[0]].slot == list(exp.slots).index("driver"),
+            picks.on(exp), marks["deleted_shots"],
+        )  # fmt: skip
 
     if "cold start" in data:
         g = gaps(model, data["cold start"])

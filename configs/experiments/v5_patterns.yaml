@@ -1,0 +1,9 @@
+# Typical shot-to-shot spreads and correlations of readings (scripts/fit_patterns.py), and the real
+# shots they are checked against. Settings of the fit, not priors.
+run: v5_advice_fit-seed20320133       # simulated golfers from configs/experiments/v5_advice_fit.yaml
+model: v5_tier_f_train/best.pt
+seed: 20320162
+least: 5                              # shots with a club for its spread to count
+golftec: {notes: data/golftec/sessions.yaml, mapping: configs/ingest/shots_history.yaml}
+public_data: configs/experiments/public_data.yaml   # its CaddieSet section
+same_club: {min_shots: 12, splits: 20}   # half of a club's shots predict the other half

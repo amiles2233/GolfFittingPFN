@@ -573,6 +573,23 @@ def _ask(
         if a.dropped is not False:
             how = "leaves" if a.dropped else "may leave"
             warnings.append(f"{k}: the average {how} out bad shots, which flatters the club")
+    # Networks from before layout 4 cannot be told that bad shots were deleted (A-142).
+    listed = [k for k in ordered if k not in averages and any(s.club == k for s in shots)]
+    deleted = [k for k in listed if hit.dropped.get(k)]
+    if model.model.cfg.layout < 4:
+        if deleted:
+            names = ", ".join(deleted)
+            warnings.append(
+                f"bad shots were deleted with {names}: this network cannot allow for that and "
+                "takes the golfer for steadier than they are"
+            )
+    else:
+        if unsaid := [k for k in listed if k not in hit.dropped]:
+            warnings.append(f"were any bad shots deleted with {', '.join(unsaid)}? Say `dropped: "
+                            "true` or `dropped: false`")  # fmt: skip
+        if deleted and len(deleted) + len(unsaid) < len(listed):
+            warnings.append("bad shots were deleted with some clubs and not with others: "
+                            "in training it was all or none")  # fmt: skip
     if n_current < 5:
         warnings.append(f"only {n_current} shots with {current}: fewer than the network trained on")
     if len(shots) > 45:

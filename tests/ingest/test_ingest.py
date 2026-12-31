@@ -11,6 +11,7 @@ from golfpfn.sim.club import load_catalogue
 from golfpfn.sim.measurement import CHANNELS, STATES
 from golfpfn.tasks.encoding import (
     CLUB_FEATURES,
+    CONTEXT_FEATURES,
     HIDEABLE,
     MAX_CLUBS,
     ORDER,
@@ -108,7 +109,8 @@ def test_session_encodes_like_the_generator(task_generator, catalogue):
         want[:k, ids] = torch.nn.functional.one_hot(number, MAX_CLUBS).double()
         assert torch.equal(rows, batch.context_mask[i])
         # The session above does not say its shots are in order, so their places are unknown.
-        want[:, -len(ORDER) :] = 0.0
+        first = CONTEXT_FEATURES.index(ORDER[0])
+        want[:, first : first + len(ORDER)] = 0.0
         torch.testing.assert_close(context, want, rtol=0, atol=1e-12)
 
 

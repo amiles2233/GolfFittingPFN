@@ -142,6 +142,44 @@ def test_advice_from_averages(model, catalogue):  # noqa: F811
         advise(session, current, candidates, model, CALIBRATION, catalogue)
 
 
+def test_the_tool_asks_whether_bad_shots_were_deleted(model, catalogue):  # noqa: F811
+    shots = [{"ball_speed": 138 + i, "launch": 13, "spin": 3000, "carry": 230 + i}
+             for i in range(6)]  # fmt: skip
+    clubs = {"ten": {"type": "driver", "loft": 10.5, "shots": shots},
+             "nine": REQUEST["clubs"]["nine"] | {"shots": shots}}  # fmt: skip
+
+    def ask(net=model, nine=None, **top):
+        mine = clubs if nine is None else clubs | {"nine": clubs["nine"] | {"dropped": nine}}
+        session, current, _ = read_typed({"current": "ten", "clubs": mine} | top)
+        others = {"nine": session.clubs["nine"]}
+        a = advise(session, current, others, net, CALIBRATION, catalogue)
+        return a, [w for w in a.warnings if "delete" in w]
+
+    silent, asked = ask()
+    assert len(asked) == 1 and "were any bad shots deleted with ten, nine?" in asked[0]
+    yes, asked = ask(dropped=True)
+    assert not asked
+    no, asked = ask(dropped=False)
+    assert not asked
+    assert len({a.options[0].expected for a in (silent, yes, no)}) == 3  # the network is told
+    _, asked = ask(dropped=False, nine=True)  # a club may answer for itself
+    assert len(asked) == 1 and "some clubs and not with others" in asked[0]
+
+    # An older network cannot be told: it says so if shots were deleted, and answers the same.
+    net = type(model.model)(dataclasses.replace(model.model.cfg, layout=3)).eval()
+    old = dataclasses.replace(model, model=net)
+    (a, said), (b, quiet) = ask(old, dropped=True), ask(old)
+    assert a.options == b.options and len(said) == 1 and "cannot allow" in said[0] and not quiet
+
+
+def test_an_average_passes_on_that_shots_were_left_out():
+    for answer in (True, False, None):
+        clubs = {"ten": REQUEST["clubs"]["ten"] | {"dropped": answer}}
+        session, _, _ = read_typed({"current": "ten", "clubs": clubs})
+        version = rebuild(session, Patterns.load(), Settings.load(), make_generator(0))[0]
+        assert version.dropped.get("ten") is answer
+
+
 def test_an_average_can_be_compared_with_shots(model, catalogue):  # noqa: F811
     shots = [{"ball_speed": 138 + i, "launch": 13, "spin": 3000, "carry": 230 + i}
              for i in range(6)]  # fmt: skip
@@ -212,6 +250,15 @@ def test_simulated_sessions_reported_as_averages(classes_generator):
         a_now = context[i, mask[i] & (decode_context(context)["club"][i] == 0)]
         a_then = batch.context[i, batch.context_mask[i] & (before["club"][i] == 0)]
         assert torch.equal(a_now, a_then)
+
+    # Where someone said nothing was deleted, and then shots are left out, the answer becomes yes.
+    said = batch.context.clone()
+    said[..., -1] = batch.context_mask.to(said)
+    b = dataclasses.replace(batch, context=said)
+    how = Reporting(0.0, 1.0, 1.0, 1.0, (0.5, 0.5))
+    (context, mask), *_ = averaged(b, how, patterns, settings, make_generator(3))[0]
+    d = decode_context(context)
+    assert d["dropped_known"][mask].all() and d["dropped"][mask].double().mean() > 0.9
 
 
 def test_patterns_are_valid(task_generator):

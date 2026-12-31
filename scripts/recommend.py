@@ -17,6 +17,7 @@ Or the name of an exported session and the clubs to compare:
     notes: data/golftec/sessions.yaml
     session: Export_ShotsHistory_x      # file name without .csv
     current: 8 IRON                     # the export's label
+    dropped: false                      # were bad shots deleted from the export?
     candidates:
       longer: {slot: 8i, like: 8 IRON, changes: {length: 0.0127}}   # current club, adjusted (SI)
       another head: {slot: 8i, loft: 0.593, length: 0.95}   # specs left out are unknown
@@ -121,7 +122,10 @@ def exported(request: dict) -> tuple[Session, str, dict[str, ClubRecord]]:
     if request["session"] not in sessions:
         raise SystemExit(f"no session {request['session']!r}; known: {sorted(sessions)}")
     candidates = {k: ClubRecord.model_validate(v) for k, v in request["candidates"].items()}
-    return sessions[request["session"]], request["current"], candidates
+    session = sessions[request["session"]]
+    if (dropped := request.get("dropped")) is not None:
+        session = session.model_copy(update={"dropped": dict.fromkeys(session.clubs, dropped)})
+    return session, request["current"], candidates
 
 
 def main() -> None:

@@ -162,6 +162,9 @@ class Session(_Strict):
     # The shots are listed in the order they were hit, all of them. The network is then told each
     # shot's place, which lets it tell a golfer warming up from a better club.
     ordered: bool = False
+    # Clubs whose bad shots were deleted from the list (true) or were not (false). A club left out:
+    # nobody said. An average says so itself (ClubAverage.dropped).
+    dropped: dict[str, bool] = {}
 
     @model_validator(mode="after")
     def _clubs_known(self) -> Self:
@@ -170,6 +173,8 @@ class Session(_Strict):
             raise ValueError(f"shots with clubs not in the session: {sorted(unknown)}")
         if unknown := self.averages.keys() - self.clubs.keys():
             raise ValueError(f"averages of clubs not in the session: {sorted(unknown)}")
+        if unknown := self.dropped.keys() - self.clubs.keys():
+            raise ValueError(f"`dropped` for clubs not in the session: {sorted(unknown)}")
         if both := self.averages.keys() & {s.club for s in self.shots}:
             raise ValueError(f"clubs with both shots and an average: {sorted(both)}")
         if unknown := self.states.keys() - set(CHANNELS):
@@ -270,5 +275,8 @@ class Session(_Strict):
             clubs = full.club_rows(catalogue, current or shots[0].club)
             club = torch.stack([clubs[s.club] for s in shots])
             order = torch.tensor([s.place or 0 for s in shots])
-            rows[:n] = encode_context(club, full.values()[0], full.reading_states(), order)
+            dropped = torch.tensor([int(self.dropped.get(s.club, -1)) for s in shots])
+            rows[:n] = encode_context(
+                club, full.values()[0], full.reading_states(), order, dropped
+            )
         return rows, torch.arange(max_shots) < n

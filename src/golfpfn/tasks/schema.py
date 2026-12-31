@@ -5,6 +5,8 @@ from pathlib import Path
 
 import torch
 
+from golfpfn.tasks.encoding import CONTEXT_FEATURES, DROPPED
+
 TARGETS = ("carry", "total", "lateral", "total_lateral", "sg")
 
 
@@ -50,7 +52,12 @@ class TaskBatch:
 
     @classmethod
     def load(cls, path: Path) -> "TaskBatch":
-        return cls(**torch.load(path, map_location="cpu", weights_only=True))
+        raw = torch.load(path, map_location="cpu", weights_only=True)
+        x = raw["context"]
+        if x.shape[-1] == len(CONTEXT_FEATURES) - len(DROPPED):
+            # From before deleted shots: none were, and nobody said so.
+            raw["context"] = torch.cat([x, x.new_zeros(*x.shape[:-1], len(DROPPED))], -1)
+        return cls(**raw)
 
     def __getitem__(self, index) -> "TaskBatch":
         return TaskBatch(

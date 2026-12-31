@@ -36,7 +36,7 @@ def a_session(batch, two_clubs: bool, driver: bool = True):
     two = (batch.context[..., CONTEXT_FEATURES.index("club_1")] > 0.5).any(1) | (
         batch.context[..., CONTEXT_FEATURES.index("club_2")] > 0.5
     ).any(1)
-    known = (batch.context[..., -1] > 0.5).any(1)
+    known = (batch.context[..., CONTEXT_FEATURES.index("order_known")] > 0.5).any(1)
     ok = (spec == driver) & (two == two_clubs) & known
     i = int(ok.nonzero()[0])
     return batch.context[i].clone(), batch.context_mask[i].clone(), batch.query[i].clone()
@@ -96,7 +96,7 @@ def test_a_club_older_than_any_in_training_is_flagged(coverage, batch):
 
 def test_too_many_shots_and_unknown_order_are_flagged(coverage, batch):
     context, mask, query = a_session(batch, two_clubs=True)
-    context[:, -2:] = 0.0
+    context[:, CONTEXT_FEATURES.index("order") :] = 0.0
     assert any("shot order unknown" in w for w in coverage.check(context, mask, query))
     long = context[mask].repeat(8, 1)
     found = coverage.check(long, torch.ones(len(long), dtype=torch.bool), query)
