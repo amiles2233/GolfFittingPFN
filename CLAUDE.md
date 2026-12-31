@@ -81,7 +81,7 @@ the Phase 8 network on every simulated set and on real carry, but missed four ma
 `configs/experiments/v2_marks.yaml` (`docs/simulator_v2_results.md`, "Verdict"). The owner made it the default on
 2026-12-30 ("The switch to v2" there; `DEFAULT_MODEL` in `golfpfn.recommend`); `--model phase8_tier_f_train/best.pt` uses the old one.
 Configs without a prefix (`patterns.yaml`, `carry_gap.yaml`, `real_same_club.yaml`...) still belong to the Phase 8 network; v2's and v3's start with `v2_`, `v3_`.
-What to do next, in order: `docs/next_steps.md`.
+What to do next, in order: `docs/next_steps.md`. How often golfers hit a disaster, and fitters who delete such shots: `docs/bad_shots.md`.
 On sessions with several clubs hit, the Tier S network falls short of exact inference because it is trained too briefly (`docs/several_clubs.md`; `scripts/several_clubs.py`, marks in
 `configs/experiments/several_clubs_marks.yaml`); a flat training loss does not mean the club picks have stopped improving.
 v4 (2026-12-31, `docs/v4_training.md`) trained on v3's simulator with the better recipe (`gain_loss`, twice the steps) and the iron credit: it picks better than v3 but missed 3 of 69 marks, so it is not installed. `scripts/v4_tonight.sh` runs the whole training; marks in `configs/experiments/v4_marks.yaml` (`v2_gate.py --marks`).

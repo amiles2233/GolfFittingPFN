@@ -13,7 +13,7 @@ together to 0.0017 (0.0011 to 0.0023), with better carry. A network three times 
 **Tried on the full simulator** (v4, 2026-12-31, `docs/v4_training.md`). The recipe carries over but gains less: regret 6 to 12% lower than v3's with several clubs hit, on
 all three sets of sessions. v4 beats v2 on its own simulator, not clearly on v2's, and is only level over all kinds of session. It missed 3 of 69 marks, so v2 stays.
 
-**Next.** Use the recipe for the next training, after items 3 and 4 change the simulator.
+**Next.** Use the recipe for the next training, together with items 3 and 4.
 
 **Settled when** the network is within 0.002 strokes a shot of exact inference on several-club sessions, the whole 95% interval. Nearly: it ends at 0.0023.
 
@@ -25,13 +25,14 @@ afterward (`docs/design.md`, "Club tests, head to head"). That works in simulati
 **First.** A session type with no current club, a flag that says so, and marks for "chance of being the best" written before training. Can share a
 training run with items 3 and 4.
 
-## 3. How often golfers hit a disaster
+## 3. Sessions with the bad shots deleted
 
-**Why.** v3 expects 6.9% of CaddieSet's drives to fall under 70% of the golfer's usual carry; 1.1% do. v2, now the default, expects 3.5%, and 5.3% of
-their irons, where none did. The owner's shots show no such excess (7.8% real, 7.3% expected by v2).
+**Why.** This item used to say the simulator makes too many disastrous drives, because CaddieSet's golfers hit almost none (1.1% under 70% of the golfer's usual carry;
+v3 expects 7%, v2 3.5%). A count of 13,700 measured tee shots says otherwise: on real courses such drives are as common as in the simulator at 21 to 28 handicaps and more
+common below that (`docs/bad_shots.md`). Fitters usually delete them, so recorded sessions can look steadier than the golfer is, and the network is never told.
 
-**First.** Find a source for topped and badly mishit shots by handicap, and for how much golfers of one handicap differ. If rates differ a lot, some
-golfers almost never do it, and a clean session should count for more. CaddieSet and the owner's sessions stay a check, never a target.
+**First.** Training sessions with the bad shots removed by a fitter's kind of rule, a flag that says so, and the question in the tool. Marks written before training. Not yet known:
+how much golfers of one handicap differ. CaddieSet and the owner's sessions stay a check, never a target.
 
 ## 4. Topped shots that roll rightly
 

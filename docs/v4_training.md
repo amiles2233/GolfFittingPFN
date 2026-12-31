@@ -101,3 +101,6 @@ too). Looked at after the verdict; 6,144 golfers a set, every candidate hit. Reg
 
 Keep the recipe, not this network. It beat v3 on every simulator, so the next training should use it, but after the simulator changes in `docs/next_steps.md` (items 3 and
 4), not by training longer on this one. One training seed only.
+
+**Corrected the same day** (`docs/bad_shots.md`): "disastrous drives" are not too common in the simulator. Measured tee shots on real courses show at least as many, and CaddieSet may have
+left them out. What the next training needs is sessions with the bad shots deleted, not fewer bad shots.
