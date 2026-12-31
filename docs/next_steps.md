@@ -5,20 +5,16 @@ and what would settle it. Evidence is in `docs/simulator_v3_results.md` unless a
 
 ## 1. Why the network leaves information unused when several clubs are hit
 
-**Why first.** A fitting is several clubs hit side by side, and that is where the network falls furthest short. On simplified golfers with every
-candidate hit, it gets 30% of the best gain and exact inference 58%; with only the golfer's own club hit, both get 44%. Two nights of better
-simulator physics (v2 to v3) changed the network's predictions hardly at all, so this gap is the larger prize.
+**Answered on simplified golfers, not yet settled** (2026-12-31, `docs/several_clubs.md`). On 384 new golfers who hit every candidate, the network gives up
+0.0069 strokes a shot against exact inference (95%: 0.0053 to 0.0086), and a linear rule beats it. It had not been trained long enough to learn which
+club is better, which the training loss does not show. Twice the steps, or a loss on the differences between clubs, each cut the gap to 0.0029. A
+network three times the size did nothing. Whether combining them closes it is being tested.
 
-**What is not known.** The check is on 104 golfers looked at after the fact, on the simplified (Tier S) network, never on v2.
+**Next.** The next full (Tier F) training with twice the steps, about 13.5 hours, or with the new loss if its speed on the full simulator allows. Write its
+marks first, with regret on several-club sessions among them, compare with v2 on the same sessions, and turn `iron_credit` on. Needs the owner's
+go-ahead.
 
-**First.**
-- Repeat it on more golfers, with the group chosen beforehand and one golfer's weight limited in the marks.
-- Fit a simple rule to the same sessions (each club's own average, shrunk). If it beats the network there, the shots hold the answer and the network
-  misses it.
-- Then change one thing at a time on Tier S, where a run takes 75 minutes: a larger network, longer training (the loss had nearly levelled
-  off), more sessions with many clubs, and a loss that weighs the difference between clubs rather than each club's shots alone.
-
-**Settled when** the network is within 0.002 strokes a shot of exact inference on several-club sessions.
+**Settled when** the network is within 0.002 strokes a shot of exact inference on several-club sessions. The best so far is 0.0026 (0.0018 to 0.0033).
 
 ## 2. Train on true walk-ins
 

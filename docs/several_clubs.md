@@ -56,3 +56,42 @@ learn it. If so, the loss on differences should help most.
 - Its differences between clubs have a correlation of 0.60 with the exact ones (linear rule: 0.72) and a slope of 0.37 on them. A slope near the
   squared correlation (0.36) is what a calibrated predictor with less information gives. So the network is not overcautious about what it
   knows; it has drawn less from the shots.
+
+## What fixes it (2026-12-31)
+
+Each network differs from the original in one thing, except the combination. Gap: 384 golfers against exact inference. Regret and carry: 16,384
+others.
+
+| Trained with | Gap, strokes a shot (95%) | Share of best gain (exact 72%) | Regret | Carry CRPS | Passes the marks for recommending |
+|---|---|---|---|---|---|
+| original recipe | 0.0069 (0.0053 to 0.0086) | 48% | 0.0145 | 6.560 yd | |
+| loss on differences between clubs | 0.0029 (0.0021 to 0.0037) | 63% | 0.0105 | +0.7% | yes |
+| twice the steps | 0.0029 (0.0020 to 0.0037) | 64% | 0.0105 | -1.7% | yes |
+| twice the several-club sessions | 0.0043 (0.0032 to 0.0054) | 59% | 0.0122 | -0.8% | yes |
+| network three times the size | 0.0065 (0.0050 to 0.0081) | 49% | 0.0152 | 0.0% | **no**, regret is worse |
+| *follow-up:* the loss and twice the sessions | 0.0026 (0.0018 to 0.0033) | 66% | 0.0102 | 0.0% | **no**, see below |
+
+- **Not settled.** The combination has the least regret, so it is the one judged against the 0.002 mark. Its interval contains 0.002: undecided.
+- **The combination is not worth having over the best single change** by the rule written before it was trained: its regret is lower by 0.0003
+  (0.0001 to 0.0005) than the loss alone, and 0.001 was asked for.
+- The loss and twice the steps cannot be told apart on regret (difference 0.0001, -0.0002 to 0.0003).
+- All 80% intervals for carry, lateral and strokes hold between 79.8% and 81.3%.
+
+**The likely cause: which club is better is learned slowly, and training stopped too early.**
+
+- Twice the steps with the same loss, sessions and size does as well as the new loss. So the old loss can teach it; it needs longer. The guess
+  written first, that the loss had to change, was only partly right.
+- The three changes that helped all give more push toward club differences: scored directly, practiced more often, or practiced for longer. A
+  larger network, which gives none, did nothing.
+- The training loss hides this. It fell only from 2.983 to 2.969 with twice the steps, while the gap more than halved. It should not be used to
+  decide that training is done.
+
+**Recommended for the next full training, for now: twice the steps.** It ties for the best picks, is the only one of the two that also improves
+carry, and needs no new code. The cost is time: v3's full training took 6.7 hours for 100,000 steps, so about 13.5. The new loss is the
+alternative if that is too long, but its speed on the full simulator is unmeasured (it simulates extra shots for every candidate). Whatever is
+chosen, log the regret of the picks on several-club sessions during training.
+
+**Limits.** Simplified golfers (Tier S) only: the gap cannot be measured on the full simulator, which has no exact answer, though regret can. One training
+run of each recipe so far. The same 384 and 16,384 golfers scored every network.
+
+**Still running:** the new loss with other seeds (how much runs differ), and the new loss with twice the steps.
