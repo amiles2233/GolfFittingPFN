@@ -186,6 +186,17 @@ def test_the_training_tier_says_it_in_every_way(shards):
     assert (dropped_code(d)[on & ~d["dropped_known"]] == UNSAID).all()
 
 
+def test_one_answer_for_the_session_means_every_club():
+    """If only the new clubs lost shots, nobody says a bare yes: that would be false of club A."""
+    exp = dataclasses.replace(Experiment.load(FIXTURE), tasks_per_shard=512)
+    shares = {"share": 1.0, "uneven": 1.0, "told": 1.0, "counted": 0.0, "each": 0.0}
+    tier = dataclasses.replace(Tier.load("tier_f_dropped"), dropped=shares)
+    b = Generator.build(exp, tier).shard(0)
+    d = decode_context(b.context)
+    assert (d["dropped"] & b.context_mask).any()
+    assert not (d["dropped"] & b.context_mask & (d["club"] == 0)).any()
+
+
 def test_sets_saved_before_still_load(shards, tmp_path):
     b = shards["tier_f"]
     b.save(tmp_path / "set.pt")

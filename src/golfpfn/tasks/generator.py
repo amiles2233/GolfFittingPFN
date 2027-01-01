@@ -69,7 +69,7 @@ class Tier:
     # `share` of sessions have their bad shots deleted, if any; in `uneven` of those only with clubs
     # other than the golfer's own. In `told` of all sessions someone says whether any were: in
     # `counted` of those how many with each club, in `each` yes or no for each club, and otherwise
-    # one yes or no for the session.
+    # one yes or no for the session, unless only some clubs lost shots: then club by club too.
     dropped: dict[str, float] | None = None
     # Evaluation sets: every other club another head at least this many years from club A's; and
     # sessions that start cold with club A, their order known.
@@ -611,7 +611,10 @@ class Generator:
             bad &= in_context & deletes[:, None] & ~(uneven[:, None] & (club_of == 0))
             in_context = in_context & ~bad
             counted, each = self.tier.dropped["counted"], self.tier.dropped["each"]
-            said = what_is_said(bad, club_of, told, u[:, 3] < counted, u[:, 3] < counted + each)
+            # One answer for the session means every club, as in a typed session, so a fitter who
+            # spared the golfer's own club answers club by club.
+            by_club = uneven | (u[:, 3] < counted + each)
+            said = what_is_said(bad, club_of, told, u[:, 3] < counted, by_club)
             if order is not None:
                 order = renumbered(order, in_context)
             # The remaining shots close up, as a session's rows always come first.

@@ -1,7 +1,7 @@
 # Tier F with bad shots deleted from some sessions, as fitters do: what the network after v4 trains on. The rule for what counts as bad is in
 # configs/tasks/dropped.yaml. `dropped` is a training choice, not a claim about fitters (A-142). Half of sessions lose their bad shots, if they had
 # any; in 30% of those only with clubs other than the golfer's own. In 60% of all sessions someone says so: how many with each club (half of
-# those), yes or no for each club (a quarter), or one yes or no for the session. The rest is tier_f.yaml, unchanged.
+# those), yes or no for each club (a quarter), or one yes or no for the session (never where only some clubs lost shots). The rest is tier_f.yaml, unchanged.
 name: F
 flight: emulator   # emulator inside its domain, the ODE outside it
 mishits: true

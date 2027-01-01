@@ -51,6 +51,22 @@ with the new clubs only, counted or not said.
   zero, so this may need the full training, or may fail.
 - Not rehearsed: the network trained without shots (`--no-context`), and the coverage fit, which is the same as v4's.
 
+## Before training: what v3 and v4 taught
+
+Looked at 2026-12-31, after the owner asked what might be missed. v2 and v4 were put through v5's own test (`runs/logs/premortem_gate_*.log`); neither was trained on deleted shots.
+
+1. **A flaw in this design, found and fixed.** A bare "yes, some were deleted" could mean only the new clubs, in 21% of such training sessions, but the test means every club. A perfect network
+   would have been about 1.9 to 2.0 yd off on the golfer's own club, where the mark allows 2. Now a fitter who spares the golfer's own club answers club by club.
+2. **v5 will very likely miss a mark however well it learns about deleted shots.** v4's recipe, unchanged here, has missed two of the same marks each time: carry ranges on Phase 8's kind of session (82.3% and
+   82.2% on two sets of golfers; limit 82%) and picks on v2's simulator (ahead by 0.0007, interval touching zero; that set of golfers is the same one again).
+3. **Some verdicts turn on which golfers are drawn.** v4's picks over all kinds of session were +1 point against v2's (-2.2 to +3.4) on its own golfers, a miss, and 46% against 42% (+1.2 to +6.8) on v5's, a pass.
+   Advice on another head went the other way: within the limit, then 6 points off.
+4. **The network in use would do worse:** v2 misses 27 of the 106 marks, v4 14 of 90. Most of v2's are about deleted shots or are comparisons with itself, but its advice on these golfers says 77% where 70% are helped.
+5. **Nothing here tests the simulator.** v5 learns from the one v4 did, which expects +3.2 yd between old and new clubs where ten videos, picked for big gaps, show +13.5; and topped shots still fly wrongly
+   (`docs/next_steps.md`, item 4), which was to be fixed before the next training. The sealed videos can test v4's ranges, and so this simulator, before v5 is trained on it.
+
+Open, for the owner: what a missed mark should mean, decided before training; and whether to score the sealed videos first.
+
 ## Running it
 
 About 9 h, with the simulated golfers already made (about 20 min otherwise). It installs nothing.
