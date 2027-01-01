@@ -1,0 +1,14 @@
+# Why v5 predicts real drives too short (docs/real_driver_miss.md, scripts/real_driver_miss.py). A diagnosis on test data: nothing here is fitted or
+# chosen on it. Settings of the check, not priors. Seeds, contexts and simulated golfers are those of v5_public_data.yaml, so its figures come back exactly.
+public_data: configs/experiments/v5_public_data.yaml
+owner: configs/experiments/v5_real_same_club.yaml
+networks: {v2: v2_tier_f_train, v3: v3_tier_f_train, v4: v4_tier_f_train, v5: v5_tier_f_train}
+contexts: [5, 15]
+simulated_golfers: 300     # per real golfer and club, 30 shots each
+simulated_shots: 30
+simulated_contexts: 3
+bad_share: 0.7             # a very short shot: under this share of the golfer's own median carry
+resamples: 2000
+pool: 6000                 # simulated golfers among whom the real drivers' likes are looked for
+matched: 50                # of them, per real golfer
+long_pool: 3000            # simulated golfers with as many drives each as the busiest real one

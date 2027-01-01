@@ -40,8 +40,11 @@ handicap differ, and what rule fitters really use. CaddieSet and the owner's ses
 **Trained** (2027-01-01, `docs/v5_training.md`, "Results"): in simulation v5 learned it and did no harm, but it predicts CaddieSet's drivers 7.2 yd short (v4 2.9; at most 2 worse allowed), so v4 stays. Hedging
 against deleted shots explains about a fifth of that.
 
-**Next.** Before another training, find out how much such misses on real golfers move from one training to the next: v2 to v5 run from -2.5 to -7.9. Fresh real golfers would be needed to judge the
-next network, because CaddieSet has now been looked at for every one.
+**Why it misses, as far as can be told without training** (2027-01-01, `docs/real_driver_miss.md`): a third of the gap to v4 is hedging, and most of the rest goes with these golfers' wide spread of carries without very short ones. Whether
+deleted shots taught v5 that, or chance, is open: v3 and v4 differ by 5 yd here without them. CaddieSet's drives also run 7 to 11% long for our flight, which pulls every network short, so 2 yd was not a fair limit.
+
+**Next.** Repeat v4's training with new seeds (one night, about 7 h), then perhaps once more and v5's twice: it shows how far such misses move from one training to the next, which any limit on them needs. Awaits the owner. Fresh real
+golfers, with launch angle measured and it known whether shots were deleted, are needed to judge the next network.
 
 ## 4. Topped shots that roll rightly
 
