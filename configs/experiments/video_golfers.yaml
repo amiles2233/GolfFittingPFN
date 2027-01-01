@@ -1,0 +1,16 @@
+# More simulated club tests from the simulator v3 and v4's networks learned from, to set the factor of the sealed video marks
+# (configs/experiments/video_marks.yaml, factor_fitted_on): golfers as fast as the videos' are rare. Used with v3's and v4's own 6,144.
+tier: tier_f
+seed: 20311232
+tasks_per_shard: 256
+shards: 96
+slots: {driver: 0.65, 5i: 0.05, 6i: 0.1, 7i: 0.2}   # the videos' kinds of club, roughly
+context_shots: [10, 25]   # unused: see sessions
+p_two_clubs: 0.0          # unused: see sessions
+candidates: 4
+query_shots: 4
+reference_shots: 64
+truth_shots: 256
+sessions:
+  candidates: {weight: 1.0, a: [3, 15], each: [2, 10]}
+iron_credit: true    # A-141; it does not touch carry
