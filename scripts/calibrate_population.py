@@ -10,10 +10,12 @@ between golfers (A-108). Mean driver attack angle is averaged over the same thre
 loft goes with it across golfers comes from the Shanghai ones (A-109). Everything below is fitted to
 R22-01 with golfers at R22-01's own speeds and attack angles.
 
-Spread: the report's standard deviations pool the differences between golfers with their
-shot-to-shot scatter, so only the total is fitted. Shot-to-shot scatter at the reference handicap
-stays at its configured value; what is fitted is its growth with handicap, and how much golfers
-differ. Fitted to the four men's amateur groups with driver and 6-iron. Holdout: all women's groups.
+Scatter: how much one golfer's shots vary, by channel, and how that grows with handicap come from
+two studies that measured it (Jones 2019, Wallace et al. 2021; A-137).
+
+Spread: R22-01's standard deviations pool the differences between golfers with their shot-to-shot
+scatter. With the scatter measured, what is fitted is how much golfers differ, to the four men's
+amateur groups with driver and 6-iron. Holdout: all women's groups.
 
 Direction: how closely the face follows the path, between golfers (driver and irons apart) and from
 shot to shot, is fitted by simulating all eight amateur groups through impact and matching the
@@ -42,7 +44,7 @@ from golfpfn.sim.golfer import Population
 from golfpfn.sim.impact import Delivery, ImpactParams, impact
 from golfpfn.units import DEG, MPH
 
-GROWTH = ("contact_log_per_handicap", "technique_log_per_handicap")
+GROWTH = ("technique_log_per_handicap",)
 BETWEEN = (
     "driver_loft_between",
     "iron_loft_between",
@@ -50,12 +52,35 @@ BETWEEN = (
 )
 # Direction parameters and the distribution field that is fitted.
 DIRECTION = {
-    "control_log_per_handicap": "value",
     "face_per_path": "mean",
     "driver_face_between": "sd",
     "iron_face_between": "sd",
     "corr_path_face": "value",
+    "face_per_path_women": "value",
+    "path_spread_women": "value",
 }
+# Within-golfer scatter: parameter of configs/prior/population.yaml -> channel of the two studies
+# that measured it, and which growth with handicap it follows.
+SCATTER = {
+    "speed_log_shot": ("club_speed", "contact"),
+    "attack_shot": ("attack_angle", "contact"),
+    "loft_shot": ("dynamic_loft", "contact"),
+    "strike_toe_shot": ("strike_toe", "contact"),
+    "strike_high_shot": ("strike_high", "contact"),
+    "path_shot": ("path", "control"),
+    "face_shot": ("face_angle", "control"),
+}
+MEASURED = (*SCATTER, "iron_strike_scale", "contact_log_per_handicap", "control_log_per_handicap",
+            "corr_face_toe", "corr_loft_high")  # fmt: skip
+# The studies read face angle and loft where the ball was struck, so on a driver's curved face they
+# hold the strike too: channel -> the strike that moves it, and their correlation shot to shot.
+AT_CONTACT = {
+    "loft_shot": ("strike_high_shot", "corr_loft_high"),
+    "face_shot": ("strike_toe_shot", "corr_face_toe"),
+}
+# Typical handicaps of the studies' categories: the CONGU midpoints, and under 6, 6-12, 13-36.
+SCATTER_HANDICAP = {"jones": R22_HANDICAP[1:], "wallace": (3.0, 9.0, 18.0)}
+SHOTS = 11  # with each club, about, in both
 CHANNELS = (
     "club_speed",
     "attack_angle",
@@ -83,6 +108,87 @@ class PopulationFit:
             [p[k].spec.value for k in GROWTH]
             + [p[k].spec.sd for k in BETWEEN]
             + [self.pop.skills.tables["trait_sd"]["speed"]]
+        )
+
+    def fit_scatter(self) -> dict[str, float]:
+        """Shot-to-shot sd of each channel at the reference handicap, its growth with handicap for
+        contact and for control, and how much less irons scatter in strike: least squares in logs on
+        Jones's four handicap categories with driver and 5-iron and Wallace's three with a 5-iron,
+        by golfers per row. Their spreads are median absolute deviations over about 11 shots, so
+        ours are turned into the same statistic, for golfers whose scatter varies as ours does."""
+        g = make_generator(5)
+        z = torch.randn(200_000, SHOTS, generator=g, dtype=torch.float64)
+        mad = (z - z.median(1, keepdim=True).values).abs().median(1).values
+        vary = torch.randn(len(mad), generator=g, dtype=torch.float64)
+        trait = self.pop.skills.tables["trait_sd"]
+        jones, wallace = (
+            {k: t.si for k, t in load_tables(CONFIG_DIR / "benchmarks" / f"{f}.yaml").items()}
+            for f in ("jones_2019_scatter", "wallace_2021_5iron")
+        )
+        # (table, handicap, slot, category, golfers behind the row)
+        rows = [("jones", h, slot, i, jones["golfers"][f"{slot}_{i}"])
+                for slot in ("driver", "5i")
+                for i, h in enumerate(SCATTER_HANDICAP["jones"], 1)]  # fmt: skip
+        wallace_rows = zip(SCATTER_HANDICAP["wallace"], (56, 27, 13), strict=True)
+        rows += [("wallace", h, "5i", i, n) for i, (h, n) in enumerate(wallace_rows, 1)]
+        names, cells = list(MEASURED), []
+        curve = {
+            "loft_shot": float(self.clubs["driver"].face_curvature_v),
+            "face_shot": float(self.clubs["driver"].face_curvature_h),
+        }
+        for source, handicap, slot, i, n in rows:
+            table = jones if source == "jones" else wallace
+            stroke = float(self.strokes("m", [handicap])[0])
+            for name, (channel, kind) in SCATTER.items():
+                value = table[channel][f"{slot}_{i}"]
+                if channel == "club_speed":
+                    value = value / table["club_speed_median"][f"{slot}_{i}"]
+                spread = mad * torch.exp(trait[kind] * vary)
+                typical = float(spread.median() if source == "jones" else spread.mean())
+                cells.append((name, kind, slot, stroke, math.log(value / typical), math.sqrt(n)))
+        logs = [n.endswith("_shot") or n == "iron_strike_scale" for n in names]
+
+        def errors(q: np.ndarray) -> np.ndarray:
+            v = dict(zip(names, np.where(logs, np.exp(np.where(logs, q, 0.0)), q), strict=True))
+
+            def sd(name: str, slot: str, stroke: float) -> float:
+                strike = name.startswith("strike") and slot != "driver"
+                growth = math.exp(v[f"{SCATTER[name][1]}_log_per_handicap"] * stroke)
+                return v[name] * growth * (v["iron_strike_scale"] if strike else 1.0)
+
+            out = []
+            for name, _, slot, stroke, target, w in cells:
+                x = sd(name, slot, stroke)
+                if slot == "driver" and name in AT_CONTACT:
+                    other, corr = AT_CONTACT[name]
+                    turn = curve[name] * sd(other, slot, stroke)
+                    x = math.sqrt(x**2 + turn**2 + 2 * v[corr] * x * turn)
+                out.append(w * (math.log(x) - target))
+            return np.array(out)
+
+        first = {c[0]: c[4] for c in reversed(cells)}
+        q0 = np.array([first.get(n, 0.0) for n in names])
+        q0[names.index("contact_log_per_handicap")] = q0[
+            names.index("control_log_per_handicap")
+        ] = 0.03
+        limit = np.array([0.8 if n.startswith("corr_") else np.inf for n in names])
+        q = least_squares(errors, q0, bounds=(-limit, limit), x_scale=0.1).x
+        weight = np.array([c[5] for c in cells])
+        typical = np.sqrt((errors(q) ** 2).sum() / (weight**2).sum())
+        print(f"within-golfer scatter: typical error {100 * (np.exp(typical) - 1):.0f}% over "
+              f"{len(cells)} published values")  # fmt: skip
+        values = np.where(logs, np.exp(np.where(logs, q, 0.0)), q)
+        return dict(zip(names, map(float, values), strict=True))
+
+    def with_scatter(self, values: dict[str, float]) -> None:
+        """Use measured scatter from here on."""
+        params = dict(self.pop.params)
+        for name, value in values.items():
+            spec = params[name].spec.model_copy(update={"value": value / params[name].to_si})
+            params[name] = params[name].model_copy(update={"spec": spec})
+        slope = {k: values[f"{k}_log_per_handicap"] for k in ("contact", "control")}
+        self.pop = replace(
+            self.pop, params=params, skills=replace(self.pop.skills, scatter_slope=slope)
         )
 
     def strokes(self, sex: str, handicaps=R22_HANDICAP) -> np.ndarray:
@@ -219,15 +325,22 @@ class PopulationFit:
             p[f"{prefix}_loft_per_attack"].si * attack, between(f"{prefix}_loft_between")
         )
         toe = shot("strike_toe", "contact", strike)
+        high = shot("strike_high", "contact", strike)
+        loft_shot = shot("loft", "contact")
+        if not iron:  # read at the contact point, so face roll adds the strike height to it
+            roll = float(self.clubs["driver"].face_curvature_v)
+            loft = np.hypot(loft, roll * between("driver_strike_high_between"))
+            link = 2 * p["corr_loft_high"].si * loft_shot * roll * high
+            loft_shot = np.sqrt(loft_shot**2 + (roll * high) ** 2 + link)
         parts = {
             "club_speed": (g["speed"], shot("speed_log", "contact")),
             "attack_angle": (variety * attack, shot("attack", "contact")),
             "path": (variety * path, shot("path", "control")),
-            "dynamic_loft": (variety * loft, shot("loft", "contact")),
+            "dynamic_loft": (variety * loft, loft_shot),
             "strike_toe": (variety * between("strike_toe_mean"), toe),
             "strike_high": (
                 variety * between(f"{prefix}_strike_high_between"),
-                shot("strike_high", "contact", strike),
+                high,
             ),
         }
         return {c: np.hypot(b, s) for c, (b, s) in parts.items()}
@@ -250,24 +363,24 @@ class PopulationFit:
         return out
 
     def fit_spread(self) -> np.ndarray:
-        prior_sd = np.r_[np.full(2, 0.02), np.full(len(BETWEEN), 1.5), 0.03]
+        prior_sd = np.r_[np.full(len(GROWTH), 0.02), np.full(len(BETWEEN), 1.5), 0.03]
         fit = least_squares(
             lambda q: np.r_[
                 np.array(list(self.errors(q, "m").values())) / 0.2, (q - self.start) / prior_sd
             ],
             self.x0,
             x_scale=prior_sd,
-            bounds=(np.r_[np.zeros(2), np.full(len(BETWEEN), 0.1), 0.02], np.inf),
+            bounds=(np.r_[np.zeros(len(GROWTH)), np.full(len(BETWEEN), 0.1), 0.02], np.inf),
             loss="soft_l1",
         )
         return fit.x
 
     # Prior centre for the fit, fixed so that repeated runs agree.
-    start = np.array([0.03, 0.02, 1.5, 2.0, 1.3, 0.07])
+    start = np.array([0.02, 1.5, 2.0, 1.3, 0.07])
 
     # Direction: prior centre and sd of the fitted parameters, in DIRECTION order.
-    direction_start = np.array([0.03, 0.6, 1.5, 1.5, 0.4])
-    direction_sd = np.array([0.02, 0.2, 1.0, 1.0, 0.2])
+    direction_start = np.array([0.6, 1.5, 1.5, 0.4, 0.6, 1.0])
+    direction_sd = np.array([0.2, 1.0, 1.0, 0.2, 0.2, 0.3])
 
     def tolerance(self, slot: str, row: str) -> float:
         """Log-scale tolerance for a published direction spread: 10% for the model, plus sampling
@@ -281,10 +394,7 @@ class PopulationFit:
         for (name, field), value in zip(DIRECTION.items(), d, strict=True):
             spec = params[name].spec.model_copy(update={field: float(value)})
             params[name] = params[name].model_copy(update={"spec": spec})
-        slope = self.pop.skills.scatter_slope | {"control": float(d[0])}
-        return replace(
-            self.pop, params=params, skills=replace(self.pop.skills, scatter_slope=slope)
-        )
+        return replace(self.pop, params=params)
 
     def direction_errors(self, d: np.ndarray, sex: str) -> dict[tuple[str, str, int], float]:
         pop, out = self.with_direction(d), {}
@@ -296,7 +406,7 @@ class PopulationFit:
                 delivery = deliver(golfers, club, club, self.clubs["7i"], 8, g)
                 launch = impact(delivery, club, self.impact)
                 sd = {
-                    "face_angle": delivery.face_angle.std(),
+                    "face_angle": launch.contact_face.std(),
                     "path": delivery.path.std(),
                     "azimuth": launch.azimuth.std(),
                     # A topped ball has topspin and no meaningful axis tilt.
@@ -321,7 +431,7 @@ class PopulationFit:
             self.direction_start,
             x_scale=self.direction_sd,
             diff_step=0.02,
-            bounds=([0.0, 0.0, 0.1, 0.1, 0.0], [0.1, 1.0, 6.0, 6.0, 0.8]),
+            bounds=([0.0, 0.1, 0.1, 0.0, 0.0, 0.5], [1.0, 6.0, 6.0, 0.8, 1.0, 2.0]),
             loss="soft_l1",
             max_nfev=25,
         )
@@ -372,6 +482,10 @@ def main() -> None:
     per_attack, error = fit.loft_per_attack()
     print(f"driver loft per degree of attack angle {per_attack:.2f} +/- {error:.2f}")
 
+    scatter = fit.fit_scatter()
+    fit.with_scatter(scatter)
+    print("measured:", {k: round(v / fit.pop.params[k].to_si, 4) for k, v in scatter.items()})
+
     report(lambda sex: fit.errors(fit.start, sex), fit.r22, "before")
     q = fit.fit_spread()
     report(lambda sex: fit.errors(q, sex), fit.r22, "after")
@@ -386,11 +500,16 @@ def main() -> None:
     if args.write:
         path = CONFIG_DIR / "prior" / "population.yaml"
         text = path.read_text()
-        for name, value in zip(GROWTH, q[:2], strict=True):
+        for name, value in scatter.items():
+            text = replace_once(
+                text, rf"(?m)(^{name}: {{dist: fixed, value: )[^,]+",
+                f"{value / fit.pop.params[name].to_si:.4g}",
+            )  # fmt: skip
+        for name, value in zip(GROWTH, q[: len(GROWTH)], strict=True):
             text = replace_once(
                 text, rf"(?m)(^{name}: {{dist: fixed, value: )[^,]+", f"{value:.4f}"
             )
-        for name, value in zip(BETWEEN, q[2:-1], strict=True):
+        for name, value in zip(BETWEEN, q[len(GROWTH) : -1], strict=True):
             pattern = rf"(?m)(^{name}: {{dist: normal, mean: 0.0, sd: )[^,]+"
             text = replace_once(text, pattern, f"{value:.2f}")
         for (name, field), value in zip(DIRECTION.items(), d, strict=True):

@@ -2,6 +2,7 @@
 
     current: Elyte 10.5                 # leave out in a club test: no club is the golfer's own
     monitor: unknown                    # optional: a name from configs/monitors/profiles.yaml
+    dropped: false                      # were bad shots deleted? With every club that does not say
     clubs:
       Elyte 10.5:
         type: driver                    # or 4i ... 9i
@@ -9,7 +10,7 @@
         average: {ball_speed: 139, launch: 14.2, spin: 3400, carry: 232}
         shots: 8                        # optional: how many are behind the average
         spread: {carry: 13}             # optional: shot-to-shot standard deviations
-        dropped: false                  # optional: were bad shots left out?
+        dropped: 2                      # optional: how many bad shots were left out, or true
       Elyte 9:
         type: driver
         like: Elyte 10.5                # the same head, adjusted
@@ -28,7 +29,7 @@ club needs shots or an average. A spec left out is unknown.
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, NonNegativeInt
 
 from golfpfn.config import load_yaml
 from golfpfn.ingest.schema import ClubAverage, ClubRecord, Session, Shot
@@ -78,7 +79,7 @@ class TypedClub(_Strict):
     changes: dict[str, float] = {}
     average: dict[str, float] | None = None
     spread: dict[str, float] = {}
-    dropped: bool | None = None
+    dropped: bool | NonNegativeInt | None = None
     shots: int | list[dict[str, float]] | None = None
 
     def record(self) -> ClubRecord:
@@ -93,6 +94,7 @@ class TypedSession(_Strict):
     clubs: dict[str, TypedClub]
     monitor: str = "unknown"
     handedness: str = "R"
+    dropped: bool | None = None  # bad shots were deleted, with every club that does not say itself
     source: str | None = None  # where the numbers come from; not used
 
 
@@ -111,23 +113,27 @@ def read_typed(
     typed = TypedSession.model_validate(data)
     if typed.current is not None and typed.current not in typed.clubs:
         raise ValueError(f"current club {typed.current!r} is not among {sorted(typed.clubs)}")
-    shots, averages = [], {}
+    shots, averages, dropped = [], {}, {}
     for label, club in typed.clubs.items():
+        left_out = typed.dropped if club.dropped is None else club.dropped
         if club.average is not None:
             if isinstance(club.shots, list):
                 raise ValueError(f"{label}: give an average or the shots, not both")
             averages[label] = ClubAverage(
                 mean=_si(club.average, READINGS), sd=_si(club.spread, READINGS),
-                shots=club.shots, dropped=club.dropped,
+                shots=club.shots, dropped=left_out,
             )  # fmt: skip
         elif isinstance(club.shots, list):
-            if club.spread or club.dropped is not None:
-                raise ValueError(f"{label}: `spread` and `dropped` go with an average")
+            if club.spread:
+                raise ValueError(f"{label}: `spread` goes with an average")
+            if left_out is not None:
+                dropped[label] = left_out
             shots += [Shot(club=label, **_si(s, READINGS)) for s in club.shots]
         elif club.shots is not None or club.spread or club.dropped is not None:
             raise ValueError(f"{label}: `shots`, `spread` and `dropped` describe a missing average")
     session = Session(
         golfer_id=name, session_id=name, monitor=typed.monitor, handedness=typed.handedness,
         clubs={k: c.record() for k, c in typed.clubs.items()}, shots=shots, averages=averages,
+        dropped=dropped,
     )  # fmt: skip
     return session, typed.current, [k for k in typed.clubs if k != typed.current]

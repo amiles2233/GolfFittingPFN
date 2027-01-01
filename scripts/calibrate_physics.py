@@ -150,12 +150,21 @@ class ImpactFit:
         self.origin_mm = nuisance["origin"].si * 1e3
         self.fat_above_origin = self.pop["fat_height"].si - nuisance["origin"].si
         self.skills = Population.load().skills
+        # Amateurs' mean ball softness (A-125): the stored value until the fit sets its own.
+        self.softness = self.pop["ball_softness_amateur"].spec.mean
         self.clubs = load_catalogue()
+        # Amateurs hit the catalogue's irons; tour players' have the reference plate's stiffer face.
+        self.iron_cor = float(self.clubs["6i"].cor)
         self.base = ImpactParams.load()
         z = torch.randn(self.N // 2, 2, generator=make_generator(0), dtype=torch.float64)
         self.z = torch.cat([z, -z])
         z = torch.randn(1024, 5, generator=make_generator(1), dtype=torch.float64)
         self.z_r22 = torch.cat([z, -z])
+
+    def ball(self, handicap: float) -> float:
+        """Mean ball softness at a handicap: none at tour level, the amateurs' from scratch up."""
+        h = self.anchors["handicap"]
+        return self.softness * float(np.clip((handicap - h["m_tour"]) / -h["m_tour"], 0.0, 1.0))
 
     def turf_loss(self, high: torch.Tensor, origin_mm: float) -> torch.Tensor:
         fat_height = self.fat_above_origin + origin_mm * 1e-3
@@ -196,6 +205,9 @@ class ImpactFit:
         origin_mm = self.origin_mm if origin_mm is None else origin_mm
         inputs, _ = self._row(group, slot, dynamic_loft)
         club = self.clubs[slot]
+        if slot != "driver":
+            tour = group.endswith("_tour")
+            club = club.with_(cor=self.base.cor_reference_plate_iron if tour else self.iron_cor)
         params = replace(self.base, **dict(zip(IMPACT, map(float, theta), strict=True)))
         handicap = self.anchors["handicap"][group]
         strokes = self.skills.from_reference(
@@ -220,6 +232,7 @@ class ImpactFit:
                 strike_high=high,
                 lie_error=zero,
                 turf_loss=zero if slot == "driver" else self.turf_loss(high, origin_mm),
+                ball_softness=zero + self.ball(handicap),
             ),
             club,
             params,
@@ -258,9 +271,12 @@ class ImpactFit:
             strike_high=high,
             lie_error=zero,
             turf_loss=self.turf_loss(high, origin_mm),
+            ball_softness=zero + self.ball(R22_HANDICAP[int(row[-1])]),
         )
         params = replace(self.base, **dict(zip(IMPACT, map(float, theta), strict=True)))
-        out = impact(delivery, self.clubs["6i"], params)
+        professional = row.endswith("_0")
+        cor = self.base.cor_reference_plate_iron if professional else self.iron_cor
+        out = impact(delivery, self.clubs["6i"].with_(cor=cor), params)
         return np.array(
             [
                 out.ball_speed.mean().item() / MPH,
@@ -282,7 +298,8 @@ class ImpactFit:
         def gap(h: float) -> float:
             return self.predict(group, slot, theta, h)[2] - spin
 
-        return brentq(gap, -15.0, 25.0, xtol=0.01)
+        # Spin falls with strike height up to about 15 mm; past that the top edge raises it again.
+        return brentq(gap, -15.0, 15.0, xtol=0.01)
 
     def iron_height(self, group: str, origin_mm: float) -> float:
         """Mean iron strike height (mm from the sweet spot) by R22-01's handicap rows."""
@@ -317,11 +334,12 @@ class ImpactFit:
         loft_guess = np.array([loft_6i + 0.75 * (static[s] - static["6i"]) for s in FREE_LOFT])
         # R22-01 height origin (mm) and loft offset (deg). TrackMan's tour rows take R22-01's strike
         # height for the same group, as the simulated golfers do.
-        other_mean, other_sd = np.array([8.0, 0.0]), np.array([5.0, 1.5])
+        # Then amateurs' mean ball softness (0 a tour-type ball, 1 a low-compression one).
+        other_mean, other_sd = np.array([8.0, 0.0, 0.5]), np.array([5.0, 1.5, 0.5])
         n_other = len(other_mean)
 
         def residuals(q: np.ndarray) -> np.ndarray:
-            theta, (origin, loft) = q[:k], q[k : k + n_other]
+            theta, (origin, loft, self.softness) = q[:k], q[k : k + n_other]
             iron_high = self.iron_height("m_tour", origin)
             r = [(theta - prior_mean) / prior_sd, (q[k : k + n_other] - other_mean) / other_sd]
             for i in range(5):
@@ -343,6 +361,7 @@ class ImpactFit:
         fit = least_squares(residuals, x0, x_scale=x_scale)
         theta = np.round(fit.x[:k], 3)
         origin, loft = np.round(fit.x[k : k + 2], 1)
+        self.softness = round(float(np.clip(fit.x[k + 2], 0.0, 1.0)), 2)
         tour_iron = {g: self.iron_height(g, origin) for g in ("m_tour", "f_tour")}
         tour_lofts = dict(zip(FREE_LOFT, fit.x[k + n_other : k + n_other + n_loft], strict=True))
         tour_lofts["6i"] = loft_6i
@@ -353,6 +372,7 @@ class ImpactFit:
         print("\nimpact:", dict(zip(IMPACT, map(float, theta), strict=True)))
         print("tour iron strike, mm:", {g: round(h, 1) for g, h in tour_iron.items()})
         print(f"R22-01 height origin {origin:+.1f} mm, loft offset {loft:+.1f} deg")
+        print(f"amateurs' mean ball softness {self.softness:.2f} (fitted {fit.x[k + 2]:.2f})")
         print(f"{'group':12s}{'role':9s}{'strike':>8s}   ball mph      launch deg    spin rpm")
         for g in FIT_GROUPS + HOLDOUT_GROUPS:
             h = self.strike_for_spin(g, "driver", theta)
@@ -385,6 +405,7 @@ class ImpactFit:
         population = {
             "iron_loft_per_static_loft": per_static,
             "fat_height": round(self.fat_above_origin * 1e3 + float(origin), 2),
+            "ball_softness_amateur": self.softness,
         }
         return constants, heights, iron_heights, population, nuisance
 
@@ -456,7 +477,9 @@ def main() -> None:
         text = path.read_text()
         for name, value in population.items():
             text, n = re.subn(
-                rf"(?m)^({name}: {{dist: fixed, value: )[^,]+", rf"\g<1>{value}", text
+                rf"(?m)^({name}: {{dist: (?:fixed, value|normal, mean): )[^,]+",
+                rf"\g<1>{value}",
+                text,
             )
             assert n == 1, name
         path.write_text(text)

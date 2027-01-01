@@ -33,12 +33,15 @@ from golfpfn.config import CONFIG_DIR, load_tables, load_yaml
 from golfpfn.rng import make_generator
 from golfpfn.sim.club import ClubSpec
 from golfpfn.sim.golfer import Golfers
+from golfpfn.sim.heads import HeadPrior, rehead
 from golfpfn.sim.measurement import CHANNELS, MONITORS
 from golfpfn.sim.pipeline import Shots, Simulator
-from golfpfn.sim.readings import Devices, device_names
+from golfpfn.sim.readings import GROUPS, Devices, at, device_names
+from golfpfn.sim.session import SessionPrior
 from golfpfn.sim.tier_s import GaussianPopulation, latents
-from golfpfn.tasks.clubs import ClubEffects, SpecKnowledge
-from golfpfn.tasks.encoding import encode_clubs, encode_context, spec_features
+from golfpfn.tasks.clubs import ClubEffects, SpecKnowledge, Years
+from golfpfn.tasks.dropped import DROPPED_SHARES, Dropping, renumbered, what_is_said
+from golfpfn.tasks.encoding import UNSAID, encode_clubs, encode_context, spec_features
 from golfpfn.tasks.schema import TARGETS, TaskBatch
 from golfpfn.utility.holes import Holes
 
@@ -57,6 +60,21 @@ class Tier:
     readings: str = "classes"
     specs: str = "known"  # or "partial" (configs/tasks/specs_known.yaml)
     club_effects: bool = False  # configs/prior/club_effects.yaml
+    heads: bool = False  # heads of any release year (sim/heads.py); needs club_effects
+    session: bool = False  # blocks, warm-up and drift within a session (sim/session.py)
+    strong_share: float = 0.0  # share of golfers drawn as strong players, and their handicaps
+    strong_handicap: tuple[float, float] = (-5.0, 5.0)
+    ragged: float = 0.0  # share of sessions where one club's shots lack a group of readings
+    # None: no shots deleted, and nobody says so. Otherwise (tasks/dropped.py, DROPPED_SHARES):
+    # `share` of sessions have their bad shots deleted, if any; in `uneven` of those only with clubs
+    # other than the golfer's own. In `told` of all sessions someone says whether any were: in
+    # `counted` of those how many with each club, in `each` yes or no for each club, and otherwise
+    # one yes or no for the session, unless only some clubs lost shots: then club by club too.
+    dropped: dict[str, float] | None = None
+    # Evaluation sets: every other club another head at least this many years from club A's; and
+    # sessions that start cold with club A, their order known.
+    year_gap: float = 0.0
+    cold_start: bool = False
     population: str = "full"  # or "gaussian" (sim/tier_s.py)
     population_draws: int = 0
     population_seed: int = 0
@@ -64,7 +82,9 @@ class Tier:
     @classmethod
     def load(cls, name: str, directory: Path = CONFIG_DIR / "tasks") -> "Tier":
         raw = load_yaml(directory / f"{name}.yaml")
-        tier = cls(**raw)
+        tier = cls(**(raw | {"strong_handicap": tuple(raw.get("strong_handicap", (-5.0, 5.0)))}))
+        if tier.heads and not tier.club_effects:
+            raise ValueError(f"{name}: heads of other years need club_effects")
         if tier.flight not in ("ode", "emulator", "emulator_only"):
             raise ValueError(f"{name}: unknown flight model {tier.flight!r}")
         if tier.population not in ("full", "gaussian"):
@@ -73,6 +93,8 @@ class Tier:
             raise ValueError(f"{name}: unknown readings or specs option")
         if tier.readings == "classes" and set(tier.monitors or {"": 0}) - set(MONITORS):
             raise ValueError(f"{name}: monitors must be among {MONITORS}")
+        if tier.dropped is not None and set(tier.dropped) != set(DROPPED_SHARES):
+            raise ValueError(f"{name}: dropped needs {', '.join(DROPPED_SHARES)}")
         return tier
 
 
@@ -96,6 +118,9 @@ class Experiment:
     truth_shots: int = 0
     # Session designs and their weights (SessionMix); None for the original single/second mix.
     sessions: dict[str, dict] | None = None
+    # Whether irons earn strokes for distance (A-141). None, as experiments written before the
+    # credit have it, means they do not; training must say which.
+    iron_credit: bool | None = None
 
     @classmethod
     def load(cls, path: Path) -> "Experiment":
@@ -109,13 +134,26 @@ class Perturbation:
     p_club_a: float
     p_candidate: float
     sd: dict[str, dict[str, float]]  # field -> {"driver": sd, "iron": sd}, SI
+    p_big: float = 0.0  # chance that a changed field moves `big` times as far
+    big: float = 1.0
+    floor: dict[str, float] = dataclasses.field(default_factory=dict)  # field -> least value, SI
 
     @classmethod
     def load(cls, path: Path = CONFIG_DIR / "tasks" / "candidates.yaml") -> "Perturbation":
         tables = {k: t.si for k, t in load_tables(path).items()}
-        p = tables.pop("p_change")
+        p, big = tables.pop("p_change"), tables.pop("big_change")
         sd = {f: tables[f"{f}_change_sd"] for f in PERTURBED}
-        return cls(p_club_a=p["club_a"], p_candidate=p["candidate"], sd=sd)
+        floor = {f: tables[f"{f}_floor"]["least"] for f in ("head_mass", "shaft_mass")}
+        return cls(p["club_a"], p["candidate"], sd, big["p"], big["multiple"], floor)
+
+    def floored(self, club: ClubSpec) -> ClubSpec:
+        """`club` with no mass below what anyone builds, whatever was added to it."""
+        least = {f: getattr(club, f).clamp(min=v) for f, v in self.floor.items()}
+        return club.with_(**least)
+
+    def usual(self) -> "Perturbation":
+        """Without the occasional large change, as tiers before simulator v2 had it."""
+        return dataclasses.replace(self, p_big=0.0)
 
     def __call__(self, club: ClubSpec, n: int, p: float, generator: torch.Generator) -> ClubSpec:
         """n variants of `club` (shape () or (n,)): each field changes with probability p."""
@@ -124,7 +162,12 @@ class Perturbation:
         for name in PERTURBED:
             on = torch.rand(n, generator=generator, dtype=torch.float64) < p
             step = torch.randn(n, generator=generator, dtype=torch.float64) * self.sd[name][kind]
+            if self.p_big > 0:
+                large = torch.rand(n, generator=generator, dtype=torch.float64) < self.p_big
+                step = torch.where(large, self.big * step, step)
             changes[name] = getattr(club, name) + torch.where(on, step, 0.0)
+            if name in self.floor:  # a large change must not leave a club nobody could build
+                changes[name] = changes[name].clamp(min=self.floor[name])
         on = torch.rand(n, generator=generator, dtype=torch.float64) < p
         up = torch.rand(n, generator=generator, dtype=torch.float64) < 0.5
         flex = club.shaft_flex + torch.where(on, torch.where(up, 1.0, -1.0), 0.0)
@@ -276,6 +319,10 @@ class Generator:
     holes: Holes
     knowledge: SpecKnowledge
     effects: ClubEffects
+    heads: HeadPrior
+    years: Years
+    session: SessionPrior
+    dropping: Dropping
     gaussian: GaussianPopulation | None = None  # Tier S golfers
 
     @classmethod
@@ -303,14 +350,19 @@ class Generator:
             gaussian = GaussianPopulation.fit(
                 sim.population, tier.population_draws, tier.population_seed
             )
+        perturb = Perturbation.load(config_dir / "tasks" / "candidates.yaml")
         return cls(
             exp,
             tier,
             sim,
-            Perturbation.load(config_dir / "tasks" / "candidates.yaml"),
-            Holes.load(config_dir / "utility"),
+            perturb if tier.heads else perturb.usual(),
+            Holes.load(config_dir / "utility", iron_credit=bool(exp.iron_credit)),
             SpecKnowledge.load(config_dir / "tasks" / "specs_known.yaml"),
             ClubEffects.load(config_dir / "prior" / "club_effects.yaml"),
+            HeadPrior.load(config_dir / "prior" / "heads.yaml"),
+            Years.load(config_dir / "tasks" / "years.yaml"),
+            SessionPrior.load(config_dir / "prior" / "session.yaml").cold(tier.cold_start),
+            Dropping.load(config_dir / "tasks" / "dropped.yaml"),
             gaussian,
         )
 
@@ -393,8 +445,8 @@ class Generator:
         across = total_lateral + self.holes.aim(mean[..., 3])[..., None]
         if slot == "driver":
             return self.holes.tee_shot(hole[:, None, None], total, across)
-        start = pin if self.holes.iron_distance_credit else pin[:, :1].expand_as(pin)
-        return self.holes.approach(start[..., None], pin[..., None], total, across)
+        pin_a = pin[:, :1].expand_as(pin)
+        return self.holes.iron_shot(pin_a[..., None], pin[..., None], total, across)
 
     def truth(
         self,
@@ -439,16 +491,29 @@ class Generator:
         exp, sim = self.experiment, self.sim
         reference = sim.catalogue[slot]
         kind = "driver" if slot == "driver" else "iron"
-        if self.gaussian is None:
-            golfers = sim.population.sample(m, g)
-        else:
+        if self.gaussian is not None:
             golfers = self.gaussian.sample(m, kind, g)
+        elif self.tier.strong_share > 0:
+            # Some golfers are strong players whatever the population says, so that long hitters
+            # are common enough to learn from (A-135).
+            low, high = self.tier.strong_handicap
+            u = torch.rand(m, 2, generator=g, dtype=torch.float64)
+            handicap = torch.where(
+                u[:, 0] < self.tier.strong_share, low + (high - low) * u[:, 1], torch.nan
+            )
+            golfers = sim.population.sample(m, g, handicap=handicap)
+        else:
+            golfers = sim.population.sample(m, g)
         if not self.tier.mishits:
             golfers = dataclasses.replace(golfers, fat_log_loss_10mm=0.0)
             far = torch.tensor(1.0, dtype=torch.float64)  # 1 m: no strike reaches an edge
             reference = reference.with_(edge_low=-far, edge_high=far)
 
-        club_a = self.perturb(reference, m, self.perturb.p_club_a, g)
+        # The golfer's own club: a head of some year, adjusted.
+        head_a = reference
+        if self.tier.heads:
+            head_a = self.heads.draw(reference, self.years.own(m, g), kind, g)
+        club_a = self.perturb(head_a, m, self.perturb.p_club_a, g)
         candidates = [club_a] + [
             self.perturb(club_a, m, self.perturb.p_candidate, g) for _ in range(exp.candidates - 1)
         ]
@@ -460,6 +525,21 @@ class Generator:
         same_head = torch.ones(m, 1 + len(others), dtype=torch.bool)
         if self.tier.club_effects:
             same_head[:, 1:] = torch.rand(m, len(others), generator=g) < self.knowledge.same_head
+            if self.tier.year_gap > 0:
+                same_head[:, 1:] = False
+            if self.tier.heads:  # another head is of its own year, with all that brings
+                def year() -> torch.Tensor:
+                    if self.tier.year_gap > 0:
+                        return self.years.apart(head_a.year, self.tier.year_gap, g)
+                    return self.years.other(m, g)
+
+                others = [
+                    self.perturb.floored(
+                        rehead(club, head_a, self.heads.draw(reference, year(), kind, g),
+                               ~same_head[:, j])
+                    )
+                    for j, club in enumerate(others, 1)
+                ]  # fmt: skip
             others = [
                 self.effects.apply(club, ~same_head[:, j], kind, g)
                 for j, club in enumerate(others, 1)
@@ -479,9 +559,16 @@ class Generator:
             c = torch.repeat_interleave(torch.arange(len(clubs)), n_shots[i])
             club_of[i, : len(c)] = c
             shot_of[i, : len(c)] = torch.cat([torch.arange(int(x)) for x in n_shots[i]])
+        # What the session does to its shots, and where each falls in it. Queries get none of it.
+        session = self.session.draw(golfers, n_shots, g) if self.tier.session else None
+        order = None
+        if session is not None:
+            told = self.session.order_known(m, g)[:, None] & in_context
+            order = torch.where(told, session.place(club_of, shot_of), 0)
         parts = [
-            sim.swing(golfers, slot, int(n_shots[:, j].max()), g, club)
-            if n_shots[:, j].max() > 0 else None
+            sim.swing(golfers, slot, int(n), g, club, None if session is None else
+                      session.shift(j, int(n)))
+            if (n := n_shots[:, j].max()) > 0 else None
             for j, club in enumerate(clubs)
         ]  # fmt: skip
         shots = assemble(parts, club_of, shot_of)
@@ -489,8 +576,54 @@ class Generator:
 
         specs = torch.stack([spec_features(c, m, slot) for c in clubs], 1)  # (m, clubs, F)
         loft = torch.stack([c.loft.expand(m) for c in clubs], 1).gather(1, club_of)
-        values, state, monitor = self.read(shots, loft, reference, kind, g)
+        seen = shots
+        if self.tier.heads:  # a monitor reads club speed a little differently on another head
+            sd = sim.readings.behavior["club_speed_head_sd"].sample_si((m, 1), g)
+            z = torch.randn(m, len(clubs), generator=g, dtype=torch.float64)
+            factor = torch.exp(torch.where(same_head, 0.0, sd * z)).gather(1, club_of)
+            seen = dataclasses.replace(shots, delivery=dataclasses.replace(
+                shots.delivery, club_speed=shots.delivery.club_speed * factor))  # fmt: skip
+        values, state, monitor = self.read(seen, loft, reference, kind, g)
         state = state * in_context[..., None]
+        if self.tier.ragged > 0:  # one club's shots lack a group of readings the others have
+            u = torch.rand(m, 2, generator=g, dtype=torch.float64)
+            hit = n_shots > 0
+            # One of the clubs that were hit, evenly, in sessions with two or more of them.
+            pick = torch.rand(m, len(clubs), generator=g, dtype=torch.float64)
+            club = torch.where(hit, pick, -1.0).argmax(1)
+            group = (u[:, 0] * len(GROUPS)).long()
+            lost = torch.zeros(m, len(CHANNELS), dtype=torch.bool)
+            for i, channels in enumerate(GROUPS.values()):
+                lost[:, at(*channels)] = (group == i)[:, None]
+            on = (u[:, 1] < self.tier.ragged) & (hit.sum(1) > 1)
+            rows = (club_of == club[:, None]) & on[:, None]
+            state = torch.where(rows[..., None] & lost[:, None, :], 0, state)
+        said = None
+        if self.tier.dropped is not None:
+            # Its own random stream, so that the same seed gives the same golfers, shots and
+            # outcomes whatever was deleted.
+            digest = hashlib.sha256(b"dropped" + g.get_state().numpy().tobytes()).digest()
+            g_drop = torch.Generator().manual_seed(int.from_bytes(digest[:8], "little") >> 1)
+            shares = torch.tensor([self.tier.dropped[k] for k in ("share", "uneven", "told")])
+            u = torch.rand(m, 4, generator=g_drop, dtype=torch.float64)
+            deletes, uneven, told = (u[:, :3] < shares).T
+            bad = self.dropping.bad(values, state > 0, club_of, in_context, g_drop)
+            bad &= in_context & deletes[:, None] & ~(uneven[:, None] & (club_of == 0))
+            in_context = in_context & ~bad
+            counted, each = self.tier.dropped["counted"], self.tier.dropped["each"]
+            # One answer for the session means every club, as in a typed session, so a fitter who
+            # spared the golfer's own club answers club by club.
+            by_club = uneven | (u[:, 3] < counted + each)
+            said = what_is_said(bad, club_of, told, u[:, 3] < counted, by_club)
+            if order is not None:
+                order = renumbered(order, in_context)
+            # The remaining shots close up, as a session's rows always come first.
+            up = (~in_context).long().argsort(dim=1, stable=True)
+            in_context, club_of = in_context.gather(1, up), club_of.gather(1, up)
+            order = None if order is None else order.gather(1, up)
+            values, state = (x.gather(1, up[..., None].expand_as(x)) for x in (values, state))
+            state = state * in_context[..., None]
+            said = torch.where(in_context, said.gather(1, up), UNSAID)
         known = self.knowledge.draw(m, len(clubs), g) if self.tier.specs == "partial" else None
         # Club A is number 0; the others' numbers mean nothing, so they are shuffled.
         number = 1 + torch.rand(m, len(clubs) - 1, generator=g).argsort(-1)
@@ -498,7 +631,7 @@ class Generator:
         number = torch.where((n_shots > 0) | (torch.arange(len(clubs)) == 0), number, -1)
         rows = encode_clubs(specs, known, same_head, number)
         shot_clubs = rows[torch.arange(m)[:, None], club_of] * in_context[..., None]
-        context = encode_context(shot_clubs, values, state)
+        context = encode_context(shot_clubs, values, state, order, said)
         query = rows[:, [0, *range(3, len(clubs))]]
 
         # Queries: true outcomes of fresh shots with each candidate, and their strokes gained.

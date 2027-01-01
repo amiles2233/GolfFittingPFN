@@ -1,0 +1,42 @@
+# The same statistic (mean, not median, over golfers) for men with a blade 5-iron: Wallace et al. (2021),
+# Part II, Table 3, accepted version p. 11. Categories: handicap under 6, 6 to 12, over 12. Another sample.
+club_speed:
+  unit: m/s
+  source_id: wallace-2021-5iron
+  confidence: well-established
+  values: {5i_1: 0.2, 5i_2: 0.3, 5i_3: 0.4}
+club_speed_median:
+  unit: m/s
+  source_id: wallace-2021-5iron
+  confidence: well-established
+  values: {5i_1: 40.0, 5i_2: 38.4, 5i_3: 38.4}
+face_angle:
+  unit: deg
+  source_id: wallace-2021-5iron
+  confidence: well-established
+  values: {5i_1: 1.1, 5i_2: 1.4, 5i_3: 1.9}
+path:
+  unit: deg
+  source_id: wallace-2021-5iron
+  confidence: well-established
+  values: {5i_1: 0.8, 5i_2: 1.0, 5i_3: 1.6}
+attack_angle:
+  unit: deg
+  source_id: wallace-2021-5iron
+  confidence: well-established
+  values: {5i_1: 0.5, 5i_2: 0.5, 5i_3: 0.7}
+dynamic_loft:
+  unit: deg
+  source_id: wallace-2021-5iron
+  confidence: well-established
+  values: {5i_1: 0.8, 5i_2: 1.0, 5i_3: 1.6}
+strike_toe:
+  unit: mm
+  source_id: wallace-2021-5iron
+  confidence: well-established
+  values: {5i_1: 4.2, 5i_2: 4.9, 5i_3: 6.6}
+strike_high:
+  unit: mm
+  source_id: wallace-2021-5iron
+  confidence: well-established
+  values: {5i_1: 2.9, 5i_2: 4.3, 5i_3: 5.9}

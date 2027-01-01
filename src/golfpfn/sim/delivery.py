@@ -6,11 +6,46 @@ no spec explains (`ClubSpec.effect_*`), then
 shot-to-shot noise is added.
 """
 
+from typing import Any
+
 import torch
 
+from golfpfn.backend import TORCH
 from golfpfn.sim.club import ClubSpec
 from golfpfn.sim.golfer import Golfers
 from golfpfn.sim.impact import Delivery
+
+
+def speed_response(
+    a: dict[str, Any],
+    club: dict[str, Any],
+    reference: dict[str, Any],
+    knee: float,
+    butt_offset: float,
+    grip_radius: float,
+    ops: Any = TORCH,
+) -> Any:
+    """Log of the factor on a golfer's club speed with `club` in place of `reference`.
+
+    Speed goes as length to a power times the club's inertia about the grip end to a negative
+    power, both the golfer's own. Within `knee` of the reference length the first power applies
+    and beyond it, either way, a second one, which is wider. Inertia is the head and a uniform
+    shaft about a point `butt_offset` from the butt, and the grip at `grip_radius` from it.
+    `club` and `reference` map length, head_mass, shaft_mass and grip_mass to values.
+    """
+
+    def inertia(c: dict[str, Any]) -> Any:
+        arm = c["length"] - butt_offset
+        return c["head_mass"] * arm**2 + c["shaft_mass"] * arm**2 / 3.0 + c["grip_mass"] * (
+            grip_radius**2
+        )
+
+    near = reference["length"] + ops.clip(club["length"] - reference["length"], -knee, knee)
+    return (
+        a["speed_length_power"] * ops.log(near / reference["length"])
+        + a["speed_length_power_far"] * ops.log(club["length"] / near)
+        - a["speed_inertia_power"] * ops.log(inertia(club) / inertia(reference))
+    )
 
 
 def mean_delivery(
@@ -46,17 +81,21 @@ def mean_delivery(
     d_face = club.face_address - reference.face_address
     d_cg_toe = club.cg_toe - reference.cg_toe
 
+    parts = ("length", "head_mass", "shaft_mass", "grip_mass")
+    response = speed_response(
+        a,
+        {f: getattr(club, f) for f in parts},
+        {f: getattr(reference, f) for f in parts},
+        golfers.speed_length_knee,
+        golfers.inertia_butt_offset,
+        golfers.inertia_grip_radius,
+    )
     delivery = Delivery(
-        club_speed=(
-            speed
-            + a["speed_per_length"] * d_length
-            + a["speed_per_head_mass"] * d_head
-            + a["speed_per_shaft_mass"] * d_shaft
-            + a["speed_per_flex"] * d_flex
-        )
+        club_speed=(speed * torch.exp(response) + a["speed_per_flex"] * d_flex)
         * torch.exp(club.effect_speed_log),
         attack_angle=attack
         + a["attack_per_length"] * d_length
+        + a["attack_per_head_mass"] * d_head
         + a["attack_per_shaft_mass"] * d_shaft,
         path=base(golfers.path) + a["path_per_length"] * d_length,
         dynamic_loft=loft
@@ -107,12 +146,17 @@ def deliver(
     iron7: ClubSpec,
     n_shots: int,
     generator: torch.Generator,
+    shift: torch.Tensor | None = None,
 ) -> Delivery:
-    """n_shots swings per golfer; every field has shape (n, n_shots)."""
+    """n_shots swings per golfer; every field has shape (n, n_shots). `shift` (n, n_shots, 7) is
+    added to each shot's delivery, by SHOT_CHANNELS: what the session does to it (sim/session.py).
+    """
     mean, log_spread = mean_delivery(golfers, club, reference, iron7)
     chol = torch.linalg.cholesky(golfers.shot_corr)
     z = torch.randn(golfers.n, n_shots, chol.shape[-1], generator=generator, dtype=torch.float64)
     noise = (z @ chol.mT) * (golfers.shot_sd * torch.exp(log_spread)[:, None])[:, None, :]
+    if shift is not None:
+        noise = noise + shift
     speed, attack, path, face, loft, toe, high = noise.unbind(-1)
     strike = 1.0 - (1.0 - golfers.iron_strike_scale) * (1.0 - club.is_driver.expand(golfers.n))
     strike = strike[:, None]
@@ -122,7 +166,7 @@ def deliver(
     # An iron that arrives low meets the ball high on the face and the turf first: a fat shot.
     # Drives are teed up, so they are spared.
     on_turf = 1.0 - club.is_driver.expand(golfers.n)[:, None]
-    turf_loss = on_turf * fat_loss(
+    turf_loss = (on_turf * club.sole.expand(golfers.n)[:, None]) * fat_loss(
         strike_high, golfers.fat_height, golfers.fat_log_loss_10mm, golfers.fat_power
     )
     return Delivery(
@@ -135,4 +179,5 @@ def deliver(
         strike_high=strike_high,
         lie_error=m.lie_error.expand(golfers.n, n_shots),
         turf_loss=turf_loss,
+        ball_softness=golfers.ball_softness[:, None].expand(golfers.n, n_shots),
     )

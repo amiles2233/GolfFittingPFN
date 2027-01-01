@@ -21,7 +21,7 @@ from golfpfn.ingest.typed import read_typed
 from golfpfn.recommend import advise
 from golfpfn.rng import make_generator
 from golfpfn.sim.measurement import CHANNELS
-from golfpfn.tasks.encoding import CLUB_FEATURES, decode_context
+from golfpfn.tasks.encoding import CLUB_FEATURES, CONTEXT_FEATURES, decode_context
 from golfpfn.units import DEG, MPH, RPM, YARD
 from test_recommend import CALIBRATION, catalogue, model  # noqa: F401
 
@@ -142,6 +142,47 @@ def test_advice_from_averages(model, catalogue):  # noqa: F811
         advise(session, current, candidates, model, CALIBRATION, catalogue)
 
 
+def test_the_tool_asks_whether_bad_shots_were_deleted(model, catalogue):  # noqa: F811
+    shots = [{"ball_speed": 138 + i, "launch": 13, "spin": 3000, "carry": 230 + i}
+             for i in range(6)]  # fmt: skip
+    clubs = {"ten": {"type": "driver", "loft": 10.5, "shots": shots},
+             "nine": REQUEST["clubs"]["nine"] | {"shots": shots}}  # fmt: skip
+
+    def ask(net=model, nine=None, **top):
+        mine = clubs if nine is None else clubs | {"nine": clubs["nine"] | {"dropped": nine}}
+        session, current, _ = read_typed({"current": "ten", "clubs": mine} | top)
+        others = {"nine": session.clubs["nine"]}
+        a = advise(session, current, others, net, CALIBRATION, catalogue)
+        return a, [w for w in a.warnings if "delete" in w]
+
+    silent, asked = ask()
+    assert len(asked) == 1 and "how many bad shots were deleted with ten, nine?" in asked[0]
+    yes, asked = ask(dropped=True)
+    assert not asked
+    no, asked = ask(dropped=False)
+    assert not asked
+    assert len({a.options[0].expected for a in (silent, yes, no)}) == 3  # the network is told
+    mixed, asked = ask(dropped=False, nine=True)  # a club may answer for itself
+    assert not asked
+    two, asked = ask(dropped=False, nine=2)  # or say how many
+    assert not asked
+    assert len({a.options[0].expected for a in (no, mixed, two)}) == 3
+
+    # An older network cannot be told: it says so if shots were deleted, and answers the same.
+    net = type(model.model)(dataclasses.replace(model.model.cfg, layout=3)).eval()
+    old = dataclasses.replace(model, model=net)
+    (a, said), (b, quiet) = ask(old, dropped=True), ask(old)
+    assert a.options == b.options and len(said) == 1 and "cannot allow" in said[0] and not quiet
+
+
+def test_an_average_passes_on_that_shots_were_left_out():
+    for answer in (True, False, None, 3):
+        clubs = {"ten": REQUEST["clubs"]["ten"] | {"dropped": answer}}
+        session, _, _ = read_typed({"current": "ten", "clubs": clubs})
+        version = rebuild(session, Patterns.load(), Settings.load(), make_generator(0))[0]
+        assert version.dropped.get("ten") is answer
+
+
 def test_an_average_can_be_compared_with_shots(model, catalogue):  # noqa: F811
     shots = [{"ball_speed": 138 + i, "launch": 13, "spin": 3000, "carry": 230 + i}
              for i in range(6)]  # fmt: skip
@@ -190,7 +231,11 @@ def test_simulated_sessions_reported_as_averages(classes_generator):
         assert torch.equal(got_n, n)
         assert torch.allclose(got_mean, mean, rtol=1e-4, atol=1e-4)
         speed = CHANNELS.index("ball_speed")
-        assert torch.allclose(got_sd[:, speed], sd[:, speed], rtol=1e-3)
+        # A spread that would take a made-up shot below zero is shrunk: only for the most erratic
+        # golfers (a spread above a quarter of the mean), and never widened.
+        steady = sd[:, speed] < 0.25 * mean[:, speed]
+        assert steady.any() and (got_sd[:, speed] <= sd[:, speed] * 1.001).all()
+        assert torch.allclose(got_sd[steady, speed], sd[steady, speed], rtol=1e-3)
         # The clubs are the ones that were hit.
         k = len(CLUB_FEATURES)
         for i in range(8):
@@ -208,6 +253,22 @@ def test_simulated_sessions_reported_as_averages(classes_generator):
         a_now = context[i, mask[i] & (decode_context(context)["club"][i] == 0)]
         a_then = batch.context[i, batch.context_mask[i] & (before["club"][i] == 0)]
         assert torch.equal(a_now, a_then)
+
+    # Where someone said nothing was deleted, and then shots are left out, the answer becomes yes.
+    said = batch.context.clone()
+    for k in ("dropped_known", "dropped_count_known"):
+        said[..., CONTEXT_FEATURES.index(k)] = batch.context_mask.to(said)
+    b = dataclasses.replace(batch, context=said)
+    how = Reporting(0.0, 1.0, 1.0, 1.0, (0.5, 0.5))
+    (context, mask), *_ = averaged(b, how, patterns, settings, make_generator(3))[0]
+    d = decode_context(context)
+    assert d["dropped_known"][mask].all() and d["dropped"][mask].double().mean() > 0.9
+    # and the number is that of the shots left out of each club.
+    assert d["dropped_count_known"][mask].all()
+    for c in range(3):
+        then, now = (m & (x["club"] == c) for m, x in ((batch.context_mask, before), (mask, d)))
+        left_out = then.sum(1) - now.sum(1)
+        assert (d["dropped_count"] == left_out[:, None])[now].all()
 
 
 def test_patterns_are_valid(task_generator):

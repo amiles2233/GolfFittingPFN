@@ -4,6 +4,7 @@ import dataclasses
 
 import pytest
 import torch
+from scipy import stats
 
 from golfpfn.ingest.schema import ClubRecord, Session, Shot
 from golfpfn.models.pfn.bars import Bars
@@ -21,11 +22,12 @@ from golfpfn.recommend import (
     distance,
     features,
     shots_with,
+    standings,
 )
 from golfpfn.rng import make_generator
 from golfpfn.runs import file_hash
 from golfpfn.sim.club import load_catalogue
-from golfpfn.tasks.encoding import unchanged
+from golfpfn.tasks.encoding import HIDEABLE, unchanged
 from golfpfn.tasks.generator import Perturbation
 from golfpfn.tasks.schema import TARGETS
 from golfpfn.units import DEG, YARD
@@ -56,7 +58,26 @@ TESTS = ClubTests(
 )
 
 
-def test_fit_recovers_a_known_calibration():
+# The same with coefficients for how far apart two heads' release years are (simulator v2).
+# CALIBRATION itself is in the form of before, which must keep loading and working.
+WITH_YEARS = Calibration(
+    0.8, 0.9, [*CALIBRATION.log_scale, 0.2, 0.1], 4.0, "none",
+    slope_more=(*CALIBRATION.slope_more, -0.1),
+)  # fmt: skip
+
+
+def test_a_calibration_from_before_release_years_ignores_them():
+    x = torch.randn(50, N_FEATURES, generator=make_generator(1), dtype=torch.float64)
+    changed = x.clone()
+    changed[:, -2:] += 1.0
+    predicted = torch.full((50,), 0.02, dtype=torch.float64)
+    assert torch.equal(CALIBRATION.scale(x), CALIBRATION.scale(changed))
+    assert torch.equal(CALIBRATION.centre(x, predicted), CALIBRATION.centre(changed, predicted))
+    assert not torch.equal(WITH_YEARS.scale(x), WITH_YEARS.scale(changed))
+    assert CALIBRATION.checked.__func__ is WITH_YEARS.checked.__func__
+
+
+def test_fit_recovers_a_known_calibration(CALIBRATION=WITH_YEARS):
     g = make_generator(0)
     n = 40_000
     x = torch.zeros(n, N_FEATURES, dtype=torch.float64)
@@ -175,7 +196,8 @@ def test_a_candidate_nobody_can_compare_is_flagged(model, catalogue):
     s = session("aaaaaaaaaaa")
     longer = {"longer": ClubRecord(slot="8i", length=0.95)}
     a = advise(s, "a", longer, model, CALIBRATION, catalogue)
-    assert any("8 of 8 spec changes are unknown" in w for w in a.warnings)
+    n = HIDEABLE.index("year")  # every spec; the release year is not one a fitter changes
+    assert n == 8 and any(f"{n} of {n} spec changes are unknown" in w for w in a.warnings)
     assert a.options[0].chance != 0.0  # it is another club, not the same one
 
 
@@ -311,3 +333,91 @@ def test_little_evidence_never_turns_a_prediction_around():
     predicted = torch.tensor([0.05], dtype=torch.float64)
     assert wary.centre(x, predicted) == 0.0
     assert float(wary.chance(x, predicted)) == pytest.approx(0.5)
+
+
+def test_a_network_uses_its_own_description_of_training_when_it_has_one(tmp_path, monkeypatch):
+    """Typical spreads and covered ranges belong to the prior a network was trained on."""
+    from golfpfn import recommend as module
+
+    shared = tmp_path / "patterns.json"
+    monkeypatch.setattr(module, "ARTIFACT", tmp_path / "advice.json")
+    checkpoint = tmp_path / "runs" / "some_network" / "best.pt"
+    assert module.own(None, shared) == shared
+    assert module.own(checkpoint, shared) == shared  # none of its own yet
+    mine = tmp_path / "some_network" / "patterns.json"
+    mine.parent.mkdir()
+    mine.write_text("{}")
+    assert module.own(checkpoint, shared) == mine
+
+
+def test_the_best_of_two_clubs_is_the_head_to_head():
+    gain = torch.tensor([[[0.0, 0.03], [-0.03, 0.0]]], dtype=torch.float64)
+    scale = torch.tensor([[[0.0, 0.05], [0.05, 0.0]]], dtype=torch.float64)
+    best, worst, expected = standings(gain, scale, 5.0)
+    p = best[0]
+    assert float(p[1]) == pytest.approx(stats.t.cdf(0.03 / 0.05, 5.0), abs=0.01)
+    assert float(p.sum()) == pytest.approx(1)
+    assert worst[0].tolist() == pytest.approx(p.flip(0).tolist())
+    assert expected[0].tolist() == pytest.approx([-0.015, 0.015])
+
+
+def test_chances_of_being_the_best_follow_the_head_to_heads():
+    def ask(value, spread):
+        v = torch.tensor(value, dtype=torch.float64)
+        return standings((v - v[:, None])[None], torch.tensor([spread]).double(), 6.0)[0][0]
+
+    even = [[0.0, 1.0, 1.0], [1.0, 0.0, 1.0], [1.0, 1.0, 0.0]]
+    assert ask([0.0, 0.0, 0.0], even).tolist() == pytest.approx([1 / 3] * 3, abs=0.01)
+    a, b, c = ask([0.0, 0.5, 1.0], even).tolist()
+    assert a < b < c and a + b + c == pytest.approx(1)
+    # Two clubs that hardly differ share their chance: neither can be the best by much.
+    twins = [[0.0, 0.01, 1.0], [0.01, 0.0, 1.0], [1.0, 1.0, 0.0]]
+    assert float(ask([0.0, 0.0, 0.0], twins)[2]) == pytest.approx(0.5, abs=0.01)
+    # Spreads that fit no shape (1 + 1 < 3) still give chances.
+    odd = ask([0.0, 0.0, 0.0], [[0.0, 1.0, 3.0], [1.0, 0.0, 1.0], [3.0, 1.0, 0.0]])
+    assert odd.isfinite().all() and float(odd.sum()) == pytest.approx(1)
+
+
+def test_the_best_club_is_named_from_three_hit_on(model, catalogue):
+    shots = [Shot(club=c, ball_speed=60.0 + i + 2 * (c == "b"), carry=200.0 + 3 * i)
+             for c in "abc" for i in range(6)]  # fmt: skip
+    lofts = {"a": 9, "b": 9, "c": 10.5}
+
+    def ask(order, hit="abc", lofts=lofts):
+        s = Session(golfer_id="g", session_id="s", shots=[s for s in shots if s.club in hit],
+                    clubs={k: ClubRecord(slot="driver", loft=lofts[k] * DEG)
+                           for k in order})  # fmt: skip
+        return compare(s, model, TESTS, catalogue).standings
+
+    one, other = ask("abc"), ask("cba")
+    assert set(one) == set("abc")
+    for name, total in (("best", 1), ("worst", 1), ("gain", 0)):
+        values = {k: getattr(s, name) for k, s in one.items()}
+        assert sum(values.values()) == pytest.approx(total, abs=1e-9)
+        assert values == pytest.approx({k: getattr(other[k], name) for k in values}, abs=1e-6)
+    assert ask("abc", hit="ab") == {} and ask("ab", hit="ab") == {}
+
+
+def test_every_club_gets_two_average_carries(model, catalogue):
+    """All shots, and without the bad ones; the advice itself does not change."""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
+    from recommend import text
+
+    from golfpfn.carry import KINDS, N_FEATURES, Shown
+
+    zero = [0.0] * N_FEATURES
+    shown = Shown({k: zero for k in KINDS}, {k: [-2.0, *zero[1:]] for k in KINDS},
+                  {k: 1.28 for k in KINDS}, 0.775, "x")  # fmt: skip
+    s = session("ab")
+    ask = (s, "a", {"b": s.clubs["b"]}, model, CALIBRATION, catalogue)
+    without, a = advise(*ask), advise(*ask, shown=shown)
+    assert a.options == without.options and not without.carries
+    assert set(a.carries) == {"a", "b"}
+    for both in a.carries.values():
+        assert all(low < middle < high for middle, low, high in both)
+    assert "with bad shots taken out" in text(a) and "with bad shots" not in text(without)
+    with pytest.raises(ValueError, match="other kind of session"):
+        advise(*ask, shown=dataclasses.replace(shown, averages=True))

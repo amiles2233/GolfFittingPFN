@@ -1,0 +1,15 @@
+# As v5_carry_gap.yaml, for sessions reported as averages (src/golfpfn/averages.py, A-118).
+model: v5_tier_f_train/best.pt
+fit: v5_advice_fit-seed20320133           # 8,192 golfers
+run: v5_mix-seed20320122          # tested on these
+shifted: v5_mix-seed20320122-adaptation_wide
+seed: 20320134
+short:                  # A-119
+  shots: [3, 12]
+  p_only_current: 0.5
+averages:
+  p_mixed: 0.2          # the current club's shots known, the other clubs' averaged
+  p_spread: 0.5
+  p_count: 0.5
+  p_dropped: 0.5        # on top of those the sessions lost already (A-142); where someone answers, the answer is true
+  dropped: [0.0, 0.5]   # share of each club's shots left out, worst first

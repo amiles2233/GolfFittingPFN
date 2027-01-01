@@ -1,7 +1,7 @@
 # Phase 8: the PFN retrained after the flight, bounce and golfer corrections, on any launch monitor,
 # with specs unknown and club differences no spec explains (docs/design.md, "Next retrain"). Task
 # settings as Phase 7 otherwise. One shard is one training batch.
-tier: tier_f
+tier: tier_f_phase8
 seed: 20270101
 tasks_per_shard: 64
 shards: 1
@@ -16,6 +16,7 @@ sessions:
   second: {weight: 0.1, a: [10, 25]}
   probe: {weight: 0.2, a: [10, 25], probe: [5, 15], multiple: 2.0}
   candidates: {weight: 0.4, a: [5, 15], each: [3, 10]}
+iron_credit: false   # irons earned nothing for distance (A-141)
 training:
   model: pfn_small
   device: mps

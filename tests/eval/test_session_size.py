@@ -1,5 +1,6 @@
 """Session-size study: sessions of a design for a known golfer, and the decision rule."""
 
+import dataclasses
 from pathlib import Path
 
 import pytest
@@ -21,6 +22,7 @@ from golfpfn.rng import make_generator
 from golfpfn.sim.measurement import CHANNELS
 from golfpfn.tasks.encoding import SPEC_FIELDS, decode_context
 from golfpfn.tasks.generator import MAX_FLEX, PERTURBED, Generator
+from golfpfn.utility.holes import Holes
 
 ROOT = Path(__file__).parents[2]
 FIXTURES = ROOT / "tests" / "fixtures"
@@ -100,10 +102,12 @@ def test_decide_ties_identical_candidates(gen, batch):
     assert esg[1] == esg[0]
 
 
+@pytest.mark.parametrize("credit", [False, True])
 @pytest.mark.parametrize("row", [0, 1])
-def test_plain_average_matches_score(gen, batch, row):
+def test_plain_average_matches_score(gen, batch, row, credit):
     """With equal shots per club, the plain average is Generator.score on the layout that
     Generator.truth builds, averaged over shots (and over hole multiples for a driver)."""
+    gen = dataclasses.replace(gen, holes=Holes.load(iron_credit=credit))
     golfers = golfers_from_latent(gen, batch.latent[row][None])
     slot, clubs = query_clubs(batch.query[row], gen.sim.catalogue)
     g = make_generator(11, row)

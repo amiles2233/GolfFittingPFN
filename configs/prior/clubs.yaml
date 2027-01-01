@@ -30,8 +30,8 @@ cg_depth:
   unit: mm
   source_id: us7559850-iron-heads
   confidence: plausible
-  note: 3, 6 and 9 irons are 7.2, 8.7, 11.3 mm in the source; others interpolated. The driver value is ours.
-  values: {driver: 38.0, 4i: 7.7, 5i: 8.2, 6i: 8.7, 7i: 9.6, 8i: 10.4, 9i: 11.3}
+  note: 3, 6 and 9 irons are 7.2, 8.7, 11.3 mm in the source; others interpolated. The driver value is between the 35 mm centre of 2019 models (mygolfspy-2019-cg-moi) and the deeper heads since.
+  values: {driver: 36.0, 4i: 7.7, 5i: 8.2, 6i: 8.7, 7i: 9.6, 8i: 10.4, 9i: 11.3}
 cg_toe:
   unit: mm
   source_id: own-judgment
@@ -46,10 +46,10 @@ face_address:
   values: {driver: 0, 4i: 0, 5i: 0, 6i: 0, 7i: 0, 8i: 0, 9i: 0}
 cg_high:
   unit: mm
-  source_id: own-judgment
-  confidence: guess
-  note: Sweet spot taken to be at the face centre. Strike heights in the population are therefore relative to the sweet spot.
-  values: {driver: 0, 4i: 0, 5i: 0, 6i: 0, 7i: 0, 8i: 0, 9i: 0}
+  source_id: mygolfspy-2019-cg-moi
+  confidence: plausible
+  note: Driver, from a chart of 2019 models, whose centres of gravity sit 0 to 5.4 mm above the line square to the face through its centre, middle about 2.5. Irons are taken to have the sweet spot at the face centre, a guess.
+  values: {driver: 2.5, 4i: 0, 5i: 0, 6i: 0, 7i: 0, 8i: 0, 9i: 0}
 moi_vertical:
   unit: g*cm^2
   source_id: us7559850-iron-heads
@@ -110,3 +110,15 @@ edge_high:
   confidence: guess
   note: Top of the face relative to the sweet spot.
   values: {driver: 27, 4i: 25, 5i: 26, 6i: 27, 7i: 28, 8i: 30, 9i: 32}
+cor:
+  unit: "1"
+  source_id: randa-r19-driver-distance
+  confidence: plausible
+  note: Nominal restitution of the face. Driver, modern conforming heads push the 0.83 limit (p. 5). The iron value is ours, for a thin-faced game-improvement head; a tour player's blade is cor_reference_plate_iron in configs/physics/impact.yaml. A-126.
+  values: {driver: 0.83, 4i: 0.80, 5i: 0.80, 6i: 0.80, 7i: 0.80, 8i: 0.80, 9i: 0.80}
+year:
+  unit: "1"
+  source_id: ping-g430-specs
+  confidence: plausible
+  note: Release year of the reference heads. The irons' is the source's model year; the driver is taken as the same.
+  values: {driver: 2023, 4i: 2023, 5i: 2023, 6i: 2023, 7i: 2023, 8i: 2023, 9i: 2023}

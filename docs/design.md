@@ -29,7 +29,8 @@ These are choices about the inference problem, not physical claims.
    prior-driven in those dimensions. Evaluation is stratified by spec distance |B − A| and by
    one-club vs. two-club contexts.
 4. **Iron utility is proximity to a target at the golfer's own mean carry with that club.**
-   Distance credit is a separate, configurable term.
+   Distance credit is a separate, configurable term (`iron_credit` in an experiment, A-141). No
+   network trained up to 2026-12-30 has it.
 5. **Standard conditions.** Sea level, no wind, fixed temperature, one ball model with small
    nuisance variation, golfers normalized to right-handed.
 6. **PFN calibration is an average-over-the-prior property.** Per-task correctness is tested only
@@ -806,7 +807,7 @@ the earlier prior.
 ## Next retrain: checklist
 
 Logged 2026-12-26. All nine steps are done (2026-12-27); results are in "Phase 8 results" below. The new network
-is the default since the same day. In order, since each step changed what the next was fitted to.
+was the default from that day to 2026-12-30, when simulator v2's replaced it. In order, since each step changed what the next was fitted to.
 
 1. *Golfers.* Distances are short and iron gaps about half the real ones ("Public data"; "Do our golfers hit
    it far enough?" below). Scored 2026-12-26: distance does not measurably hurt advice, so it should not hold up
@@ -1247,6 +1248,41 @@ golfer's own club is hidden and one of the others is called club A.
 carry fell in the 80% range predicted before the second club was hit, and the fifth was no more than ordinary shot noise. That is some support for
 the carry ranges, and little: about 30 to 50 golfers would settle it. The odds are still checked on simulated golfers only. See "Do the carry
 ranges hold on these golfers?" in `docs/video_screening.md`.
+
+**Three or more clubs** (2026-12-29). With three or more clubs hit, `compare` also says where each stands: its chance of being the best and of
+being the worst (by strokes, by however little), and what it is expected to gain on the average of the clubs hit. The network is not asked
+anything new. `standings` joins the calibrated head-to-heads: the spreads of all the differences between the clubs fix how their values vary
+together, and 100,000 seeded draws count how often each comes out first and last. The joint shape, a Student t with one shared tail, is our
+choice (A-140). The clubs are listed by expected gain: a club can be the likeliest best and the likeliest worst at once. Clubs nobody hit are left out. So is the whole block when two of the clubs are the same one.
+
+`scripts/check_best_club.py` tests it on simulated golfers who hit three clubs, none of them their own. Nothing was fitted to them. Whole
+sessions, 5,800 golfers a row:
+
+| | Favorite: said / truly the best | Longest average carry: truly the best |
+|---|---|---|
+| Phase 8 network, shots | 53 / 54 | 38% |
+| Phase 8 network, averages | 51 / 52 | 38% |
+| Phase 8 network, adaptation twice as variable | 55 / 53 | 41% |
+| v2 network, shots, on its own prior | 57 / 59 | 36% |
+
+What a choice is worth, Phase 8 network, from shots (the 4,719 golfers whose monitor gives carry), against the average of the three clubs:
+
+| Club taken | True gain per 100 shots | Truly the best / worst | Middle 80% of golfers |
+|---|---|---|---|
+| At random | 0 | 33 / 33% | -5.0 to +4.9 |
+| Longest average carry | +0.6 | 38 / 29% | -4.2 to +5.5 |
+| The favorite (highest chance of being the best) | +2.1 | 54 / 19% | -2.1 to +7.6 |
+| The highest expected gain | +2.2 | 54 / 18% | -1.9 to +7.6 |
+| The truly best | +4.0 | 100 / 0% | +0.6 to +8.9 |
+
+1. *The numbers mean what they say.* On shots, chances of being best or worst hold to within about 3 points in every tenth, and the expected
+   gain to within 0.4 strokes per 100. From averages, chances of being the best under 10% (6% stated) come true about 9% of the time. With
+   adaptation twice as variable, chances of 70 to 80% are about 6 points too high.
+2. *Clubs hit 3 to 10 times each rarely settle it,* and the favorite is truly the best about half the time. It still pays: the favorite beats
+   the average of the three for 71% of golfers. At under 45% stated it gains 0.5 per 100 shots; at over 70%, 6.8.
+3. *Drivers gain little:* 0.8 per 100 drives, against 0.5 for the longest carry; with adaptation twice as variable the two are level.
+4. *It judges strokes.* Irons earn nothing for distance, so the longest iron is the best no more often than chance, and part of the irons' gain
+   over taking the longest (3.1 against 0.6) is that choice of score.
 
 ## Future work
 
@@ -1696,6 +1732,25 @@ simulator, script not kept:
 A test that could inform the prior: shot-level rows with club delivery, balls alternated at random,
 and one outlier rule for both (this one dropped 4 of 25 Pro V1 7-irons and none of 5 Kirklands). A
 200 rpm 7-iron spin gap needs about 35 to 55 shots per ball (2.8 SE, about 80% power).
+
+**Blog post: what is a missing value?** (logged 2026-12-28, idea only.) How different approaches treat missing
+data, for a general reader, with the launch monitor as the running example: a partial view of a hidden swing.
+Four answers:
+- *a hole to patch:* impute, then model;
+- *a value in its own right:* CatBoost, which can split on "missing";
+- *an unknown like any other:* hierarchical Bayes and multiple imputation, which average over it;
+- *the same, with the averaging learned in advance:* PFNs, trained on simulated sessions with gaps.
+
+*Point to make.* The divide is between a gap as a problem with the table and the table as a partial view of
+something hidden. It is not in the encoding: our network and TabPFN (installed code, up to v3.5) both use a
+placeholder and a flag, as ordinary regression has for decades.
+
+*Example.* Ball speed and carry alone, held out of training: 80% intervals for lateral hold 53% of shots for
+CatBoost, 79% for the network, 82% for TabPFN-4 and the hierarchical model ("CatBoost and TabPFN-4 comparison").
+
+*Say plainly.* That is one mix, on simulated golfers, and CatBoost and TabPFN-4 saw session summaries, not shots.
+On choice, CatBoost on equal data is not clearly behind. A PFN inherits its prior's story about gaps: ours says
+they do not depend on how the shot was hit (A-113, a guess). Outside claims need sources opened first.
 
 ## Phases
 

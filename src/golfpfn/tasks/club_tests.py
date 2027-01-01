@@ -60,10 +60,37 @@ def club_tests(batch: TaskBatch, both_hit: bool, p_other: float, g: torch.Genera
     usable = (asked > 0) & ~unchanged(batch.query)
     keep = usable.sum(1) >= 2
     b, asked, hit = batch[keep], asked[keep], hit[keep]
-    i, j = torch.multinomial(usable[keep].double(), 2, generator=g).T
-    row = torch.arange(b.n)
-    first, second = asked[row, i][:, None], asked[row, j][:, None]
+    pair = torch.multinomial(usable[keep].double(), 2, generator=g)
     others = torch.rand(b.n, MAX_CLUBS, generator=g) < p_other
+    return _test(b, asked, hit, pair, others, both_hit)
+
+
+def all_pairs(batch: TaskBatch) -> dict[tuple[int, int], TaskBatch]:
+    """For golfers who hit every candidate, all of them different: the test with every candidate's
+    shots and the golfer's own club hidden, once for each two candidates (counted from 1)."""
+    asked, hit = decode_clubs(batch.query)["club"], decode_clubs(batch.context)["club"]
+    keep = ((asked[:, 1:] > 0) & ~unchanged(batch.query)[:, 1:]).all(1)
+    b, asked, hit = batch[keep], asked[keep], hit[keep]
+    others = torch.ones(b.n, MAX_CLUBS, dtype=torch.bool)
+    k = batch.query.shape[1]
+    return {
+        (i, j): _test(b, asked, hit, torch.tensor([[i, j]]).expand(b.n, -1), others, True)
+        for i in range(1, k)
+        for j in range(i + 1, k)
+    }
+
+
+def _test(
+    b: TaskBatch,
+    asked: torch.Tensor,
+    hit: torch.Tensor,
+    pair: torch.Tensor,
+    others: torch.Tensor,
+    both_hit: bool,
+) -> TaskBatch:
+    """`pair` (n, 2): the two candidates compared. `others` (n, MAX_CLUBS): whose shots stay."""
+    row, (i, j) = torch.arange(b.n), pair.T
+    first, second = asked[row, i][:, None], asked[row, j][:, None]
     # Clubs in the session that are no candidates stay out with the golfer's own.
     candidate = (hit[..., None] == asked[:, None]).any(-1) & (hit > 0)
     stays = (hit == first) | (candidate & (hit != second) & others.gather(1, hit.clamp(min=0)))
@@ -78,7 +105,6 @@ def club_tests(batch: TaskBatch, both_hit: bool, p_other: float, g: torch.Genera
         query[:, 1, c - MAX_CLUBS :] = 0
     order = (~mask).long().argsort(dim=1, stable=True)[:, : int(mask.sum(1).max())]
     at = row[:, None], order
-    pair = torch.stack([i, j], 1)
 
     def of(v: torch.Tensor | None) -> torch.Tensor | None:
         return None if v is None else v.gather(1, pair)

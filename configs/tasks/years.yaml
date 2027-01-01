@@ -1,0 +1,7 @@
+# Release years of the heads in a session (tasks/clubs.py, `Years`). All own judgment. A-129.
+years:
+  unit: "1"
+  source_id: own-judgment
+  confidence: guess
+  note: "now: the latest release year. own_age_sd: a golfer's own club is this many years old, half-normal (mean about 7). oldest: no head is older. p_recent: chance that another head is from the last `recent` years; otherwise from any year since `oldest`, so that old against new, either way, is common in training."
+  values: {now: 2026, own_age_sd: 9, oldest: 1990, p_recent: 0.7, recent: 4}

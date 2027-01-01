@@ -112,4 +112,4 @@ trait_sd:
   source_id: own-judgment
   confidence: guess
   note: Spread between golfers of the same handicap, on a log scale. Speed is calibrated to R22-01, and speed_source_sd is added to it; the scatter values are ours, since no source separates golfers from shots.
-  values: {speed: 0.096, contact: 0.2, control: 0.2}
+  values: {speed: 0.098, contact: 0.2, control: 0.2}

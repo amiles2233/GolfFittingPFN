@@ -14,11 +14,12 @@ fairway_half_width: {dist: fixed, value: 16.0, unit: yd, source_id: own-judgment
 rough_width: {dist: fixed, value: 15.0, unit: yd, source_id: own-judgment, confidence: guess, note: "Rough on each side beyond the fairway; beyond it the shot needs a recovery"}
 
 # Irons: an approach from the fairway to a pin at the golfer's average total with the club being
-# scored. Without distance credit, the starting value is taken at the average with club A, so a
-# longer club earns nothing for its length (design.md, modelling assumption 4).
+# scored. The starting value is taken at the average with club A. An experiment with `iron_credit: true`
+# adds the credit below for each yard the scored club's average total exceeds club A's (less if shorter);
+# without it a longer club earns nothing for its length (design.md, modelling assumption 4). A-141.
 green_radius: {dist: fixed, value: 14.0, unit: yd, source_id: own-judgment, confidence: guess, note: "A round green about 28 yards across, pin in the middle"}
 iron_rough_width: {dist: fixed, value: 15.0, unit: yd, source_id: own-judgment, confidence: guess, note: "Rough around the green; beyond it a recovery"}
-iron_distance_credit: {dist: fixed, value: 0.0, unit: "1", source_id: own-judgment, confidence: guess, note: "1 scores iron approaches from the candidate's own average distance, crediting length"}
+iron_distance_credit: {dist: fixed, value: 0.006, unit: stroke/yd, source_id: broadie-ko-2009-distance-direction, confidence: plausible, note: "0.06 strokes per 10 yd. Between approaches of 100-150 and 150-200 yd, real scores rise 0.046 (golfers scoring 80) to 0.068 (scoring 100, scratch baseline) per 10 yd: the baseline's rise (broadie-2012-interfaces) plus the fall in shot value (Table 2). One rate for every golfer and iron"}
 
 # Both: golfers aim off to allow for their usual left-right miss with the club being scored, as
 # they would once used to it. Pins are set the same way, at that club's own average distance.

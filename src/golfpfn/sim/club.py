@@ -10,6 +10,7 @@ from golfpfn.units import INCH
 
 OUNCE = 0.028349523125  # kg
 _ZERO = torch.zeros((), dtype=torch.float64)
+_ONE = torch.ones((), dtype=torch.float64)
 EFFECTS = ("speed_log", "face", "loft", "strike_toe", "strike_high")
 
 
@@ -43,12 +44,16 @@ class ClubSpec:
     shaft_mass: torch.Tensor
     grip_mass: torch.Tensor
     shaft_flex: torch.Tensor  # ordinal steps: R = 0, S = 1, X = 2
+    cor: torch.Tensor  # nominal restitution of the face, as the conformance test would label it
+    year: torch.Tensor  # the model's release year
     # What the golfer does differently with this club that no spec explains (A-114).
     effect_speed_log: torch.Tensor = _ZERO
     effect_face: torch.Tensor = _ZERO
     effect_loft: torch.Tensor = _ZERO
     effect_strike_toe: torch.Tensor = _ZERO
     effect_strike_high: torch.Tensor = _ZERO
+    # How much speed a fat shot costs with this iron's sole, as a multiple of the reference's.
+    sole: torch.Tensor = _ONE
 
     def with_(self, **changes: torch.Tensor | float) -> "ClubSpec":
         """A copy with some fields replaced, e.g. `spec.with_(loft=9 * DEG)`."""

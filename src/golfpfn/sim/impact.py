@@ -40,6 +40,11 @@ class Delivery:
     lie_error: torch.Tensor  # positive = toe up at impact
     # Log speed the head loses in the turf just before the ball, after monitors read club speed.
     turf_loss: torch.Tensor = field(default_factory=lambda: torch.zeros((), dtype=torch.float64))
+    # The ball: 0 a tour-type ball, 1 a low-compression one, which loses more restitution as
+    # impact speed rises.
+    ball_softness: torch.Tensor = field(
+        default_factory=lambda: torch.zeros((), dtype=torch.float64)
+    )
 
     def map(self, fn) -> "Delivery":
         return Delivery(**{f.name: fn(getattr(self, f.name)) for f in fields(self)})
@@ -108,6 +113,48 @@ class ImpactParams:
     tangential_iron_per_obliquity: float  # per rad of obliquity away from the reference
     tangential_reference_obliquity: float
     iron_moi_factor: float
+    # Restitution against impact speed for heads of three nominal values and a tour ball: the
+    # nominal value, and the line's intercept and slope (per m/s of normal approach speed).
+    cor_plate_stiff: float
+    cor_plate_middle: float
+    cor_plate_flexible: float
+    cor_intercept_stiff: float
+    cor_intercept_middle: float
+    cor_intercept_flexible: float
+    cor_slope_stiff: float
+    cor_slope_middle: float
+    cor_slope_flexible: float
+    # The same three plates with a low-compression ball.
+    cor_soft_intercept_stiff: float
+    cor_soft_intercept_middle: float
+    cor_soft_intercept_flexible: float
+    cor_soft_slope_stiff: float
+    cor_soft_slope_middle: float
+    cor_soft_slope_flexible: float
+    # Where `cor_driver` and `cor_iron` apply: the reference head's nominal value and a speed.
+    cor_reference_plate_driver: float
+    cor_reference_plate_iron: float
+    cor_reference_speed_driver: float
+    cor_reference_speed_iron: float
+
+    def plate_cor(self, nominal: Any, speed: Any, softness: Any = 0.0, ops: Any = TORCH) -> Any:
+        """Restitution of a head of that nominal value at that normal approach speed: linear in
+        speed, the line interpolated between the three measured plates (held at the nearest one
+        outside them) and between a tour ball (softness 0) and a low-compression one (1)."""
+        low, mid, high = self.cor_plate_stiff, self.cor_plate_middle, self.cor_plate_flexible
+        nominal = ops.asarray(nominal)
+        w1 = ops.clip((nominal - low) / (mid - low), 0.0, 1.0)
+        w2 = ops.clip((nominal - mid) / (high - mid), 0.0, 1.0)
+
+        def line(kind: str) -> Any:
+            stiff, middle, flexible = (
+                getattr(self, f"cor_{kind}_{plate}") for plate in ("stiff", "middle", "flexible")
+            )
+            return stiff + (middle - stiff) * w1 + (flexible - middle) * w2
+
+        tour = line("intercept") + line("slope") * speed
+        soft = line("soft_intercept") + line("soft_slope") * speed
+        return tour + softness * (soft - tour)
 
     @classmethod
     def load(cls, directory: Path = CONFIG_DIR / "physics") -> "ImpactParams":
@@ -158,13 +205,19 @@ def impact(delivery: Delivery, club: ClubSpec, params: ImpactParams, ops: Any = 
     d = Delivery(**dict(zip(names_d, values[: len(names_d)], strict=True)))
     c = ClubSpec(**dict(zip(names_c, values[len(names_d) :], strict=True)))
 
-    # Face frame at the contact point: normal, toward the toe, up the face.
-    loft = d.dynamic_loft + d.strike_high * c.face_curvature_v
-    face = d.face_angle + d.strike_toe * c.face_curvature_h
-    normal = _direction(loft, face, ops)
-    toe = ops.stack([-ops.sin(face), -ops.cos(face), ops.zeros_like(face)], -1)
-    normal, toe = (_rotate_x(v, -d.lie_error, ops) for v in (normal, toe))
-    up = ops.cross(toe, normal)
+    # Two frames (normal, toward the toe, up the face): the head's own, at the face centre, and the
+    # face's at the contact point, which bulge and roll turn away from it.
+    def frame(loft: Any, face: Any) -> tuple[Any, Any, Any]:
+        normal = _direction(loft, face, ops)
+        toe = ops.stack([-ops.sin(face), -ops.cos(face), ops.zeros_like(face)], -1)
+        normal, toe = (_rotate_x(v, -d.lie_error, ops) for v in (normal, toe))
+        return normal, toe, ops.cross(toe, normal)
+
+    head_normal, head_toe, head_up = frame(d.dynamic_loft, d.face_angle)
+    normal, toe, up = frame(
+        d.dynamic_loft + d.strike_high * c.face_curvature_v,
+        d.face_angle + d.strike_toe * c.face_curvature_h,
+    )
 
     # A strike off the bottom or top of the face meets the edge instead. The ball then touches the
     # edge at an angle: with its centre a distance `miss` past the edge, measured along the face,
@@ -174,13 +227,16 @@ def impact(delivery: Delivery, club: ClubSpec, params: ImpactParams, ops: Any = 
     lean = ops.clip((d.strike_high - height) / r, -MAX_EDGE_MISS, MAX_EDGE_MISS)
     contact = ops.sqrt(1.0 - lean**2)[..., None] * normal + lean[..., None] * up
 
-    # Contact point relative to the head's centre of gravity.
+    # Contact point relative to the head's centre of gravity, in the head's frame. A curved face
+    # falls away from the plane through its centre, and its normal off centre points back toward
+    # the centre of gravity, so a strike there twists the head less than on a flat face.
+    sag = 0.5 * (d.strike_toe**2 * c.face_curvature_h + height**2 * c.face_curvature_v)
     arm = (
-        c.cg_depth[..., None] * normal
-        + (d.strike_toe - c.cg_toe)[..., None] * toe
-        + (height - c.cg_high)[..., None] * up
+        (c.cg_depth - sag)[..., None] * head_normal
+        + (d.strike_toe - c.cg_toe)[..., None] * head_toe
+        + (height - c.cg_high)[..., None] * head_up
     )
-    axes = ops.stack([normal, toe, up], -1)
+    axes = ops.stack([head_normal, head_toe, head_up], -1)
     is_driver = c.is_driver
     moi_factor = is_driver + params.iron_moi_factor * (1.0 - is_driver)
     inverse_moi = (
@@ -206,7 +262,21 @@ def impact(delivery: Delivery, club: ClubSpec, params: ImpactParams, ops: Any = 
     before = -speed[..., None] * _direction(d.attack_angle, d.path, ops)
     before_n = ops.sum(before * contact, -1, keepdims=True) * contact
     before_t = before - before_n
-    cor = params.cor_iron + (params.cor_driver - params.cor_iron) * is_driver
+    # Restitution: the fitted value for the reference head at the reference speed, moved by what
+    # flexible plates measure for this head's nominal value and this shot's normal approach speed.
+    iron = 1.0 - is_driver
+    reference = params.plate_cor(
+        params.cor_reference_plate_iron * iron + params.cor_reference_plate_driver * is_driver,
+        params.cor_reference_speed_iron * iron + params.cor_reference_speed_driver * is_driver,
+        0.0,
+        ops,
+    )
+    cor = (
+        params.cor_iron
+        + (params.cor_driver - params.cor_iron) * is_driver
+        + params.plate_cor(c.cor, ops.norm(before_n), d.ball_softness, ops)
+        - reference
+    )
     # Obliquity: angle between the incoming relative velocity and the contact normal. The iron's
     # tangential restitution varies with it (A-093); the driver's is constant.
     obliquity = ops.atan2(ops.norm(before_t), ops.norm(before_n))

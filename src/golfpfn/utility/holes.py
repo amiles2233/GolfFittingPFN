@@ -21,11 +21,13 @@ class Holes:
     rough_width: float
     green_radius: float
     iron_rough_width: float
-    iron_distance_credit: bool
+    iron_distance_credit: float  # strokes per metre a club's average total exceeds club A's
     aim_allows_for_curve: bool
 
     @classmethod
-    def load(cls, directory: Path = CONFIG_DIR / "utility") -> "Holes":
+    def load(cls, directory: Path = CONFIG_DIR / "utility", iron_credit: bool = False) -> "Holes":
+        """Without `iron_credit`, irons earn nothing for distance, as every network up to simulator
+        v3's was trained."""
         params, tables = load_mixed(directory / "template_holes.yaml")
         p = {k: v.si for k, v in params.items()}
         multiples = tables["driver_hole_multiple"].values
@@ -36,7 +38,7 @@ class Holes:
             rough_width=p["rough_width"],
             green_radius=p["green_radius"],
             iron_rough_width=p["iron_rough_width"],
-            iron_distance_credit=bool(p["iron_distance_credit"]),
+            iron_distance_credit=p["iron_distance_credit"] if iron_credit else 0.0,
             aim_allows_for_curve=bool(p["aim_allows_for_curve"]),
         )
 
@@ -65,14 +67,24 @@ class Holes:
         forward: torch.Tensor,
         lateral: torch.Tensor,
     ) -> torch.Tensor:
-        """Strokes gained by an approach from the fairway `start` from the hole, pin `pin` ahead.
-
-        Without distance credit the caller passes the same `start` for every club, so only
-        proximity to the pin counts.
-        """
+        """Strokes gained by an approach from the fairway `start` from the hole, pin `pin` ahead."""
         miss = torch.hypot(forward - pin, lateral)
         lie = torch.full_like(miss, float(Lie.RECOVERY))
         lie = torch.where(miss <= self.green_radius + self.iron_rough_width, Lie.ROUGH, lie)
         lie = torch.where(miss <= self.green_radius, Lie.GREEN, lie)
         value = self.expected(torch.tensor(Lie.FAIRWAY), start)
         return value - self.expected(lie, miss) - 1.0
+
+    def iron_shot(
+        self,
+        pin_a: torch.Tensor,
+        pin: torch.Tensor,
+        forward: torch.Tensor,
+        lateral: torch.Tensor,
+    ) -> torch.Tensor:
+        """Strokes gained by an iron shot to a pin at the club's own average total, `pin`.
+
+        Every club starts from the value at club A's average, `pin_a`, so proximity to its own pin
+        counts, plus the credit for how much farther than club A it goes on average (A-141)."""
+        credit = self.iron_distance_credit * (pin - pin_a)
+        return self.approach(pin_a, pin, forward, lateral) + credit

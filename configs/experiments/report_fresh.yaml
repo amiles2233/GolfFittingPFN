@@ -1,0 +1,15 @@
+# As report_fit, other golfers: the test of the one-page report's extra calibrations.
+tier: tier_f
+seed: 20330104
+tasks_per_shard: 256
+shards: 16
+slots: {driver: 0.4, 4i: 0.1, 5i: 0.1, 6i: 0.1, 7i: 0.1, 8i: 0.1, 9i: 0.1}
+context_shots: [10, 25]   # unused: see sessions
+p_two_clubs: 0.0          # unused: see sessions
+candidates: 3
+query_shots: 512          # behind each golfer's true spread and share of bad shots
+reference_shots: 64
+truth_shots: 4096
+sessions:
+  candidates: {weight: 1.0, a: [22, 22], each: [22, 22]}
+iron_credit: true    # A-141

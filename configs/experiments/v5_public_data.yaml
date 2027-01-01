@@ -1,0 +1,34 @@
+# The same checks as public_data.yaml with the v5 network.
+# Checks against public launch-monitor data (scripts/public_data.py; "Public data" in docs/design.md).
+# Settings of the checks, not priors. The files sit in git-ignored data/public/.
+seed: 20261226
+population:
+  file: data/public/shanghai_tdcs/aggregated_outcomes.csv
+  split: configs/experiments/shanghai_split.yaml   # who may be tuned on
+  clubs: {Driver: driver, Iron-5: 5i, Iron-7: 7i, Iron-9: 9i}
+  shots: 5                      # per club, as measured
+  golfers: 300                  # simulated per real golfer, at their sex and handicap
+  bands: {"0-2": [0, 2], "3-8": [3, 8], "9-16": [9, 16]}   # handicap
+flight:
+  blackmore: data/public/blackmore/data.csv
+  r50: data/public/garmin_r50/golf_trajectory.csv
+  min_ball_speed_mph: 60        # drops topped shots, short pitches and misreads
+  min_launch_deg: 2
+  max_direction_deg: 45
+  min_spin_rpm: 200
+  max_spin_rpm: 16000
+  min_carry_yd: 30
+  max_gap_yd: 40                # larger disagreements are taken for misreads and counted
+  tracked: 0.8                  # share of carry the radar followed to count as measured
+  untracked: 0.2
+same_club:
+  file: data/public/caddieset/CaddieSet.csv
+  model: v5_tier_f_train/best.pt
+  clubs: {W1: driver, I4: 4i, I5: 5i, I6: 6i, I7: 7i, I8: 8i, I9: 9i}   # W3 has no slot
+  min_shots: 18
+  contexts: [5, 15]
+  subsets: 20
+  prior_golfers: 4000
+  simulated_golfers: 60
+  simulated_subsets: 3
+  simulated_shots: 30

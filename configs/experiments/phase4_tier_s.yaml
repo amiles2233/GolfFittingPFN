@@ -10,6 +10,7 @@ p_two_clubs: 0.2
 candidates: 4
 query_shots: 16
 reference_shots: 64
+iron_credit: false   # irons earned nothing for distance (A-141)
 training:
   model: pfn_small
   device: mps

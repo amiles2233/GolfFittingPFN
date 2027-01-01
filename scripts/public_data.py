@@ -331,14 +331,16 @@ def main() -> None:
                         help="population only")  # fmt: skip
     parser.add_argument("--shift", help="population only: a prior shift from configs/shifts/")
     parser.add_argument("--overwrite", action="store_true")
+    parser.add_argument("--config", type=Path, default=CONFIG,
+                        help="another config, say for another network; names its runs")  # fmt: skip
     args = parser.parse_args()
-    raw = load_yaml(CONFIG)
+    raw = load_yaml(args.config)
     st = raw[args.check.replace("-", "_")]
     files = [Path(st[k]) for k in ("file", "blackmore", "r50") if k in st]
     info = {
         "kind": "public_data",
         "check": args.check,
-        "experiment": str(CONFIG),
+        "experiment": str(args.config),
         "seed": raw["seed"],
         "data": {str(f): file_hash(f) for f in files},
     }
@@ -347,7 +349,8 @@ def main() -> None:
         info |= {"golfers": args.golfers, "shift": args.shift}
         extra = (args.golfers, args.shift)
         name += f"-{args.golfers}" + (f"-{args.shift}" if args.shift else "")
-    run = start_run(f"public_data-{name}-seed{raw['seed']}", info, args.overwrite)
+    stem = args.config.stem  # "public_data" for the default, so its runs keep their names
+    run = start_run(f"{stem}-{name}-seed{raw['seed']}", info, args.overwrite)
     text = "\n".join(checks[args.check](st, raw["seed"], *extra))
     (run / "report.md").write_text(text)
     print(text)

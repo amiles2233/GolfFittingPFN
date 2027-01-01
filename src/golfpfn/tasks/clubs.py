@@ -61,3 +61,38 @@ class ClubEffects:
             for k, sd in self.sd.items()
         }
         return replace(club, **drawn)
+
+
+@dataclass(frozen=True)
+class Years:
+    """Release years of the heads in a session (configs/tasks/years.yaml, A-129)."""
+
+    now: float
+    own_age_sd: float
+    oldest: float
+    p_recent: float
+    recent: float
+
+    @classmethod
+    def load(cls, path: Path = CONFIG_DIR / "tasks" / "years.yaml") -> "Years":
+        return cls(**load_tables(path)["years"].si)
+
+    def own(self, m: int, g: torch.Generator) -> torch.Tensor:
+        """(m,) the year of each golfer's own club: some years old, half-normally."""
+        age = self.own_age_sd * torch.randn(m, generator=g, dtype=torch.float64).abs()
+        return (self.now - age).floor().clamp(min=self.oldest)
+
+    def other(self, m: int, g: torch.Generator) -> torch.Tensor:
+        """(m,) the year of another head: a recent one, or one from any year."""
+        u = torch.rand(m, 2, generator=g, dtype=torch.float64)
+        span = torch.where(u[:, 0] < self.p_recent, self.recent, self.now - self.oldest)
+        return (self.now - u[:, 1] * span).round()
+
+    def apart(self, year: torch.Tensor, gap: float, g: torch.Generator) -> torch.Tensor:
+        """(m,) a year at least `gap` from each of `year` (m,), evenly over those there are."""
+        before = (year - gap - self.oldest).clamp(min=0.0)
+        after = (self.now - year - gap).clamp(min=0.0)
+        u = torch.rand(len(year), 2, generator=g, dtype=torch.float64)
+        earlier = u[:, 0] * (before + after) < before
+        year = torch.where(earlier, self.oldest + u[:, 1] * before, self.now - u[:, 1] * after)
+        return year.round()

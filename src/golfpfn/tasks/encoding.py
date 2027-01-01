@@ -4,6 +4,9 @@ Everything stays in SI here; standardization belongs to the model. A context row
 club that hit it, then its readings and the state of each (missing, measured, estimated, or of
 unknown origin). A query row is a club alone, in the same columns.
 
+A shot also carries its place in the session, when known, and whether bad shots were deleted from
+the shots with its club, and how many, when anyone said. A club's specs include its release year.
+
 A club is described by its specs, and by how they differ from club A's, the current club. Either
 may be unknown: nobody weighs a head, but a fitter who adds 4 g to it knows the change exactly. What
 is unknown is zero with its flag off. `same_head` marks club A itself and club A adjusted, whose
@@ -30,9 +33,16 @@ SPEC_FIELDS = (
     "shaft_flex",
     "face_address",
     "cg_toe",
+    "year",
 )
 HIDEABLE = SPEC_FIELDS[2:]
 MAX_CLUBS = 6  # in one session, club A included
+# A shot's place in its session, counted from 1, and whether anyone knows it.
+ORDER = ("order", "order_known")
+# Whether bad shots were deleted from those with this club (A-142), whether anyone said either way,
+# how many were, and whether anyone gave the number.
+DROPPED = ("dropped", "dropped_known", "dropped_count", "dropped_count_known")
+UNSAID, SOME = -1, -2  # in place of a number: nobody said, and some were but not how many
 CLUB_FEATURES = (
     *(f"spec_{f}" for f in SPEC_FIELDS),
     *(f"change_{f}" for f in HIDEABLE),
@@ -45,6 +55,8 @@ CONTEXT_FEATURES = (
     *CLUB_FEATURES,
     *(f"value_{c}" for c in CHANNELS),
     *(f"{s}_{c}" for s in STATES[1:] for c in CHANNELS),
+    *ORDER,
+    *DROPPED,
 )
 QUERY_FEATURES = CLUB_FEATURES
 
@@ -99,12 +111,33 @@ def encode_clubs(
     ], -1).double()  # fmt: skip
 
 
-def encode_context(clubs: torch.Tensor, values: torch.Tensor, state: torch.Tensor) -> torch.Tensor:
-    """Context rows: club rows (..., k, CLUB_FEATURES), readings and states (..., k, CHANNELS)."""
+def encode_context(
+    clubs: torch.Tensor,
+    values: torch.Tensor,
+    state: torch.Tensor,
+    order: torch.Tensor | None = None,
+    dropped: torch.Tensor | None = None,
+) -> torch.Tensor:
+    """Context rows: club rows (..., k, CLUB_FEATURES), readings and states (..., k, CHANNELS),
+    each shot's place in the session (..., k), counted from 1, 0 or None where unknown, and how
+    many bad shots were deleted from those with its club (..., k): a number, SOME, or UNSAID (also
+    None)."""
     present = state > 0
     clean = torch.where(present, values, torch.zeros_like(values))
     states = [(state == i).double() for i in range(1, len(STATES))]
-    return torch.cat([clubs, clean, *states], dim=-1)
+    if order is None:
+        order = torch.zeros(state.shape[:-1])
+    order = order.to(clean)[..., None]
+    if dropped is None:
+        dropped = torch.full(state.shape[:-1], UNSAID)
+    dropped = dropped.to(clean)[..., None]
+    said = [
+        ((dropped > 0) | (dropped == SOME)).to(clean),
+        (dropped != UNSAID).to(clean),
+        dropped.clamp(min=0),
+        (dropped >= 0).to(clean),
+    ]
+    return torch.cat([clubs, clean, *states, order, (order > 0).to(clean), *said], dim=-1)
 
 
 def decode_clubs(rows: torch.Tensor) -> dict[str, torch.Tensor]:
@@ -130,9 +163,26 @@ def decode_context(context: torch.Tensor) -> dict[str, torch.Tensor]:
         )
     c, start = len(CHANNELS), len(CLUB_FEATURES)
     values = context[..., start : start + c]
-    flags = context[..., start + c :].unflatten(-1, (len(STATES) - 1, c)) > 0.5
+    end = len(CONTEXT_FEATURES) - len(ORDER) - len(DROPPED)
+    flags = context[..., start + c : end].unflatten(-1, (len(STATES) - 1, c)) > 0.5
     state = sum(flags[..., i, :].long() * (i + 1) for i in range(len(STATES) - 1))
-    return decode_clubs(context) | {"values": values, "state": state, "mask": state > 0}
+    return decode_clubs(context) | {
+        "values": values,
+        "state": state,
+        "mask": state > 0,
+        "order": context[..., end],
+        "order_known": context[..., end + 1] > 0.5,
+        "dropped": context[..., end + 2] > 0.5,
+        "dropped_known": context[..., end + 3] > 0.5,
+        "dropped_count": context[..., end + 4],
+        "dropped_count_known": context[..., end + 5] > 0.5,
+    }
+
+
+def dropped_code(d: dict[str, torch.Tensor]) -> torch.Tensor:
+    """What `encode_context` takes as `dropped`, from what `decode_context` gives."""
+    count = torch.where(d["dropped_count_known"], d["dropped_count"].round().long(), SOME)
+    return torch.where(d["dropped_known"], count, UNSAID)
 
 
 def unchanged(query: torch.Tensor) -> torch.Tensor:

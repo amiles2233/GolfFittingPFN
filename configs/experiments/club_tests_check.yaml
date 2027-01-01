@@ -1,6 +1,6 @@
 # Golfers for testing the club-test calibration (scripts/fit_club_tests.py). Not for choosing anything.
 # As advice_test.yaml, but every golfer hits all three candidates, since only those can be a club test.
-tier: tier_f
+tier: tier_f_phase8
 seed: 20280104
 tasks_per_shard: 256
 shards: 24

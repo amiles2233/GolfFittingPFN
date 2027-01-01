@@ -27,12 +27,14 @@ from golfpfn.recommend import (  # noqa: E402
     AVERAGES,
     CLUB_TESTS,
     CLUB_TESTS_AVERAGES,
+    DEFAULT_MODEL,
     GAPS,
     GAPS_AVERAGES,
     LONG,
     Calibration,
     ClubTests,
     Option,
+    of,
 )
 from golfpfn.replay import Calibrations, Replay, replay  # noqa: E402
 from golfpfn.runs import RUNS  # noqa: E402
@@ -208,7 +210,7 @@ def main() -> None:
     parser.add_argument("session", type=Path)
     parser.add_argument("--title")
     parser.add_argument("--note", help="a line to print under the chart")
-    parser.add_argument("--model", default="phase8_tier_f_train/best.pt")
+    parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--out", type=Path, default=RUNS / "replay")
     args = parser.parse_args()
     checkpoint = RUNS / args.model
@@ -217,9 +219,11 @@ def main() -> None:
     order = [current, *others] if current else others
 
     def pair(shots: Path, averages: Path) -> tuple[Calibration, Calibration]:
-        return Calibration.load(checkpoint, shots), Calibration.load(checkpoint, averages)
+        return tuple(Calibration.load(checkpoint, of(checkpoint, p)) for p in (shots, averages))
 
-    tests = tuple(ClubTests.load(checkpoint, p) for p in (CLUB_TESTS, CLUB_TESTS_AVERAGES))
+    tests = tuple(
+        ClubTests.load(checkpoint, of(checkpoint, p)) for p in (CLUB_TESTS, CLUB_TESTS_AVERAGES)
+    )
     calibrations = Calibrations(pair(ARTIFACT, AVERAGES), pair(GAPS, GAPS_AVERAGES), tests)
     r = replay(session, order, model, calibrations, catalogue, own=current is not None)
     print(table(r))

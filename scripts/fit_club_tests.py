@@ -18,6 +18,7 @@ import torch
 from fit_advice import CHUNK, cut, steps, table
 from fit_gaps import shown
 
+from golfpfn.averages import ARTIFACT as PATTERNS
 from golfpfn.averages import Patterns, Reporting, Settings, averaged
 from golfpfn.config import load_yaml
 from golfpfn.models.pfn.train import Trained
@@ -35,6 +36,8 @@ from golfpfn.recommend import (
     ClubTests,
     evenly,
     features,
+    of,
+    own,
     predicted_gain,
     predicted_gap,
 )
@@ -66,7 +69,8 @@ def load(model: Trained, batch: TaskBatch, both: bool, how: Reporting | None, se
         b, versions = batch[i : i + CHUNK], None
         if how is not None:
             g = make_generator(seed, 1, i)
-            versions, _ = averaged(b, how, Patterns.load(), Settings.load(), g)
+            patterns = Patterns.load(own(model.path, PATTERNS))
+            versions, _ = averaged(b, how, patterns, Settings.load(), g)
         versions = versions or [(b.context, b.context_mask)]
         there = ask(model, versions, b.query)
         d = there | {f"one_{k}": v for k, v in there.items()}
@@ -196,7 +200,7 @@ def main() -> None:
               "irons": ~alone["driver"],
               "irons with most specs unknown": ~alone["driver"] & vague}  # fmt: skip
     paths = (ARTIFACT, GAPS) if how is None else (AVERAGES, GAPS_AVERAGES)
-    before = tuple(Calibration.load(checkpoint, p) for p in paths)
+    before = tuple(Calibration.load(checkpoint, of(checkpoint, p)) for p in paths)
     lines = ["# Club tests: no club is the golfer's own", "",
              f"Fitted on {len(two['gain'])} tests with both hit, {len(alone['gain'])} with "
              f"one, {st["draws"]} per golfer.", "",
@@ -220,7 +224,7 @@ def main() -> None:
     run = start_run(f"{args.config.stem}-seed{st['seed']}", st, overwrite=True)
     (run / "report.md").write_text(text)
     if args.write:
-        tests.save(CLUB_TESTS if how is None else CLUB_TESTS_AVERAGES)
+        tests.save(of(checkpoint, CLUB_TESTS if how is None else CLUB_TESTS_AVERAGES))
 
 
 if __name__ == "__main__":

@@ -20,27 +20,32 @@ from golfpfn.tasks.encoding import (
 )
 
 OLD_CHANNELS = CHANNELS[:14]
+OLD_SPEC = SPEC_FIELDS[:10]  # before clubs had a release year
+OLD_HIDE = len(OLD_SPEC) - (len(SPEC_FIELDS) - len(HIDEABLE))
 MONITOR_CLASSES = 3  # camera, radar, ball_only
-CONTEXT_SIZE = len(SPEC_FIELDS) + MONITOR_CLASSES + 2 * len(OLD_CHANNELS)
-QUERY_SIZE = len(SPEC_FIELDS)
+CONTEXT_SIZE = len(OLD_SPEC) + MONITOR_CLASSES + 2 * len(OLD_CHANNELS)
+QUERY_SIZE = len(OLD_SPEC)
 
 
 def reference_specs() -> torch.Tensor:
     """(10, SPEC_FIELDS): the catalogue's club by its number."""
-    table = torch.zeros(10, len(SPEC_FIELDS), dtype=torch.float64)
+    table = torch.zeros(10, len(OLD_SPEC), dtype=torch.float64)
     for slot, club in load_catalogue().items():
-        table[int(club_number(slot))] = spec_features(club, 1, slot)[0]
+        table[int(club_number(slot))] = spec_features(club, 1, slot)[0, : len(OLD_SPEC)]
     return table
 
 
 def _filled(rows: dict, club_a: torch.Tensor | None, table: torch.Tensor) -> torch.Tensor:
     """Specs (..., SPEC_FIELDS), the unknown ones from club A's and the change, or the table."""
-    first = len(SPEC_FIELDS) - len(HIDEABLE)
-    spec = rows["spec"]
+    first = len(OLD_SPEC) - OLD_HIDE
+    spec = rows["spec"][..., : len(OLD_SPEC)]
+    known, change_known, change = (
+        rows[k][..., :OLD_HIDE] for k in ("known", "change_known", "change")
+    )
     reference = table.to(spec)[spec[..., 0].round().long().clamp(0, len(table) - 1)][..., first:]
     if club_a is not None:
-        reference = torch.where(rows["change_known"], club_a + rows["change"], reference)
-    rest = torch.where(rows["known"], spec[..., first:], reference)
+        reference = torch.where(change_known, club_a + change, reference)
+    rest = torch.where(known, spec[..., first:], reference)
     return torch.cat([spec[..., :first], rest], -1)
 
 
@@ -49,7 +54,7 @@ def convert(
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Today's context (n, k, ...) and query (n, c, ...) in the old layout. Query 0 is club A."""
     q, d = decode_clubs(query), decode_context(context)
-    first = len(SPEC_FIELDS) - len(HIDEABLE)
+    first = len(OLD_SPEC) - OLD_HIDE
     club_a = {k: v[:, :1] for k, v in q.items()}
     a = _filled(club_a, None, table)[..., first:]
     old = [CHANNELS.index(c) for c in OLD_CHANNELS]

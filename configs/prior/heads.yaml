@@ -1,0 +1,140 @@
+# Heads by release year (sim/heads.py): what a head of a given year is like on average, and how much
+# models of one year differ (`*_sd`). Linear between the years listed, held beyond them. A head is
+# one draw; the same head adjusted shares it. Columns for drivers start `driver_`, for irons `iron_`.
+# The latest year's means are the catalogue's values (configs/prior/clubs.yaml), so a typical current
+# head is the reference club. A-129 (drivers), A-130 and A-131 (irons).
+
+# --- drivers ---
+driver_cor:
+  unit: "1"
+  source_id: randa-r19-driver-distance
+  confidence: plausible
+  note: Nominal restitution. Wood about 0.78, first steel 0.79, early titanium 0.80 or more, modern at the limit (p. 5). Between 1992 and 2005 randa-r48-driver-heads' characteristic times (Figs 2 and 12; 239 us is 0.822) run 138-178 us, then 167-276 in 2000 and 221-270 in 2003-05, about 30 heads in all, read off charts.
+  values: {"1985": 0.78, "1990": 0.785, "1997": 0.795, "2001": 0.815, "2005": 0.825, "2010": 0.828, "2016": 0.829, "2023": 0.83}
+driver_cor_sd:
+  unit: "1"
+  source_id: usga-randa-r22-04
+  confidence: plausible
+  note: 'Between models of one year. To 2005 from the spread of characteristic time (randa-r48-driver-heads; widest in 2000, before the pendulum limit). Since then the limit pins the nominal value, yet five current heads at it differ by an sd of 0.008 at 95 mph and 0.004 at 120, and heads of one nominal value by 0.003.'
+  values: {"1985": 0.01, "1990": 0.01, "1997": 0.01, "2001": 0.015, "2005": 0.008, "2010": 0.006, "2016": 0.006, "2023": 0.006}
+driver_moi_vertical:
+  unit: g*cm^2
+  source_id: randa-r19-driver-distance
+  confidence: plausible
+  note: 'randa-r19-driver-distance Table 3: 1979 1716, 1985 2050, 1991 2235, 1995 2790, 1997 3258. randa-r48-driver-heads (charts): 1992-97 2330-2760, 2000 2580-3640, 2003-05 3240-4230. mygolfspy-2019-cg-moi (chart, about 24 models): 3930 to 5620, centred near 4650. 2010 and 2023 are guesses, the last the catalogue value.'
+  values: {"1985": 1900, "1990": 2300, "1997": 2900, "2001": 3200, "2005": 3800, "2010": 4400, "2016": 4600, "2023": 4800}
+driver_moi_vertical_sd:
+  unit: g*cm^2
+  source_id: mygolfspy-2019-cg-moi
+  confidence: plausible
+  note: '2016: about 380 over the 2019 models, read off the chart, settings of one model included. To 2005 half the range of the samples in randa-r48-driver-heads; 2023 a guess. Capped at the 5900 limit in code.'
+  values: {"1985": 200, "1990": 250, "1997": 300, "2001": 350, "2005": 350, "2010": 400, "2016": 380, "2023": 450}
+driver_cg_depth:
+  unit: mm
+  source_id: mygolfspy-2019-cg-moi
+  confidence: plausible
+  note: 'Behind the face. The 2019 models run from 29 to 42 mm, centred near 35 (chart). Nothing by year: earlier heads are taken to be shallower as they were smaller, down to the 25 mm trackman-club-data gives as the least; a guess.'
+  values: {"1985": 25, "1990": 25, "1997": 27, "2001": 29, "2005": 32, "2010": 34, "2016": 35, "2023": 36}
+driver_cg_depth_sd:
+  unit: mm
+  source_id: mygolfspy-2019-cg-moi
+  confidence: plausible
+  note: '2019 models, read off the chart; assumed for other years.'
+  values: {"1985": 3, "1990": 3, "1997": 3, "2001": 3.5, "2005": 3.5, "2010": 3.5, "2016": 3.5, "2023": 3.5}
+driver_face_height:
+  unit: mm
+  source_id: randa-r19-driver-distance
+  confidence: guess
+  note: "From the face centre to its top and to its bottom edge. Scaled from head heights in Table 2 (1991 1.7 in, 1995 2.0, 1997 2.2, modern up to 2.8) so that the catalogue's 27 goes with a 2.6 in head. The scaling is ours."
+  values: {"1985": 17.5, "1990": 17.5, "1997": 23, "2001": 24.5, "2005": 26, "2010": 27, "2016": 27, "2023": 27}
+driver_face_height_sd:
+  unit: mm
+  source_id: own-judgment
+  confidence: guess
+  values: {"1985": 1.5, "1990": 1.5, "1997": 1.5, "2001": 1.5, "2005": 1.5, "2010": 1.0, "2016": 1.0, "2023": 1.0}
+driver_length:
+  unit: in
+  source_id: callaway-1998-catalogue
+  confidence: plausible
+  note: 'Stock length. One maker lists 44 in for its steel War Bird (early 1990s), 45 for the Great Big Bertha (1995) and 45.5 for the Biggest Big Bertha (1997), and sold on length, so its later figure is not taken as the average. Two makers archived pages since 2000 give 45.0 to 45.75 (read by a research agent). Ends at the catalogue value.'
+  values: {"1985": 43.25, "1990": 44.0, "1997": 45.0, "2001": 45.0, "2005": 45.15, "2010": 45.25, "2016": 45.25, "2023": 45.25}
+driver_length_sd:
+  unit: in
+  source_id: own-judgment
+  confidence: guess
+  values: {"1985": 0.4, "1990": 0.5, "1997": 0.5, "2001": 0.4, "2005": 0.4, "2010": 0.4, "2016": 0.4, "2023": 0.4}
+driver_shaft_mass:
+  unit: g
+  source_id: own-judgment
+  confidence: guess
+  note: Stock shaft. Not found by year in anything we could open. Steel about 120 g before about 1992, graphite 60 to 85 g in the 1990s, 50 to 65 g since about 2005, ending at the catalogue's 60.
+  values: {"1985": 120, "1990": 110, "1997": 80, "2001": 70, "2005": 65, "2010": 60, "2016": 60, "2023": 60}
+driver_shaft_mass_sd:
+  unit: g
+  source_id: own-judgment
+  confidence: guess
+  note: Widest about 1990, when steel and graphite were both sold.
+  values: {"1985": 10, "1990": 20, "1997": 12, "2001": 10, "2005": 10, "2010": 8, "2016": 8, "2023": 8}
+
+driver_head_mass:
+  unit: g
+  source_id: randa-r48-driver-heads
+  confidence: plausible
+  note: "Head mass 'has not changed over time', near 200 g (section 2.4, about 30 heads, 1992-2005)."
+  values: {"1985": 200, "2023": 200}
+driver_head_mass_sd:
+  unit: g
+  source_id: own-judgment
+  confidence: guess
+  note: Widened from 5 because sources conflict. One maker's archived spec pages, read by a research agent, print head weights of 175-179 g about 2002, 190-193 g in 2004-06 and 203-206 g in 2017-25, without defining the term.
+  values: {"1985": 8, "2023": 8}
+
+# --- irons ---
+iron_loft:
+  unit: deg
+  source_id: golfworks-mpf
+  confidence: plausible
+  note: "Added to the catalogue's loft for the club's number. Mean 6-iron loft by release year less the 2021-26 mean of 27.6: 2000-05 30.4, 2006-10 29.5, 2011-15 28.7, 2016-20 27.8 (201 six-irons with a year, four brands); before 2000 from a handful of rows (33 in 1988, 30-31 in 1999-2000). The catalogue's own set is 2 deg stronger than the 2021-26 mean, and current heads are centred on it all the same, so that golfers' calibrated deliveries stand."
+  values: {"1985": 4.9, "1995": 3.9, "2003": 2.8, "2008": 1.9, "2013": 1.1, "2018": 0.2, "2023": 0.0}
+iron_loft_sd:
+  unit: deg
+  source_id: golfworks-mpf
+  confidence: plausible
+  note: Between models of those years; type of head explains more than year (2021-26, blades 30.1, super game improvement 25.7).
+  values: {"1985": 1.5, "1995": 1.5, "2003": 1.2, "2008": 2.1, "2013": 1.4, "2018": 2.4, "2023": 2.1}
+iron_cor:
+  unit: "1"
+  source_id: own-judgment
+  confidence: guess
+  note: Nominal restitution at the year's mean loft, ending at the catalogue's 0.80. No independent measurement found (A-126); thin faces spread from about 2010.
+  values: {"1985": 0.78, "1995": 0.78, "2003": 0.78, "2008": 0.785, "2013": 0.79, "2018": 0.795, "2023": 0.80}
+iron_cor_sd:
+  unit: "1"
+  source_id: own-judgment
+  confidence: guess
+  note: Between models of equal loft.
+  values: {"1985": 0.008, "1995": 0.008, "2003": 0.008, "2008": 0.01, "2013": 0.012, "2018": 0.012, "2023": 0.012}
+iron_moi:
+  unit: "1"
+  source_id: golfworks-mpf
+  confidence: plausible
+  note: "Inertia as a multiple of the catalogue's for the club's number. 6-irons by release year: 2000-05 2357, 2006-10 2457, 2011-15 2554, 2016-20 2441, 2021-26 2440 g cm^2, reading the tables' unlabelled unit as oz in^2; earlier heads 2070 to 2600. No trend."
+  values: {"1985": 0.95, "1995": 0.96, "2003": 0.97, "2008": 1.01, "2013": 1.05, "2018": 1.0, "2023": 1.0}
+iron_moi_sd:
+  unit: "1"
+  source_id: golfworks-mpf
+  confidence: plausible
+  note: Log sd between models, about 10% in every period (sd 271 on 2443 over 526 heads).
+  values: {"1985": 0.10, "1995": 0.10, "2003": 0.08, "2008": 0.09, "2013": 0.12, "2018": 0.08, "2023": 0.10}
+
+# --- how the draws hang together ---
+cor_low: {dist: fixed, value: 0.76, unit: "1", source_id: randa-r19-driver-distance, confidence: plausible, note: "No head is drawn stiffer than the stiffest plate measured"}
+driver_cor_high: {dist: fixed, value: 0.845, unit: "1", source_id: usga-randa-r22-04, confidence: plausible, note: "The highest of ten measured heads was 0.844"}
+iron_cor_high: {dist: fixed, value: 0.83, unit: "1", source_id: own-judgment, confidence: guess, note: "A maker claims close to this for one thin-faced set"}
+driver_moi_high: {dist: fixed, value: 5900, unit: g*cm^2, source_id: golfworks-moi, confidence: well-established, note: "The rule's limit"}
+driver_moi_heel_toe_sd: {dist: fixed, value: 0.08, unit: "1", source_id: own-judgment, confidence: guess, note: "Log sd of the inertia about the heel-toe axis around its share of the vertical-axis inertia, which is the catalogue's (0.67)"}
+driver_curvature_sd: {dist: fixed, value: 0.15, unit: "1", source_id: own-judgment, confidence: guess, note: "Log sd of bulge and of roll around the designer's match: curvature in proportion to depth over inertia, as on the catalogue's head, where a toe strike finishes on line. randa-r19-driver-distance's test head had 11 in of bulge at inertias of 1680 to 2780"}
+iron_cor_per_loft: {dist: fixed, value: -0.006, unit: 1/deg, source_id: own-judgment, confidence: guess, note: "Stronger-lofted heads have thinner faces: a blade 4 to 5 deg weaker than the catalogue's head comes out near the tour players' 0.77 (A-126)"}
+iron_cg_toe_per_loft: {dist: fixed, value: -2.0, unit: mm/deg, source_id: golfworks-mpf, confidence: plausible, note: "Sweet spot along the face: blades (2.5 deg weak of their year) sit 5 mm nearer the heel than the mean and super game improvement heads (2 deg strong) 4 to 5 mm nearer the toe, by the tables' C dimension"}
+iron_cg_toe_sd: {dist: fixed, value: 2.0, unit: mm, source_id: golfworks-mpf, confidence: plausible, note: "Within a type the C dimension's sd is about 2 mm"}
+iron_sole_sd: {dist: fixed, value: 0.25, unit: "1", source_id: own-judgment, confidence: guess, note: "Log sd of how much speed a fat shot costs with this head against the reference: wide soles and bounce are said to save fat shots, and no measurement was found. A-131"}

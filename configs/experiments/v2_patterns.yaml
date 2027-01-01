@@ -1,0 +1,9 @@
+# Typical shot-to-shot spreads and correlations of readings for the v2 network (scripts/fit_patterns.py),
+# from golfers of the simulator it was trained on. Saved under artifacts/v2_tier_f_train/.
+run: v2_advice_fit-seed20290133       # simulated golfers from configs/experiments/v2_advice_fit.yaml
+model: v2_tier_f_train/best.pt
+seed: 20290162
+least: 5                              # shots with a club for its spread to count
+golftec: {notes: data/golftec/sessions.yaml, mapping: configs/ingest/shots_history.yaml}
+public_data: configs/experiments/public_data.yaml   # its CaddieSet section
+same_club: {min_shots: 12, splits: 20}   # half of a club's shots predict the other half

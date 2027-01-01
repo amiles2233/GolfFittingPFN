@@ -1,5 +1,5 @@
 # Golfers for one final test of the advice calibration and scale: as advice_fit, new seed. Not for choosing anything.
-tier: tier_f
+tier: tier_f_phase8
 seed: 20280102
 tasks_per_shard: 256
 shards: 32

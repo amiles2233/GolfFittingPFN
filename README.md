@@ -72,11 +72,21 @@ likely helps, instead of change or keep (`docs/design.md`, "Advice as a scale").
 odds and the expected carry gaps change as each club of a fitting is hit. Where no club is the golfer's own, as in a
 club test, clubs are put head to head instead ("Club tests, head to head" there).
 
-**Phase 8** (the current network; `docs/design.md`, "Phase 8 results"). Retrained on corrected golfers, ball flight and
+**Phase 8** (the default network until 2026-12-30; `docs/design.md`, "Phase 8 results"). Retrained on corrected golfers, ball flight and
 bounce, to read any launch monitor, unknown specs and heads that differ in ways no spec shows. It passed every mark
 fixed before training. It captures 41% of the best gain on those harder sessions, and 51% on Phase 7's kind, where the
 Phase 7 network gets 49%. On simplified sessions it is again close to exact inference (62% against 64%). The numbers
 above and below are the earlier networks'.
+
+**The current network is v4**, since 2026-12-31 (`docs/head_to_head.md`). Against simulator v2's network on new simulated golfers it gets
+45% of the best gain against 41%, and 53% against 48% where every candidate was hit; real shots show no clear difference. It also gives irons a
+little credit for distance.
+
+**Simulator v2** (the network before; `docs/simulator_v2_results.md`). Impact, the response to club changes, heads by release year and changes
+within a session were rebuilt from published evidence, and the network retrained; it can be told a club's year. It beats the Phase 8
+network in simulation (55% of the best gain against 48%) and slightly on real shots, and missed four of its marks. Of ten tests of an old club against a new
+one, five gaps fell in its range, against three. A further correction, v3, was no better and is not used
+(`docs/simulator_v3_results.md`). What comes next: `docs/next_steps.md`.
 
 **One real golfer** (`docs/design.md`, "Same-club check on real sessions"). On 64 practice shots by one
 golfer, each predicted from the others with the same club that day, the PFN is slightly better than
@@ -90,10 +100,12 @@ by three golfers, read from public videos that show every shot, the tool saw the
 average carry. Four of five fell in its 80% range. They fit the assumed spread in how golfers adapt about 3 times better than one twice as
 wide. That is encouraging and far from settled, and it tests carry, not strokes.
 It does not hold for clubs of different generations: of ten tests of an old club against a new one, only three gaps fell in the range, and
-seven were longer than predicted by more than 5 yd. The tool is not told a club's age and assumes heads with the same specs are nearly alike.
+seven were longer than predicted by more than 5 yd. That network was not told a club's age and assumed heads with the same specs were nearly alike.
+A larger set, 119 comparisons chosen by rule and scored once (`docs/video_results.md`), says the ranges of the network now in use are too wide if anything: they
+held 93% of the gaps, not 80%. But its guesses, made before the second club was hit, were hardly better than saying "no difference" (off by 8.3 against 8.4 yd).
 
 **Limits.**
-- Almost no real data, and only about fifteen comparisons on changing clubs, for carry alone. The simulator's assumptions (`docs/assumptions.md`) are sourced where possible, but
+- Almost no real data: on changing clubs, fifteen comparisons and a larger set of mostly strong players, for carry alone. The simulator's assumptions (`docs/assumptions.md`) are sourced where possible, but
   many are judgment calls, and how golfers adapt to a new club has almost no published data.
 - Recommendations are sensitive to that adaptation prior: if golfers adapt twice as variably as
   assumed (Tier F), the PFN's share of the best gain falls from 47% to 21%.

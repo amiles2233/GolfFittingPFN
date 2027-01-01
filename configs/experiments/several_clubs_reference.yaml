@@ -1,0 +1,21 @@
+# Fresh Tier S golfers who hit every candidate, for the exact posterior (several_clubs_marks.yaml).
+tier: tier_s
+seed: 20301201
+tasks_per_shard: 32
+shards: 12
+slots: {driver: 0.4, 4i: 0.1, 5i: 0.1, 6i: 0.1, 7i: 0.1, 8i: 0.1, 9i: 0.1}
+context_shots: [10, 25]   # unused: see sessions
+p_two_clubs: 0.0          # unused: see sessions
+candidates: 4
+query_shots: 16
+reference_shots: 64
+truth_shots: 4096
+iron_credit: false   # as the networks compared were trained (A-141)
+sessions:
+  candidates: {weight: 1.0, a: [3, 15], each: [2, 10]}
+reference:           # as v3_reference.yaml, but more draws kept, to average over
+  chains: 4
+  tune: 1500
+  draws: 500
+  adaptation: low_rank
+  rank_draws: 400

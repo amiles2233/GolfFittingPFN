@@ -1,0 +1,15 @@
+# As v3_club_tests.yaml, for sessions reported as averages (src/golfpfn/averages.py, A-118).
+model: v3_tier_f_train/best.pt
+fit: v3_advice_fit-seed20300133           # those of its 8,192 golfers who hit two candidates
+run: v3_club_tests_check-seed20300104     # tested on these
+shifted: v3_club_tests_check-seed20300104-adaptation_wide
+seed: 20300105
+draws: 4          # club tests per golfer: other pairs of clubs, every second one cut short
+short: [3, 12]    # at most this many shots with each club, drawn per session (A-119)
+p_other: 0.5      # chance that a third or fourth club of the test is in the session too
+averages:
+  p_mixed: 0.2          # one club's shots known, the other clubs' averaged
+  p_spread: 0.5
+  p_count: 0.5
+  p_dropped: 0.5        # nobody says so; the advice warns that it may be
+  dropped: [0.0, 0.5]   # share of each club's shots left out, worst first

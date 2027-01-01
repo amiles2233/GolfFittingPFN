@@ -1,0 +1,79 @@
+# Pass marks for the corrections to simulator v2 ("v3") and the network trained on them. Written and
+# committed on 2026-12-29, before the simulator was changed. Settings and marks, not priors.
+# Judged by tests/physics/test_v3_scatter.py (simulator), scripts/v2_gate.py --marks (network) and, last and
+# once, the videos. A mark is never loosened to get a pass; a failure is reported as one.
+#
+# What had been seen when these were written: how the simulator as it stood compares with Jones (2019)
+# on every channel, delivery and outcome (its spin scatter was 0.66 of his with driver, 0.72 with
+# irons), and the Golf Digest robot numbers. Not seen: anything from the corrected simulator. The
+# network marks are v2's, unchanged. The videos were scored with the v2 network, so a third look at
+# them is weaker evidence still.
+model: v3_tier_f_train/best.pt
+baseline: v3_tier_f_train-nocontext/best.pt
+previous: phase8_tier_f_train/best.pt
+also_compare: v2_tier_f_train/best.pt     # reported beside the others, not marked
+advice_config: configs/experiments/v3_advice.yaml
+sets:
+  new prior: v3_tier_f-seed20300121                  # heads of any year, warm-up, shot order
+  unseen readings: v3_tier_f_heldout-seed20300124    # sets of readings never trained on
+  as Phase 8: v3_tier_f_phase8-seed20300123          # one generation of heads, no drift, no order
+  old against new: v3_generations-seed20300125       # every other head 10 or more years from club A's
+  cold start: v3_cold_start-seed20300126             # no warm-up, club A hit first, order known
+  fresh golfers: v3_advice_fresh-seed20300132        # for the advice calibration
+seed: 20300141
+resamples: 2000
+
+# --- the simulator, before any training ---
+simulator:
+  existing_tests_unchanged: true   # bands unchanged; the two failures on record may stay or clear
+  # Within-golfer scatter of what the ball does, which nothing is fitted to: median absolute deviation
+  # over about 11 shots a golfer, median golfer, four handicap categories, driver and 5-iron, as Jones
+  # (2019) Table E.2 has it. Only delivery (Table E.3) is fitted. Ours over his, geometric mean over
+  # the four categories, for each of these and each club.
+  outcome_scatter_ratio: [0.70, 1.40]
+  outcome_channels: [ball_speed, launch_angle, azimuth, spin_rate, spin_axis]
+  # And the typical error over all of them (root mean square of the log ratio, 40 cells) is smaller
+  # than the simulator's as it stood, measured the same way.
+  outcome_scatter_better_than_before: true
+
+# --- the network (scripts/v2_gate.py --marks) ---
+network:
+  # Share of true shots inside the 80% interval, for carry, lateral and strokes gained, over changed
+  # candidates of each set, and over every device in it (all candidates).
+  coverage:
+    new prior: [0.78, 0.82]
+    unseen readings: [0.76, 0.84]
+    as Phase 8: [0.78, 0.82]
+    old against new: [0.76, 0.84]
+    cold start: [0.76, 0.84]
+  coverage_by_device: {new prior: [0.75, 0.85], unseen readings: [0.73, 0.87]}
+  # Share of the best possible gain from picking the highest prediction, new network minus the Phase 8
+  # one, on Phase 8's kind of session: lower end of the 95% interval (golfers resampled).
+  choice_against_previous: -0.03
+  # Regret of the network minus that of the no-context baseline on each set: upper end of the 95%
+  # interval, strokes per shot.
+  regret_against_baseline: 0.0
+  # Among changes the calibrated advice gives at least a 65% chance: how far the share that helped may
+  # be from the chance stated, over all, the same head adjusted, and another head.
+  advice_calibration: 0.05
+  # Cold start: mean of predicted minus true carry gap over candidates that were hit, yd. A reader
+  # that credits the warm-up to the club would be over by the size of the warm-up.
+  cold_start_gap_bias: [-1.5, 1.5]
+  # Old against new: the true carry gap inside the calibrated 80% range, share of candidates.
+  generations_gap_coverage: [0.74, 0.86]
+
+# --- real data, scored once, after everything above ---
+real:
+  # Old clubs against new (docs/video_screening.md): of the ten comparisons, how many true gaps
+  # fall inside the calibrated 80% range, given release years, the order hit, and specs as before.
+  # 3 of 10 with the Phase 8 network. At a true 80% the chance of 5 or fewer is 3%. These videos
+  # have been looked at already, so a pass is weak evidence; a fail is not.
+  videos_old_new_inside: 6
+  # The five comparisons of clubs of similar age: 4 of 5 before.
+  videos_similar_age_inside: 3
+  # Same-club checks on real shots (CaddieSet from 5 swings; the owner's sessions): carry CRPS may
+  # be worse than the Phase 8 network's by at most this, yd.
+  same_club_crps_worse_by: 0.3
+  # The check for sessions outside training flags every case in section 10 of
+  # docs/simulator_research.md (tests/test_coverage.py).
+  coverage_check_flags_all: true

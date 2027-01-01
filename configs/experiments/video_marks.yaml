@@ -1,0 +1,132 @@
+# Pass marks for the sealed comparisons of two clubs read from YouTube (docs/video_screening.md, "A wider net";
+# data/public/youtube/wide/DATABASE.md). Written 2026-12-31 while v4 was training, before any network, prediction or scoring script had
+# been run on the set and before any gap between a golfer's two clubs had been computed. Approved by the owner on
+# 2026-12-31 at about 09:10, with v4 a quarter trained; committed once training had ended. Settings and marks, not priors. A mark is never loosened to get a
+# pass; a failure is reported as one. Reasons and the power study: docs/video_marks.md.
+#
+# What had been seen: DATABASE.md, results_section.md, the header, notes and warnings of sessions.csv; club names, shafts and lofts; counts
+# of shots, golfers and missing fields; the published middle and quartiles of ball speed. Two readings of one shot's carry (one club,
+# edNHVNUGy2Y) and a few numbers of one other club (-CmIjjbw7hk, not its carry) scrolled past; no gap can be had from them.
+sealed:
+  file: data/public/youtube/wide/set.yaml
+  sha256: 1e1a42fb8ac77191de2801b4f80184dc3f4369d1f77b394d29ca1bed5d861d93
+  averages: data/public/youtube/wide/averages_set.yaml
+  averages_sha256: f33e52b17482bdb1607b8bcf7dd4511a58382a01c81fb25c64a38687b9fa8eb0
+seed: 20311231
+
+# --- 1. The question and the one mark ---
+# Shown only a golfer's shots with the club they hit first, does the tool's 80% range for what the video will then show hold about 80% of the time?
+primary:
+  given: the counted shots with the club hit first; nothing of the second club but what it is (release year, loft if known)
+  outcome: average carry of the second club's counted shots minus that of the first club's, yd
+  # The tool's calibrated guess of the true gap (golfpfn.recommend.compare, second club not hit), widened for the luck in two short averages:
+  #   guess +/- factor * sqrt(own^2 + spread_1^2 / n_1 + spread_2^2 / n_2)
+  # own: half the tool's 80% range for the true gap over 1.2816. spread: how much the network expects single shots with each club to vary,
+  # (90% point - 10% point) / 2.563 of its carry prediction. factor: one number for drivers and one for irons, set so that the range holds
+  # 80% of SIMULATED video gaps. Everything is fixed before the second club's shots are looked at, apart from how many there are.
+  range: video gap
+  spread_limits_yd: [4, 20]      # wider than 20 only for drives beyond the network's last bin, where it is an artifact
+  factor_fitted_on:              # each network on its own simulator's golfers, drawn to match this set's kinds of club, shot counts,
+    v2: v2_club_tests_check-seed20290104     # published ball speeds, share with both lofts and share with one head
+    v3: v3_club_tests_check-seed20300104
+    v4: v4_club_tests_check-seed20310104
+    phase8: club_tests_check-seed20280104
+  # Made larger first where that network's simulator still runs: about 30,000 golfers, as few simulated golfers are this fast.
+  factor_must_hold_in_simulation: [0.78, 0.82]
+  # Pass: the count inside is in the middle 95% of what a true 80% gives (binomial). 119 comparisons: 86 to 103 inside (72% to 87%).
+  # The band for another count comes from the same formula, never from the result.
+  pass: {n: 119, inside: [86, 103]}
+  below: "fails: the ranges are too narrow for real golfers"
+  above: "does not pass: the ranges are too wide, which is the milder fault"
+  # A pass means "not shown to be wrong". The share and its 95% interval (Wilson) are always given beside the word.
+
+# --- 2. What counts ---
+comparisons:
+  grades: W1 and W2 together     # the noise term allows for few shots; apart, neither says much (49 and 70)
+  shots: every one marked usable in set.yaml, whatever its state (ok, unticked, greyed, deleted), as the screening rules say
+  shots_left_out: counted        # 64 of the 119; what an editor cuts cannot be recovered, and only 17 of the 122 are known to be complete
+  seen_before: counted           # 6 of the 119: the golfer was in the fifteen worn-out comparisons, this comparison was not
+  normalised_trackman: counted   # 10
+  club_from_order_or_speech: counted   # both readers had to agree on it
+  # Out if it is in doubt which club was hit, or if the golfer did not make their own ordinary swing with both. In if only the golf was poor.
+  warnings:
+    NQdlswFrIXQ: {counts: true, why: "127 against 135 mph is 6%; 1 in 11 simulated driver comparisons differ by more than that"}
+    7AF8n5e78CY: {counts: false, why: "111 against 126 mph is 13%: another effort or another golfer; under 1 in 100 simulated differ by over 10%"}
+    YhqzGcR175E: {counts: true, why: "a mishit is golf, the simulator has them, and taking bad shots out afterward is what this set was built to avoid"}
+    ObuKYeas-jw: {counts: false, why: "swings made to order at 70, 80 and 90 mph are not the golfer's own"}
+    FcFnYpj3xwQ: {counts: true, why: "no frame names the club, but both readers gave every counted shot to the same one, the test other fittings had to pass"}
+    rRT_pP7oSOo: {counts: false, why: "which club some rows belong to is not certain, so the gap itself is not known"}
+  # The result with all 122 (89 to 106 passes) always stands beside the primary. If the two verdicts differ, the first sentence says so.
+  # A comparison the tool cannot answer stays in and counts as outside.
+
+inputs:
+  readings: every one the schema has a field for, as shown; a missing one stays missing
+  spin: >-
+    total as it is, and "not stated" (11) taken as total. Back spin (32) becomes total from side spin or spin axis where shown (25);
+    otherwise it is left out (7), because the network was trained on total spin.
+  lofts: as given; unknown stays unknown (79 of the 119 have neither, 7 have one)
+  years: from a sheet made from the club names alone, each with its source; unknown where not found. Oldest entered is 1990, as before
+  same_head: the 16 pairs that are one head with another loft or shaft are entered as one head where the change can be stated
+             (loft, shaft weight class, flex), otherwise as two heads of the same year and loft
+  lengths: left out, as in the earlier scoring, because the network handles big changes in length badly
+  order: shots in the order hit; a club's first place counts the shots with other clubs before it, whose readings are not entered
+  iron_number_unknown: 7-iron    # 6 comparisons
+  current_club: none             # nobody's club is taken to be the golfer's own, even if the video says so
+
+# --- 3. Networks ---
+networks:
+  judged: [v2_tier_f_train/best.pt, v4_tier_f_train/best.pt]
+  reported: [v3_tier_f_train/best.pt, phase8_tier_f_train/best.pt]
+  # Decided by the owner, 2026-12-31: scoring waits for v4.
+  # One run scores all of them, once, after v4 has its calibrations and its verdict from v4_marks.yaml, so that nothing seen here can shape v4.
+  # If v4 never finishes, the others are scored without it, and v4's recipe (committed in 88bd778) may be scored later, once, unchanged.
+  installing:
+    # This set can stop a network from being installed. It cannot get one installed: it is too small to rank them.
+    v4 replaces v2: >-
+      only if it passes v4_marks.yaml, real shots included, and here (a) it does not fail for too narrow ranges where v2 does not, and
+      (b) its interval score is not worse than v2's with the whole 95% interval (golfers paired and resampled)
+    v2 fails and v4 is not installed: v2 stays, and every carry range the tool gives says how often it held on real golfers
+    v3, phase8: not installed on any result here
+  # Any change made because of this set (widening the ranges included) uses it up, and has to be tested on other golfers.
+
+# --- 4. Reported beside the mark, none of them judged ---
+reported:
+  width: how many times as wide the tool's range for the true gap would fit best, with a 95% likelihood interval (1 is right)
+  true_gap_range: share of video gaps inside the tool's narrower range for the true gap; about 55% is expected if all is well, not 80%
+  bias: mean of the video's gap minus the guess, second club minus first and newer minus older, with 95% intervals
+  typical_miss: mean absolute error, yd, against saying "no difference"
+  interval_score: of the 80% range (width plus 10 yd for each yd outside), against 0 with one width per kind of club fitted in simulation
+  rank_correlation: of guess and video gap
+  # Each group as "x of n inside", with the band a true 80% gives at that n. With this many, about one will miss by chance.
+  groups:
+    - drivers; irons                                    # 77 and 42: 54 to 68, 28 to 38
+    - W1; W2                                            # 49 and 70: 33 to 44, 49 to 62
+    - shots left out; not known to be                   # 64 and 55
+    - both lofts known; not                             # 33 and 86
+    - one head; two heads
+    - total spin only
+    - drives in the network's last bin; sessions the tool warns are outside its training
+  without:   # the primary count again, leaving out
+    - shots not ticked on screen (27 comparisons have some)
+    - TrackMan normalising
+    - golfers seen before
+    - comparisons where average club speed differs by over 10% (known for both clubs in 95 of 122)
+    - all but the first comparison of each channel (80 channels)
+  both_clubs_seen: >-
+    the tool's estimate and range from both clubs' shots, as a golfer would get it, listed for each golfer and not scored: it has already
+    seen the gap it would be judged against
+  averages_set: >-
+    38 golfers, 5 of them also in the shot set: the same range and count with the calibration for averages, 10 shots assumed
+    where no count is shown (62 of 76 clubs), all 38 and the 33 new ones. No mark: with neither shot counts nor spreads, a miss could be either's fault
+not_done:
+  - the hierarchical models of scripts/hierarchical.py: fitted to the Phase 8 simulator, they predict single shots and strokes, not a gap in average carry
+  - strokes gained and which club is better: the videos do not show either
+  - any second look with other settings; a later idea is labelled as thought of after the result
+
+# --- 5. Before scoring, in this order ---
+before_scoring:
+  - these marks committed (approved 2026-12-31)
+  - the sheet of clubs (years, lofts, one head or two) made from names only, its hash committed
+  - "edNHVNUGy2Y: its second club's label ends in 'Fairway 3 wood'. Whoever reads the frame settles from the label alone whether it is a driver; if not, it is out and 118 count (still 86 to 103)"
+  - the scoring script committed, after a dry run on made-up sessions and after holding its share on simulated ones
+  - the hashes of SEAL.txt checked, before and after

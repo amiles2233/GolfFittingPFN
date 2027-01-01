@@ -11,6 +11,7 @@ own gate: scripts/phase5_gate.py --prefix phase8 --tiers s.
 """
 
 import argparse
+from collections.abc import Callable
 from pathlib import Path
 
 import torch
@@ -18,7 +19,7 @@ import torch
 from golfpfn.config import load_yaml
 from golfpfn.eval.report import evaluate, expected_sg, write_report
 from golfpfn.models.pfn.train import Trained
-from golfpfn.recommend import Calibration, features, predicted_gain
+from golfpfn.recommend import ARTIFACT, Calibration, features, of, predicted_gain
 from golfpfn.rng import make_generator
 from golfpfn.runs import RUNS
 from golfpfn.tasks.encoding import decode_clubs, unchanged
@@ -31,13 +32,19 @@ MARKED = ("carry", "lateral", "sg")
 
 
 def captured(
-    model: Trained, previous: Trained, b: TaskBatch, resamples: int, seed: int
+    model: Trained,
+    previous: Trained,
+    b: TaskBatch,
+    resamples: int,
+    seed: int,
+    predict: Callable[[Trained, TaskBatch], torch.Tensor] | None = None,
 ) -> tuple[list[float], list[float]]:
     """Share of the best gain from the highest prediction, for each network, and the central 95%
-    of the difference over resampled golfers."""
+    of the difference over resampled golfers. `predict` replaces the predicted strokes gained."""
+    predict = predict or (lambda m, b: expected_sg(m, m.logits(b)))
     gain = b.true_sg.double() - b.true_sg[:, :1].double()
     rows, best = torch.arange(b.n), gain.max(1).values
-    got = [gain[rows, expected_sg(m, m.logits(b)).argmax(-1)] for m in (model, previous)]
+    got = [gain[rows, predict(m, b).argmax(-1)] for m in (model, previous)]
     i = torch.randint(b.n, (resamples, b.n), generator=make_generator(seed))
     diff = (got[0][i] - got[1][i]).sum(1) / best[i].sum(1)
     q = torch.tensor([0.025, 0.975], dtype=torch.float64)
@@ -114,7 +121,7 @@ def main() -> None:
 
     if "fresh golfers" in data:
         try:
-            cal = Calibration.load(checkpoint)
+            cal = Calibration.load(checkpoint, of(checkpoint, ARTIFACT))
         except RuntimeError as e:
             rows.append(("advice calibration", str(e), "", None))
         else:

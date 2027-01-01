@@ -1,0 +1,119 @@
+# Pass marks for the v5 network: v4's training with one change, sessions whose bad shots were deleted (A-142). Written and committed 2026-12-31,
+# before it was trained; the marks for counts, one-sided deletion and the two carry averages were added the same day, also before.
+# Settings and marks, not priors. Judged by scripts/v2_gate.py --marks (network), and by hand, once, on the
+# real data. A mark is never loosened to get a pass; a failure is reported as one.
+#
+# All of v4's marks stand unchanged, on new golfers, including the three v4 failed. The section `deleted_shots` is new.
+#
+# What had been seen: every result in docs/v4_training.md, and a look at v2 and v4 on 8,192 other golfers with and without their bad shots
+# (docs/bad_shots.md). In the 4,399 sessions that lost some, with nothing said: the golfer's own club was expected to carry 6.8 yd (v2) and 6.2 yd (v4)
+# too far with drivers, 5.0 and 4.5 yd with irons; carry CRPS rose from 12.63 to 13.04 yd (v2) and 12.64 to 13.03 (v4); and regret of the picks from 0.0419 to
+# 0.0440 (v2) and 0.0364 to 0.0400 (v4) strokes a shot. Nothing from a network trained on such sessions.
+model: v5_tier_f_train/best.pt
+baseline: v5_tier_f_train-nocontext/best.pt
+previous: v2_tier_f_train/best.pt         # the network in use, which this one would replace
+previous_name: v2
+also_compare: v4_tier_f_train/best.pt     # reported beside the others, not marked
+# v2 never learned the credit. Where the sessions have it, it is added to its picks, from its own predicted totals.
+# Where they do not (v2's simulator), it is taken off the new network's picks the same way.
+trained_with_iron_credit: [v5_tier_f_train, v4_tier_f_train]
+advice_config: configs/experiments/v5_advice.yaml
+sets:
+  new prior: v5_tier_f-seed20320121                  # heads of any year, warm-up, shot order
+  unseen readings: v5_tier_f_heldout-seed20320124    # sets of readings never trained on
+  as Phase 8: v5_tier_f_phase8-seed20320123          # one generation of heads, no drift, no order
+  old against new: v5_generations-seed20320125       # every other head 10 or more years from club A's
+  cold start: v5_cold_start-seed20320126             # no warm-up, club A hit first, order known
+  fresh golfers: v5_advice_fresh-seed20320132        # for the advice calibration
+  several clubs: v5_several_clubs-seed20320106       # 6,144 golfers, every candidate hit, nothing deleted
+  several clubs, v2's simulator: v2_club_tests_check-seed20290104
+  training mix: v5_mix-seed20320122                  # some sessions with the bad shots deleted
+  # The same 4,096 golfers, shots and outcomes six times:
+  none deleted, said: v5_dropped_not-seed20320127
+  deleted, said: v5_dropped_told-seed20320127
+  deleted, not said: v5_dropped_unsaid-seed20320127
+  deleted, counted: v5_dropped_counted-seed20320127       # how many with each club is said
+  # Only the shots with the clubs the golfer is trying: how a fitter can make a new club look longer (docs/bad_shots.md)
+  new clubs only, counted: v5_uneven_counted-seed20320127
+  new clubs only, not said: v5_uneven_unsaid-seed20320127
+seed: 20320141
+resamples: 2000
+
+network:
+  # What the recipe is for. Regret of v2's picks minus the new network's, strokes a shot, golfers paired: at least
+  # `better_by` with the 95% interval above 0 at home; above 0 on v2's own simulator, so the gain is not
+  # just this simulator's assumptions.
+  several_clubs: {better_by: 0.001, elsewhere_better_by: 0.0}
+  # Not paid for elsewhere: share of the best gain, new minus v2, over all kinds of session: lower end above this.
+  choice_against_previous_new_prior: 0.0
+  # And carry CRPS over changed candidates of `new prior`, no more than this share worse than v2's.
+  carry_crps_worse_by: 0.01
+
+  # From here on, v3's marks unchanged, but against v2 instead of the Phase 8 network.
+  # Share of true shots inside the 80% interval, for carry, lateral and strokes gained, over changed
+  # candidates of each set, and over every device in it (all candidates).
+  coverage:
+    new prior: [0.78, 0.82]
+    unseen readings: [0.76, 0.84]
+    as Phase 8: [0.78, 0.82]        # v3 missed this at 0.821 and v4 at 0.823: LIKELY TO FAIL AGAIN
+    old against new: [0.76, 0.84]
+    cold start: [0.76, 0.84]
+    training mix: [0.78, 0.82]
+    none deleted, said: [0.78, 0.82]
+    deleted, said: [0.78, 0.82]
+    deleted, counted: [0.78, 0.82]
+    new clubs only, counted: [0.78, 0.82]
+    deleted, not said: [0.74, 0.86]   # every session here lost its bad shots; in training half the sessions were treated so
+  coverage_by_device: {new prior: [0.75, 0.85], unseen readings: [0.73, 0.87]}
+  # Share of the best possible gain on `as Phase 8`, new minus previous: lower end of the 95% interval.
+  choice_against_previous: -0.03
+  # Regret of the network minus that of the no-context baseline on each set: upper end of the 95%
+  # interval, strokes per shot.
+  regret_against_baseline: 0.0
+  # Among changes the calibrated advice gives at least a 65% chance: how far the share that helped may
+  # be from the chance stated, over all, the same head adjusted, and another head.
+  advice_calibration: 0.05
+  # Cold start: mean of predicted minus true carry gap over candidates that were hit, yd.
+  cold_start_gap_bias: [-1.5, 1.5]
+  # Old against new: the true carry gap inside the calibrated 80% range, share of candidates.
+  generations_gap_coverage: [0.74, 0.86]
+
+  # New: sessions that lost at least one shot, found by comparing the sets above. `Said` is where someone answered yes.
+  deleted_shots:
+    # Said: predicted minus true mean carry of the golfer's own club, yd, drivers and irons apart, either way.
+    own_carry_off: 2.0
+    # Said: the network's carry CRPS below v2's by at least this share, and regret of its picks below v2's (whole 95% interval above 0).
+    carry_crps_better_by: 0.01
+    picks_better_by: 0.0
+    # Said against not said, the same shots: being told must help. Carry CRPS lower, whole 95% interval.
+    told_helps_by: 0.0
+    # Not said: carry CRPS no worse than v2's. Its carry error there is reported: with nobody saying, it cannot be zero.
+    unsaid_crps_worse_by: 0.0
+    # Counted against said without a number, the same shots: the number must help. Carry CRPS lower, whole 95% interval.
+    count_helps_by: 0.0
+    # Bad shots deleted with the new clubs only, and counted: predicted minus true carry gap over the clubs that lost shots, yd, either way.
+    # What v2 makes of the same sessions, and the network when nobody says, are reported.
+    # Tightened from 1.5 on 2026-12-31, before training: v2, which cannot be told, is off by only 1.3 on these sessions, so 1.5 asked for nothing.
+    uneven_gap_off: 0.75
+  # The two averages the tool shows for each club (src/golfpfn/carry.py, A-143), on `new prior` and `training mix`, drivers and irons apart:
+  # share inside the 80% range, and average miss, yd, either way. v2's on its own golfers: 79 to 83%, up to 0.7 yd.
+  shown_carry: {inside: [0.76, 0.84], average_miss: 1.0}
+
+# --- real data, scored once, after everything above; test data, never fitted to ---
+real:
+  # Same-club checks on real shots (CaddieSet from 5 swings; the owner's sessions): carry CRPS may
+  # be worse than v2's (11.9 and 13.44 yd) by at most this, yd.
+  same_club_crps_worse_by: 0.3
+  # CaddieSet drivers from 15 swings: predicted minus real mean carry, yd, either way. v2 -2.5, v3 -7.9, v4 -2.9. Nobody knows whether its bad shots were
+  # deleted, so the network is told nothing, here and for the owner's sessions. What it says when told yes or no is reported, not judged.
+  caddieset_driver_mean_off: 5.0
+  # The ten old-against-new videos and the five of similar age, by the rules in docs/simulator_v2_results.md: reported,
+  # not judged. Four networks have been scored on them already. Any sealed set in docs/video_screening.md keeps its own rules.
+  videos: reported
+
+# --- what decides whether v5 is installed ---
+# Not these marks. On 2026-12-31, before training, the owner replaced pass marks with a head to head against the network in use (docs/head_to_head.md): clubs picked clearly better, and
+# nothing a golfer relies on clearly worse. The marks above are still judged and reported, limits unchanged. (A list of must-pass marks was drafted the same evening, commit 63c9b85, and
+# never approved or used.)
+# v5 has a bar of its own, h2h_v5.yaml: the new ability, clearly, and no harm elsewhere, shown. scripts/v5_tonight.sh starts nothing until this holds the date the owner approved it.
+head_to_head_settled: 2026-12-31

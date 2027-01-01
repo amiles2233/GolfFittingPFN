@@ -1,0 +1,10 @@
+# Club tests, head to head, for the v5 network (scripts/fit_club_tests.py). Saved under
+# artifacts/v5_tier_f_train/.
+model: v5_tier_f_train/best.pt
+fit: v5_advice_fit-seed20320133        # those of its 8,192 golfers who hit two candidates
+run: v5_club_tests_check-seed20320104  # tested on these
+shifted: v5_club_tests_check-seed20320104-adaptation_wide
+seed: 20320105
+draws: 4          # club tests per golfer: other pairs of clubs, every second one cut short
+short: [3, 12]    # at most this many shots with each club, drawn per session (A-119)
+p_other: 0.5      # chance that a third or fourth club of the test is in the session too

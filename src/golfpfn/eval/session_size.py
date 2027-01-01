@@ -144,7 +144,7 @@ def plain_average(
     `total` and `lateral` hold, per candidate, where its shots finished (any number of shots
     each). The layout follows `Generator.score` and `Generator.truth`, with each club's averages
     taken from its own shots: the aim allows for the club's average curve, iron pins sit at the
-    club's average total (approached from club A's when irons get no distance credit), and a
+    club's average total (with any distance credit over club A's), and a
     drive is scored on every hole multiple of club A's average total, equally weighted, as the
     reference posterior's rule draws them.
     """
@@ -157,8 +157,7 @@ def plain_average(
             length = holes.driver_multiple[:, None] * mean_total[0]
             sg.append(holes.tee_shot(length, t[None], across[None]).mean())
         else:
-            start = pin if holes.iron_distance_credit else mean_total[0]
-            sg.append(holes.approach(start, pin, t, across).mean())
+            sg.append(holes.iron_shot(mean_total[0], pin, t, across).mean())
     return torch.stack(sg)
 
 

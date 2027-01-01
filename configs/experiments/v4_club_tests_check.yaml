@@ -1,0 +1,19 @@
+# For the v4 network (simulator v3, irons credited for distance, A-141): golfers for testing the club-test calibration of the v4 network (scripts/fit_club_tests.py).
+tier: tier_f
+seed: 20310104
+tasks_per_shard: 256
+shards: 24
+slots: {driver: 0.4, 4i: 0.1, 5i: 0.1, 6i: 0.1, 7i: 0.1, 8i: 0.1, 9i: 0.1}
+context_shots: [10, 25]   # unused: see sessions
+p_two_clubs: 0.0          # unused: see sessions
+candidates: 4
+query_shots: 16
+reference_shots: 64
+truth_shots: 4096
+# Sessions as short as real ones: fittings and videos often show 5 to 8 shots a club (A-119).
+sessions:
+  single: {weight: 0.0, a: [3, 25]}
+  second: {weight: 0.0, a: [6, 25]}
+  probe: {weight: 0.0, a: [3, 25], probe: [3, 15], multiple: 2.0}
+  candidates: {weight: 1.0, a: [3, 15], each: [2, 10]}
+iron_credit: true    # A-141

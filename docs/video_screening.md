@@ -321,3 +321,184 @@ Shaft length was left out because the network handles big changes badly. Its can
 predicts a loss in either direction, though we assume longer means faster (A-041). The same goes for the 1991 Big Bertha entered 1.75 in shorter.
 
 `data/public/youtube/generations.py` (git-ignored, like the shots) makes these numbers.
+
+## The same comparisons with the simulator v2 network (2026-12-29)
+
+Scored once, by rules written beforehand (`docs/simulator_v2_results.md`, "Real data, scored once, last"): the same pairs, shots and
+lofts; the network is also told each club's release year as written above (a year before 1990 entered as 1990, the oldest it trained
+on; none for the American Lady and the PXG 0211) and the order the shots were hit in; lengths stay out.
+
+- *Old clubs against new:* 5 of 10 true gaps inside the 80% range, where the mark set beforehand was 6 and the Phase 8 network had 3.
+  Ranges 1.5 times as wide would fit best, against 3 times before. Inside: Elite Performance, SAS Golf, both of Drew Mahowald's, Mark
+  Brooks. Outside: Rick Shiels (+38.6 against +10, range -4 to +25), Thomas Campbell (+29.7 against +11, -5 to +26), Michael Geiger
+  (-19.2 against +4, -10 to +18), and the two iron tests with large gaps.
+- *Clubs of similar age:* 5 of 5 inside (4 of 5 before); the GTS3 is now inside a range of -10 to +10.
+- The table and what to make of it are in `docs/simulator_v2_results.md`. `data/public/youtube/generations_v2.py` and
+  `check_ranges_v2.py` (git-ignored) make these numbers.
+
+
+## A wider net (rules written 2026-12-30, before the search; revised the same day after the pilot)
+
+Everything above came from 15 fixed searches and three channels named by the owner, about 200 videos, all in English and mostly by long
+hitters. This is a wider search, for a set of comparisons to be transcribed, sealed and scored once by each network. Nothing here is scored
+until marks for it are committed.
+
+The rules below are as revised after the pilot, and before any search of the set itself. What changed, and the wording the pilot used, is
+under "Changes made after the pilot" at the end.
+
+**What counts.** One golfer, one session, two or more drivers or the same-numbered iron (different heads, lofts or shafts), with a launch
+monitor's readings on screen. Putters, wedges, balls, lessons and rounds on a course are out.
+
+**Grades.** These replace A to C for this set, because the networks since Phase 8 take unknown lofts and none can read carry alone.
+- *W1*: every shot shows ball speed and carry, 5 or more shots a club for two clubs, and both models are named.
+- *W2*: as W1 but 3 or 4 shots a club, or the screen or the golfer shows that shots were left out and they cannot be recovered.
+- *W3*: averages only, with ball speed and carry for two clubs. Entered as a second set ("Averages" below), never counted as a comparison.
+- *None*: anything else.
+
+Carry is required. Total distance does not stand in for it: a video that gives ball speed and total for each shot but no carry is none, or W3
+if its averages show carry. Carry may be read from any part of the screen, an inset of the monitor's own display included, if it is legible at
+full size.
+
+Loft, shaft, length and release year are written down where the video gives them, on screen or spoken, and marked which. Otherwise unknown.
+
+**Searches.** Sent signed out from the owner's machine, default order, the first 20 results of each. Shorts, videos under 5 minutes and
+over 90 minutes are dropped. The date and the full result list of every search are logged.
+
+1. *Models* (28). Golf Monthly's 2026 lists, opened 2026-12-30, every model in the page's order: 12 drivers
+   ([best drivers](https://www.golfmonthly.com/best-golf-deals/best-golf-drivers-65086), updated 2026-09-16), 8 irons
+   ([game improvement](https://www.golfmonthly.com/best-golf-deals/best-game-improvement-irons-72866), 2026-09-27) and 8 more
+   ([compact mid-handicap](https://www.golfmonthly.com/best-golf-deals/mid-handicap-irons-96139), 2026-09-30). The query is the model's
+   name as written there, then `driver vs` or `irons vs`.
+   Drivers: TaylorMade Qi4D, Ping G440 K, Callaway Quantum Triple Diamond, PXG Lightning Max 10K+, Titleist GTS4, Vice Golf VGD01+, Srixon ZXi,
+   Cobra Optm X, Mizuno JPX One Select, Wilson Dynapwr Max+, Ping G440 Max, Callaway Quantum Max-D.
+   Irons: Cobra 3DP X, Srixon ZXi5+, Ping G440, Tour Edge Exotics X725, Callaway Quantum Max OS, Mizuno JPX925 Hot Metal, Titleist T350,
+   TaylorMade Qi Max; TaylorMade P790, Mizuno JPX925 Forged, Srixon ZXi5, Takomo 301 CB, Callaway Apex Ai200, Wilson Staff Model XB, Ping i530,
+   Titleist T250.
+2. *How the data is shown* (10): golf driver comparison every shot shown; golf driver comparison raw data no shots deleted; golf drivers
+   head to head all shots launch monitor data; blind golf driver test launch monitor data; golf 7 iron comparison every shot data; golf irons
+   test raw data launch monitor; golf driver shootout full data; golf irons head to head trackman numbers; golf driver fitting full session
+   uncut; golf iron fitting full session uncut.
+3. *Launch monitor* (10): golf driver comparison Garmin R10; golf 7 iron comparison Garmin R10; golf driver comparison SkyTrak; golf 7 iron
+   comparison SkyTrak; golf driver comparison Rapsodo MLM2PRO; golf driver comparison Mevo Plus; golf driver comparison data GCQuad; golf
+   driver comparison Bushnell Launch Pro; golf driver comparison data Trackman; golf 7 iron comparison Trackman.
+4. *Kind of golfer* (28): 20 handicap driver fitting; high handicap driver fitting; mid handicap driver fitting; high handicap iron fitting;
+   mid handicap iron fitting; senior golfer driver test; slow swing speed driver test; 90 mph swing speed driver test; average golfer tests
+   drivers; subscriber driver fitting; beginner golfer driver fitting; ladies driver fitting; 10 handicap driver fitting; 15 handicap driver
+   fitting; 25 handicap driver fitting; 30 handicap driver fitting; low handicap driver fitting; 10 handicap iron fitting; 20 handicap iron
+   fitting; beginner golfer iron fitting; senior golfer driver fitting; senior golfer iron fitting; ladies iron fitting; women's driver
+   fitting; 80 mph swing speed driver fitting; 100 mph swing speed driver fitting; average golfer iron fitting; subscriber iron fitting.
+5. *Channels found.* Any channel that gives one W1 or W2 video has its 50 newest uploads judged the same way. Channels found this way do not
+   start a further round. A channel of a pilot video counts as found if that video is W1 or W2 once read.
+6. *Other languages* (8). Japanese: ドライバー 試打 比較 トラックマン; ドライバー 打ち比べ 弾道測定; 7番アイアン 打ち比べ 計測; アマチュア ドライバー
+   フィッティング. Korean: 드라이버 비교 시타 트랙맨; 드라이버 피팅 아마추어; 7번 아이언 비교 시타; 드라이버 시타 비교 데이터.
+
+That is 84 searches. The model list covers clubs of 2025 and 2026 only; older clubs come in through the other families. The lists are one magazine's picks,
+used for their names, not their verdicts.
+
+**Which videos go on.**
+- *By title*, a video is dropped only if the title shows it is not a golfer hitting clubs on a launch monitor (a round, a lesson, news, an
+  unboxing, a putter, wedge or ball test), or that it is a review or comparison of launch monitors themselves, or a test of clubs of
+  different numbers or kinds (a 9-iron against a 7-iron, a wood against a hybrid). Never for who won, the size of a gap, or a claim about
+  the data. When unsure it stays.
+- *Limits*: at most 10 videos a channel from the searches, taken in query order and then result order. Videos read for the sections above,
+  and the pilot's 19, are left out and stay reported where they are.
+- *Every candidate is logged* with its search, its place in the results and what became of it, so the number looked at is known.
+
+**Finding the data.** YouTube's own preview thumbnails (one every 5 seconds, every 10 on videos over about 15 minutes, 320 by 180) are fetched for
+every video that passes the title rule and laid out on contact sheets; no video is downloaded. Every sheet is looked at by a viewer, who
+marks where readings are on screen and of what kind (a list of shots, a panel after each shot, averages). No script decides which videos
+are looked at. Those that look like W1 or W2 are read at full size in a browser. A table on screen for under 10 seconds of a long video can
+be missed this way.
+
+**Reading.** Every shot ever seen on a list is entered, including any later greyed out or deleted, as before. Each table is read twice
+independently and differences are settled by a third look at the frame. Where the screen shows averages, the entered shots are checked
+against them and the result is noted. Units are entered as shown.
+
+**One comparison per golfer.** The first W1 video found for a golfer, in query order then result order, gives that golfer's comparison:
+the two clubs with the most shots, ties going to the clubs hit first. Their other clubs and videos are kept as extras, apart. A golfer who
+is in the fifteen comparisons already scored is marked as seen before.
+
+**Averages.** A W3 video's averages are entered as a second set, kept and marked apart from the comparisons. For each club: the number of
+shots where shown, ball speed, carry and whatever else the averages screen gives, read twice like a table. One pair of clubs per golfer, from
+the first W3 video found for that golfer who has no W1 video: the two clubs with the most shots where counts are shown, otherwise the first
+two shown. Whether the screen or the golfer shows that shots were left out is written down; such averages cannot be checked, and the
+earlier ones here often left shots out. Videos that show every shot are read first, and averages after them.
+
+**Sealing.** The night's work is transcription only. No network is run on any shot or average of either set until marks are committed. The shots go in
+git-ignored `data/public/youtube/wide/`, and the hash of the finished file is written here when the set is sealed.
+
+**Stopping.** If YouTube asks for a sign-in or shows a check for automated traffic, that stage stops and is reported; nothing is done to get
+round it. Page requests are at least 2 seconds apart.
+
+### Pilot (rules written 2026-12-30, before it)
+
+Twenty videos, to measure before a night is spent: how long a video takes, how often the script misses a data screen, what share is W1 or W2,
+and whether two readings of a table agree.
+
+- *Which*: the first result that passes the title rule, not already taken, of 20 searches: from family 1 the first two drivers and the first
+  iron of each list; the first four of families 2, 3 and 4; the first two Japanese and first two Korean of family 6.
+- *The script is checked two ways.* On videos already graded above, where the answer is known. And on the 20, by looking at every
+  thumbnail whatever the script says.
+- *They count toward the set* only if the rules above are unchanged afterwards. If the pilot changes a rule, its videos are reported apart.
+
+### Pilot results (2026-12-30)
+
+Twenty searches gave 363 results and 19 videos: every result of `driver test every shot shown` was a car driving test or a tour round.
+Nothing was scored and no shots were entered beyond the twelve rows used to test reading.
+
+| Family | Video | Channel | What is on screen | Grade |
+|---|---|---|---|---|
+| models | `j4HuGccMNgo` | New Nine Golf | One row of averages per driver | W3 |
+| models | `EGEb894Ffd0` | Nova Golf Media | Readings after shots for the first driver only, then averages | W3, not seen at full size |
+| models | `zzZkXx_K67g` | 7 Day Golf | Product footage, no golfer | none |
+| models | `rt026pmHraQ` | H.I.T Golf | Three 7-irons, averages; the software's "all shots" tab is never opened | W3 |
+| data shown | `G9P_K7HEwD0` | Peter Finch Golf | Talk and product shots | none |
+| data shown | `CcgGbEhrf2o` | Alex Etches Golf | Review of a launch monitor | none |
+| data shown | `Nr6qlQqj2YE` | Rick Shiels Golf | Review of a launch monitor app | none |
+| monitor | `kF0YTXkAQ-0` | Golfers Authority | Review of a launch monitor | none |
+| monitor | `NrqGuLS4HWk` | Golf Garage | Readings after each shot, but a 9-iron against a 7-iron | none |
+| monitor | `DFA1-5D5gsQ` | Mark Crossfield | Three launch monitors compared | none |
+| monitor | `8NXvuaRZwP8` | SkyTrak | One shot each with a 7-wood, hybrid and long iron | none |
+| golfer | `IeDell0CVhM` | Rookie Swing Golf | Readings only on a television behind the golfer | none |
+| golfer | `JU_kwjZA2Fk` | Elite Performance Golf Studios | The monitor's own table of every shot, seven drivers, each with a card of loft, shaft and length. A customer said to be a high handicap, about 98 mph | W1 once read |
+| golfer | `_tutf32znk8` | Precision Golf | The monitor's own shot list, several builds, loft and length in each label, unticked shots still listed. About 103 mph | W1 once read |
+| golfer | `SxEjiBPK8-A` | H.I.T Golf | One average carry per iron | none |
+| Japanese | `nd_fhNWt-As` | やくにたたない ポンコツゴルフTV | Two golfers, own driver against a new one; total, ball speed and spin written over each shot, carry only in a small inset | W1 or W2, to be read |
+| Japanese | `eQiropO0mik` | GOLF PLAYING 4 | Review of a launch monitor, one driver | none |
+| Korean | `-vlnghsyFu0` | 노블골프피팅샵 | Talk about shafts | none |
+| Korean | `fyzNhn131rk` | 노블골프피팅샵시흥점 | Two shafts in one driver; a shot table filmed off a projector, carry column partly cut off | W2 at best, to be read |
+
+1. *Two of 19 are clearly usable and two more may be.* Both clear ones came from the four "kind of golfer" searches, from fitting studios that show the
+   monitor's own shot table for a paying customer. None of the four model searches gave shots: reviewers show averages.
+2. *Two families of searches mostly failed as worded.* Six of the eight "data shown" and "launch monitor" videos were reviews of launch monitors or not golf at
+   all. Those queries need the word golf and must not lead with the device.
+3. *The script could not find data screens.* A classifier on thumbnail features, scored with each video left out in turn, found 46% of the thumbnails that
+   show readings with 24% false alarms; it flagged two videos with no data as heavily as the best one and missed the Korean table entirely. Nineteen videos
+   are too few to train it. Looking at every contact sheet works: three viewers did 44 sheets in about three minutes, at roughly 16,000 tokens a video.
+4. *Reading at full size works.* A 12-row table from `JU_kwjZA2Fk` was read twice independently: 121 cells legible to both, no disagreement, and the eight rows of
+   one driver reproduce the table's own averages. A presenter's inset hid ball speed in seven rows; other frames of the same table would have to supply it.
+5. *Nothing blocked the fetching:* 20 searches, 33 video pages, about 130 thumbnail sheets and six videos opened in Chrome, with no sign-in wall, traffic check or
+   advert. Searching takes about 3 s a query and thumbnails about 4 s a video. Full transcription of a video was not timed.
+6. *Limits.* Nineteen videos, one viewer per sheet, and the grades of the four "to be read" rows are provisional. Preview thumbnails are 10 s apart on videos
+   over about 15 minutes, so a table shown briefly can be missed. Opening videos in the owner's Chrome adds them to that account's watch history.
+
+**Changes made after the pilot** (2026-12-30, before any search of the set). By the pilot's own rule its 19 videos are reported apart: they
+are read like the rest, but none counts toward the set.
+- *Searches reworded.* The "data shown" and "launch monitor" searches now have golf in each and the device last. The new wording has not
+  been tried. As the pilot had them, data shown: driver test every shot shown; driver comparison raw data no shots deleted; driver head to
+  head launch monitor data all shots; blind driver test launch monitor; 7 iron comparison every shot data; iron test raw data launch
+  monitor; driver shootout full data; irons head to head trackman numbers; driver fitting full session uncut; iron fitting full session
+  uncut. Launch monitor: Garmin R10 driver comparison; Garmin R10 iron comparison; SkyTrak driver comparison; SkyTrak 7 iron comparison;
+  Rapsodo MLM2PRO driver comparison; Mevo Plus driver comparison; GCQuad driver comparison data; Bushnell Launch Pro driver comparison;
+  Trackman driver comparison data; Trackman 7 iron comparison.
+- *Titles.* A title can now rule out a review or comparison of launch monitors, and a test of clubs of different numbers or kinds.
+- *More "kind of golfer" searches*, 28 where there were 12 (the first 12 are unchanged): other handicaps, irons, seniors, women and two
+  more swing speeds, since that is where the shot tables were.
+- *No script.* The rule was that a script scored each thumbnail and only flagged videos were looked at. Every contact sheet is now
+  looked at.
+- *Carry stays required*, now said outright: total distance with ball speed does not do.
+- *Averages are entered.* W3 videos were only kept; their averages are now a second sealed set with its own marks.
+
+All 84 searches are run afresh for the set; the pilot's 20 are kept apart in `pilot_searches.jsonl`.
+
+`data/public/youtube/wide/` (git-ignored) holds the scripts, the search log, the thumbnails and the viewers' labels (`pilot_labels.yaml`).

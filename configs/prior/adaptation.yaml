@@ -1,24 +1,26 @@
-# How one golfer's delivery changes when the club changes: per-golfer coefficients on (candidate spec
-# minus reference spec). Weakly supported by the literature, so the priors are wide and most signs are
-# left open. Each golfer draws one value of each. A-040 to A-052.
+# How one golfer's delivery changes when the club changes. Each golfer draws one value of each.
+# Club speed follows one rule (sim/delivery.py, `speed_response`): length to a power times the club's
+# inertia about the grip end to a negative power. The other coefficients multiply (candidate spec
+# minus reference spec). A-040 to A-052, A-127, A-128.
 
-speed_per_length: {dist: normal, mean: 0.7, sd: 0.7, unit: mph/in, source_id: kenny-2009-shaft-length, confidence: plausible, note: "Abstract only: ball velocity +1.8 m/s over 0.102 m, about 0.7 mph of club speed per inch"}
-speed_per_head_mass: {dist: normal, mean: -0.02, sd: 0.06, unit: mph/g, source_id: haeufle-2012-club-mass, confidence: plausible, note: "As cited by yang-2024: +22 g changed speed for 2 of 12 golfers, by -1.4% and +3.0%"}
-speed_per_shaft_mass: {dist: normal, mean: -0.02, sd: 0.04, unit: mph/g, source_id: yang-2024-shaft-weight, confidence: plausible, note: "-0.026 and -0.036 mph/g over 37 g with a 7-iron; no change over 22 g in joyce-2012-shaft-mass"}
+speed_length_power: {dist: normal, mean: 0.85, sd: 0.25, unit: "1", source_id: kenny-2008-shaft-length, confidence: plausible, note: "Club speed goes as length to this power, within speed_length_knee of the reference length. With the inertia power below it gives +0.7% of speed an inch for the same parts. Seven elite golfers: 48.0 to 49.0 m/s from 46 to 48 in, +1.0% an inch; randa-r18-club-length averages three studies at +0.65%. The sd between golfers is ours. A-127"}
+speed_length_power_far: {dist: normal, mean: 0.7, sd: 0.6, unit: "1", source_id: kenny-2008-shaft-length, confidence: guess, note: "The same power for the part of a length change beyond the knee: +0.4% of club speed an inch, as the same golfers gave from 48 to 50 in (49.0 to 49.4 m/s; 0.4 until 2026-12-29, from carry alone, which stopped growing). Their carry scattered five times as widely there, hence the sd. Nothing measures clubs shorter than the golfer's own: taken to be alike. A-127"}
+speed_inertia_power: {dist: normal, mean: 0.25, sd: 0.06, unit: "1", source_id: mackenzie-2015-head-mass, confidence: plausible, note: "Club speed goes as the club's inertia about the grip end to minus this. 0.21 from three head masses (18 golfers); 0.26 at equal mass (turner-2020-moi-delivery, 7 golfers); 0.21 to 0.29 over three sessions (turner-2020-moi-reliability); 0.27 for rods (cross-bower-2006). The sd between golfers is ours. Skilled golfers only. A-127"}
 speed_per_flex: {dist: normal, mean: -0.1, sd: 0.5, unit: mph/flex, source_id: mackenzie-2016-stiffness, confidence: plausible, note: "R to X: 0.2 mph mean difference, half the golfers individually significant, none beyond 1 m/s"}
 loft_per_flex: {dist: normal, mean: -0.2, sd: 0.5, unit: deg/flex, source_id: mackenzie-2016-stiffness, confidence: plausible, note: "R to X: -0.39 deg on average, not significant. A study it cites found 2.5 deg extremes in 11 of 40 golfers"}
-loft_per_shaft_mass: {dist: normal, mean: -0.05, sd: 0.07, unit: deg/g, source_id: joyce-2012-shaft-mass, confidence: plausible, note: "Launch 11 to 8 deg over +22 g with driver, 12 elite players; no effect on launch in yang-2024"}
-loft_per_head_mass: {dist: normal, mean: 0.0, sd: 0.05, unit: deg/g, source_id: own-judgment, confidence: guess}
+loft_per_shaft_mass: {dist: normal, mean: 0.0, sd: 0.07, unit: deg/g, source_id: joyce-2012-shaft-mass, confidence: plausible, note: "Launch 11 to 8 deg over +22 g with driver, 12 elite players, whose shafts also differed in kick point; no effect in yang-2024, turner-2020-moi-delivery or mackenzie-2020-grip-mass. Centred on zero since 2026-12-28, the spread kept"}
+loft_per_head_mass: {dist: normal, mean: 0.03, sd: 0.03, unit: deg/g, source_id: mackenzie-2015-head-mass, confidence: plausible, note: "About +0.7 deg from 174 to 200 g of head, one stiff shaft, 18 skilled golfers, driver; as read by a research agent. The spread is ours"}
 loft_passthrough: {dist: normal, mean: 0.9, sd: 0.15, unit: "1", source_id: own-judgment, confidence: guess, note: "Share of a static loft change that reaches the ball. 1 means the golfer does not react to it"}
-attack_per_shaft_mass: {dist: normal, mean: -0.03, sd: 0.04, unit: deg/g, source_id: joyce-2012-shaft-mass, confidence: plausible, note: "-2 to -3 deg over +22 g"}
+attack_per_shaft_mass: {dist: normal, mean: 0.0, sd: 0.04, unit: deg/g, source_id: joyce-2012-shaft-mass, confidence: plausible, note: "-2 to -3 deg over +22 g there; nothing in three later studies. Centred on zero since 2026-12-28"}
+attack_per_head_mass: {dist: normal, mean: -0.03, sd: 0.03, unit: deg/g, source_id: mackenzie-2015-head-mass, confidence: plausible, note: "About -0.8 deg from 174 to 200 g of head, driver; as read by a research agent. The spread is ours"}
 attack_per_length: {dist: normal, mean: 0.0, sd: 0.6, unit: deg/in, source_id: own-judgment, confidence: guess}
 path_per_length: {dist: normal, mean: 0.0, sd: 0.8, unit: deg/in, source_id: own-judgment, confidence: guess}
 face_per_length: {dist: normal, mean: 0.0, sd: 0.8, unit: deg/in, source_id: own-judgment, confidence: guess}
-face_per_head_mass: {dist: normal, mean: 0.0, sd: 0.08, unit: deg/g, source_id: own-judgment, confidence: guess}
+face_per_head_mass: {dist: normal, mean: 0.06, sd: 0.04, unit: deg/g, source_id: mackenzie-2015-head-mass, confidence: plausible, note: "Face -0.1, 0.7, 1.5 deg at 174, 190, 200 g: a heavier head left more open. One study, driver; as read by a research agent. The spread is ours"}
 face_per_flex: {dist: normal, mean: 0.24, sd: 0.4, unit: deg/flex, source_id: mackenzie-2016-stiffness, confidence: plausible, note: "R to X: 0.48 deg more open, P = .06. The spread is ours"}
 face_passthrough: {dist: normal, mean: 0.5, sd: 0.3, unit: "1", source_id: own-judgment, confidence: guess, note: "Share of a change in face angle at address (hosel setting, closed-faced head) that reaches impact. 1 means the golfer soles the club and swings as before; 0 means they re-square it. A-098"}
 face_per_cg_toe: {dist: normal, mean: 0.05, sd: 0.1, unit: deg/mm, source_id: own-judgment, confidence: guess, note: "A heel-ward CG is said to help the face close; the gear effect of the same move is physics, in sim/impact.py. Sign and size are ours. A-098"}
-strike_toe_per_length: {dist: normal, mean: 0.0, sd: 3.0, unit: mm/in, source_id: own-judgment, confidence: guess}
+strike_toe_per_length: {dist: normal, mean: 0.0, sd: 1.5, unit: mm/in, source_id: own-judgment, confidence: guess, note: "Narrowed from 3: a thesis summarises one study as +1 mm of strike distance over 1.7 in with drivers"}
 strike_high_per_length: {dist: normal, mean: 0.0, sd: 2.0, unit: mm/in, source_id: own-judgment, confidence: guess}
 lie_per_length: {dist: normal, mean: 1.0, sd: 0.5, unit: deg/in, source_id: own-judgment, confidence: guess, note: "A longer club sits more upright at a fixed hand height. Geometry gives roughly 1.5 deg/in; golfers compensate"}
 dispersion_log_per_length: {dist: normal, mean: 0.05, sd: 0.08, unit: 1/in, source_id: own-judgment, confidence: guess, note: "Longer clubs are assumed harder to control"}

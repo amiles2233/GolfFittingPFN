@@ -1,5 +1,5 @@
 # CatBoost comparison: golfers for choosing CatBoost settings and when to stop. Never scored.
-tier: tier_f
+tier: tier_f_phase8
 seed: 20270152
 tasks_per_shard: 64
 shards: 64

@@ -18,12 +18,14 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from golfpfn.models.pfn import layout1
-from golfpfn.sim.measurement import CHANNELS
+from golfpfn.models.pfn import layout1, layout2
+from golfpfn.sim.measurement import CHANNELS, STATES
 from golfpfn.tasks.encoding import (
     CLUB_FEATURES,
     CONTEXT_FEATURES,
+    DROPPED,
     HIDEABLE,
+    ORDER,
     QUERY_FEATURES,
     SPEC_FIELDS,
     decode_clubs,
@@ -39,24 +41,36 @@ class PFNConfig:
     ff: int = 1024
     targets: int = 5
     bins: int = 128
-    layout: int = 2  # of the inputs; networks from before Phase 8 have 1 (layout1.py)
+    # Of the inputs. Networks from before Phase 8 have 1 (layout1.py), Phase 8's 2 (layout2.py), and
+    # those of simulators v2 to v4 have 3, which lacks only the DROPPED columns.
+    layout: int = 4
 
 
 class Featurizer(nn.Module):
     """Raw task tensors -> standardized token features. Flags stay 0/1, and what is missing or
-    unknown is zero after standardization too."""
+    unknown is zero after standardization too. A `layout` older than today's lacks some
+    columns (PFNConfig.layout), and today's tensors lose them on the way in."""
 
-    def __init__(self) -> None:
+    def __init__(self, layout: int = 4) -> None:
         super().__init__()
-        self.register_buffer("mean", torch.zeros(len(CONTEXT_FEATURES)))
-        self.register_buffer("sd", torch.ones(len(CONTEXT_FEATURES)))
-        self.n_context = len(CONTEXT_FEATURES)
-        self.n_query = len(QUERY_FEATURES)
+        self.layout = layout
+        phase8 = layout == 2
+        self.spec = layout2.SPEC if phase8 else len(SPEC_FIELDS)
+        self.hide = layout2.HIDE if phase8 else len(HIDEABLE)
+        self.tail = {2: 0, 3: len(ORDER), 4: len(ORDER) + len(DROPPED)}[layout]
+        self.n_context = len(CONTEXT_FEATURES) - (0 if layout == 4 else len(DROPPED))
+        if phase8:
+            self.n_context = layout2.CONTEXT_SIZE
+        self.n_query = layout2.QUERY_SIZE if phase8 else len(QUERY_FEATURES)
+        self.register_buffer("mean", torch.zeros(self.n_context))
+        self.register_buffer("sd", torch.ones(self.n_context))
 
     @torch.no_grad()
     def fit(self, context: torch.Tensor, context_mask: torch.Tensor, query: torch.Tensor) -> None:
-        """Means and sds of specs, spec changes and readings over the known, observed entries.
-        Changes keep their zero: only their sd is used."""
+        """Means and sds of specs, spec changes, readings and places in the session over the
+        known, observed entries. Changes keep their zero: only their sd is used."""
+        if self.layout != 4:
+            raise ValueError("networks in an older input layout are not trained any more")
         d = decode_context(context[context_mask].double())
         q = decode_clubs(query.reshape(-1, query.shape[-1]).double())
         s, h, c = len(SPEC_FIELDS), len(HIDEABLE), len(CLUB_FEATURES)
@@ -76,21 +90,34 @@ class Featurizer(nn.Module):
             set_(s + j, change[change_known[:, j], j], centre=False)
         for j in range(d["values"].shape[-1]):
             set_(c + j, d["values"][d["mask"][:, j], j])
+        set_(self.n_context - self.tail, d["order"][d["order_known"]])
+        at = CONTEXT_FEATURES.index("dropped_count")
+        set_(at, d["dropped_count"][d["dropped_count_known"]], centre=False)
         self.mean.copy_(mean)
         self.sd.copy_(sd)
 
     def forward(self, context, context_mask, query):
-        s, h, c, n = len(SPEC_FIELDS), len(HIDEABLE), len(CLUB_FEATURES), len(CHANNELS)
+        if self.layout == 2:
+            context, query = layout2.convert(context, query)
+        else:
+            context = context[..., : self.n_context]
+        s, h, n = self.spec, self.hide, len(CHANNELS)
+        c = self.n_query
+        flags = c + n + (len(STATES) - 1) * n  # where the reading states end
 
         def clubs(rows: torch.Tensor) -> torch.Tensor:
             x = (rows - self.mean[:c]) / self.sd[:c]
             known = rows[..., s + h : s + 2 * h]
             return torch.cat([x[..., : s - h], x[..., s - h : s] * known, x[..., s:]], -1)
 
-        present = (context[..., c + n :].unflatten(-1, (-1, n)) > 0.5).any(-2)
+        present = (context[..., c + n : flags].unflatten(-1, (-1, n)) > 0.5).any(-2)
         values = (context[..., c : c + n] - self.mean[c : c + n]) / self.sd[c : c + n]
-        x = torch.cat([clubs(context[..., :c]), values * present, context[..., c + n :]], -1)
-        return x * context_mask[..., None], clubs(query)
+        parts = [clubs(context[..., :c]), values * present, context[..., c + n : flags]]
+        if self.tail:
+            known = context[..., flags + 1 : flags + 2]
+            order = (context[..., flags : flags + 1] - self.mean[flags]) / self.sd[flags]
+            parts += [order * known, known, context[..., flags + 2 :] / self.sd[flags + 2 :]]
+        return torch.cat(parts, -1) * context_mask[..., None], clubs(query)
 
 
 class Layout1Featurizer(nn.Module):
@@ -98,7 +125,7 @@ class Layout1Featurizer(nn.Module):
 
     def __init__(self) -> None:
         super().__init__()
-        s = len(SPEC_FIELDS)
+        s = len(layout1.OLD_SPEC)
         self.n_context, self.n_query = layout1.CONTEXT_SIZE, 2 * s
         self.register_buffer("context_mean", torch.zeros(self.n_context))
         self.register_buffer("context_sd", torch.ones(self.n_context))
@@ -142,7 +169,9 @@ class PFN(nn.Module):
     def __init__(self, cfg: PFNConfig) -> None:
         super().__init__()
         self.cfg = cfg
-        self.featurizer = Featurizer() if cfg.layout == 2 else Layout1Featurizer()
+        if cfg.layout not in (1, 2, 3, 4):
+            raise ValueError(f"unknown input layout {cfg.layout}")
+        self.featurizer = Layout1Featurizer() if cfg.layout == 1 else Featurizer(cfg.layout)
         self.context_in = nn.Linear(self.featurizer.n_context, cfg.d_model)
         self.query_in = nn.Linear(self.featurizer.n_query, cfg.d_model)
         self.blocks = nn.ModuleList(Block(cfg) for _ in range(cfg.layers))

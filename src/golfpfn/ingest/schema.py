@@ -9,7 +9,7 @@ right-handed on the way in, as the simulator assumes.
 from typing import Literal, NamedTuple, Self
 
 import torch
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, NonNegativeInt, model_validator
 
 from golfpfn.sim.club import ClubSpec
 from golfpfn.sim.measurement import CHANNELS, STATES
@@ -17,7 +17,9 @@ from golfpfn.sim.readings import default_states
 from golfpfn.tasks.encoding import (
     CONTEXT_FEATURES,
     HIDEABLE,
+    SOME,
     SPEC_FIELDS,
+    UNSAID,
     club_number,
     encode_clubs,
     encode_context,
@@ -45,6 +47,7 @@ class ClubRecord(_Strict):
     shaft_flex: float | None = None
     face_address: float | None = None  # rad, right of target positive
     cg_toe: float | None = None  # m toward the toe from the face centre
+    year: float | None = None  # the model's release year
     # The same head as another club of the session (its label), adjusted: `changes` lists what was
     # changed and by how much, and everything else is taken to be equal, known or not.
     like: str | None = None
@@ -118,6 +121,8 @@ class Shot(_Strict):
     total: float | None = None
     total_lateral: float | None = None
     partial: bool = False  # a deliberate half or three-quarter swing, not a mishit
+    # Its place in the session, counted from 1 over every swing. Session.placed fills it in.
+    place: int | None = None
 
 
 class ClubAverage(_Strict):
@@ -126,7 +131,8 @@ class ClubAverage(_Strict):
     mean: dict[str, float]  # per channel, signed for left and right
     sd: dict[str, float] = {}  # shot to shot, where stated
     shots: int | None = None  # behind the average
-    dropped: bool | None = None  # bad shots were left out; None: nobody said
+    # Bad shots left out of it: how many, or true for some. None: nobody said.
+    dropped: bool | NonNegativeInt | None = None
 
     @model_validator(mode="after")
     def _readable(self) -> Self:
@@ -156,6 +162,12 @@ class Session(_Strict):
     averages: dict[str, ClubAverage] = {}
     handicap: float | None = None
     female: bool | None = None
+    # The shots are listed in the order they were hit, all of them. The network is then told each
+    # shot's place, which lets it tell a golfer warming up from a better club.
+    ordered: bool = False
+    # How many bad shots were deleted from the list with a club, or true for some. A club that is
+    # not here: nobody said. An average says so itself (ClubAverage.dropped).
+    dropped: dict[str, bool | NonNegativeInt] = {}
 
     @model_validator(mode="after")
     def _clubs_known(self) -> Self:
@@ -164,6 +176,8 @@ class Session(_Strict):
             raise ValueError(f"shots with clubs not in the session: {sorted(unknown)}")
         if unknown := self.averages.keys() - self.clubs.keys():
             raise ValueError(f"averages of clubs not in the session: {sorted(unknown)}")
+        if unknown := self.dropped.keys() - self.clubs.keys():
+            raise ValueError(f"`dropped` for clubs not in the session: {sorted(unknown)}")
         if both := self.averages.keys() & {s.club for s in self.shots}:
             raise ValueError(f"clubs with both shots and an average: {sorted(both)}")
         if unknown := self.states.keys() - set(CHANNELS):
@@ -187,6 +201,16 @@ class Session(_Strict):
 
     def only(self, clubs: list[str]) -> "Session":
         return self.model_copy(update={"shots": [s for s in self.shots if s.club in clubs]})
+
+    def placed(self) -> "Session":
+        """With each shot's place in the session, if the shots are listed in the order hit."""
+        if not self.ordered:
+            return self
+        shots = [
+            s if s.place is not None else s.model_copy(update={"place": i})
+            for i, s in enumerate(self.shots, 1)
+        ]
+        return self.model_copy(update={"shots": shots})
 
     def full_swings(self) -> "Session":
         """Without partial swings, which the simulator does not produce."""
@@ -245,7 +269,7 @@ class Session(_Strict):
         """
         if self.averages:
             raise ValueError("a session with averages needs golfpfn.averages.rebuild first")
-        full = self.full_swings()
+        full = self.placed().full_swings()
         shots = full.shots[:max_shots]
         rows = torch.zeros(max_shots, len(CONTEXT_FEATURES), dtype=torch.float64)
         n = len(shots)
@@ -253,5 +277,10 @@ class Session(_Strict):
             full = full.model_copy(update={"shots": shots})
             clubs = full.club_rows(catalogue, current or shots[0].club)
             club = torch.stack([clubs[s.club] for s in shots])
-            rows[:n] = encode_context(club, full.values()[0], full.reading_states())
+            order = torch.tensor([s.place or 0 for s in shots])
+            said = {k: SOME if v is True else int(v) for k, v in self.dropped.items()}
+            dropped = torch.tensor([said.get(s.club, UNSAID) for s in shots])
+            rows[:n] = encode_context(
+                club, full.values()[0], full.reading_states(), order, dropped
+            )
         return rows, torch.arange(max_shots) < n

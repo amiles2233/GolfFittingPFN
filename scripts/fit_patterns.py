@@ -3,8 +3,9 @@
 The typical spreads and correlations fill in made-up swings when only averages are known
 (src/golfpfn/averages.py). Two checks use the real sessions in git-ignored data/: do real golfers'
 spreads and correlations look like these, and are a golfer's other shots predicted as well from an
-average as from the shots behind it? Writes report.md to runs/patterns-seed<seed>/; with --write,
-saves artifacts/patterns.json. --no-real skips the checks.
+average as from the shots behind it? Writes report.md to runs/<config>-seed<seed>/; with --write,
+saves patterns.json with the calibrations of the network the config names. --no-real skips the
+checks.
 
 uv run python scripts/fit_patterns.py configs/experiments/patterns.yaml --write
 """
@@ -16,12 +17,14 @@ from pathlib import Path
 import torch
 from public_data import caddieset
 
+from golfpfn.averages import ARTIFACT as PATTERNS
 from golfpfn.averages import KINDS, Patterns, Settings, club_stats, made_up
 from golfpfn.config import load_yaml
 from golfpfn.eval.real import Group, groups
 from golfpfn.eval.scores import coverage, crps_bars, pit
 from golfpfn.ingest.shots_history import HistoryMapping, read_sessions
 from golfpfn.models.pfn.train import Trained
+from golfpfn.recommend import of
 from golfpfn.rng import make_generator
 from golfpfn.runs import RUNS, start_run
 from golfpfn.sim.measurement import CHANNELS
@@ -170,7 +173,9 @@ def main() -> None:
                     overwrite=True)  # fmt: skip
     patterns.save(run / "patterns.json")
     if args.write:
-        patterns.save()
+        path = of(RUNS / st["model"], PATTERNS)
+        path.parent.mkdir(exist_ok=True)
+        patterns.save(path)
     lines = ["# Typical readings", "", f"Measured on {st['run']}.", ""]
     if not args.no_real:
         sim = Simulator.load(fast=True)

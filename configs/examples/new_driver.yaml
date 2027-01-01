@@ -1,0 +1,38 @@
+# An invented golfer whose new driver looks better, for trying scripts/report.py.
+current: Old driver
+dropped: false
+clubs:
+  Old driver:
+    type: driver
+    loft: 9
+    length: 45.5
+    shots:
+      - {ball_speed: 131.3, launch: 14.8, spin: 2520, carry: 193, offline: -16}
+      - {ball_speed: 133.9, launch: 15.0, spin: 2274, carry: 199, offline: -15}
+      - {ball_speed: 123.6, launch: 15.8, spin: 3043, carry: 134, offline: 14}
+      - {ball_speed: 133.4, launch: 12.5, spin: 2425, carry: 211, offline: -11}
+      - {ball_speed: 134.2, launch: 12.4, spin: 2678, carry: 197, offline: 23}
+      - {ball_speed: 135.5, launch: 13.4, spin: 2073, carry: 206, offline: 33}
+      - {ball_speed: 118.9, launch: 10.3, spin: 2700, carry: 124, offline: -3}
+      - {ball_speed: 134.5, launch: 12.9, spin: 2994, carry: 218, offline: -16}
+      - {ball_speed: 133.4, launch: 12.8, spin: 2829, carry: 199, offline: 18}
+      - {ball_speed: 119.8, launch: 11.5, spin: 3355, carry: 129, offline: 4}
+      - {ball_speed: 135.5, launch: 14.7, spin: 2489, carry: 199, offline: 40}
+      - {ball_speed: 133.7, launch: 14.1, spin: 2749, carry: 203, offline: -3}
+  New driver:
+    type: driver
+    loft: 11
+    length: 45
+    shots:
+      - {ball_speed: 140.7, launch: 16.0, spin: 2568, carry: 229, offline: 8}
+      - {ball_speed: 140.1, launch: 13.4, spin: 2763, carry: 226, offline: -5}
+      - {ball_speed: 136.8, launch: 14.1, spin: 3228, carry: 215, offline: 13}
+      - {ball_speed: 141.3, launch: 14.3, spin: 2764, carry: 232, offline: 10}
+      - {ball_speed: 142.9, launch: 11.8, spin: 3386, carry: 228, offline: 5}
+      - {ball_speed: 141.1, launch: 11.0, spin: 3551, carry: 232, offline: 22}
+      - {ball_speed: 139.4, launch: 13.2, spin: 2390, carry: 228, offline: 1}
+      - {ball_speed: 139.8, launch: 14.3, spin: 2720, carry: 231, offline: 17}
+      - {ball_speed: 137.3, launch: 15.0, spin: 2597, carry: 223, offline: -18}
+      - {ball_speed: 137.0, launch: 14.0, spin: 3241, carry: 219, offline: -9}
+      - {ball_speed: 139.0, launch: 12.7, spin: 1870, carry: 226, offline: 11}
+      - {ball_speed: 144.1, launch: 11.3, spin: 2555, carry: 240, offline: 4}

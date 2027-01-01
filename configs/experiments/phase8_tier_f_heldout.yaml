@@ -1,5 +1,5 @@
 # Phase 8: sets of launch-monitor readings the network never trained on.
-tier: tier_f_heldout
+tier: tier_f_phase8_heldout
 seed: 20270124
 tasks_per_shard: 64
 shards: 64

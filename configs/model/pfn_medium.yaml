@@ -1,0 +1,7 @@
+# The PFN (models/pfn/transformer.py): about 14.5M parameters, three times pfn_small. Architecture choices, not priors.
+d_model: 384
+layers: 8
+heads: 8
+ff: 1536
+targets: 5   # as pfn_small
+bins: 128

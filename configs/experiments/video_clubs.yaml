@@ -1,0 +1,22 @@
+# The sheet of clubs for scripts/score_videos.py (video_marks.yaml, inputs and before_scoring), made before anything was predicted or scored.
+# It is kept beside the sealed set, out of the repository, with the source of every release year and the script that made it.
+file: data/public/youtube/wide/clubs_sheet.yaml
+sha256: a5173982ae9c85df6662183469324aa6475cf323a3cdb5e0f8c1a2fce1ebb5a0
+years_known: [1990, 2026]     # oldest entered (video_marks.yaml); newest the networks trained on (configs/tasks/years.yaml). One model (two comparisons)
+                              # goes on sale in January 2027 and is entered as 2026
+rules:
+  made_from: the clubs' names, lofts and shafts, and how many shots came before each; no reading of any shot
+  year: the year the model first went on sale; unknown where the name fits several generations or nothing was found (41 of 244 clubs)
+  sources: most years come from the text of a search result, not from the opened page
+  one_head: >-
+    16 pairs. Entered as a change where the names give one: loft; shaft weight class; flex in steps (L, A, R, S, X). Shafts whose weight or flex the
+    name does not give, and pairs with no change in any of the three, go in as two heads of the same year and loft
+  edNHVNUGy2Y: "a driver: the club type beside its label on screen says Driver. Read by someone told not to look at the shots. All 119 count"
+seen_since_the_marks: "for edNHVNUGy2Y's second club, both readings of one shot's carry, total, club speed and smash scrolled past again; no gap"
+# The ranges' factors (video_marks.yaml, primary.range), fitted by `score_videos.py factors` and held on simulated golfers left out of the fit,
+# both before scoring: factor and share held, drivers then irons.
+factors:
+  v2: {driver: [1.42, 0.802], iron: [1.66, 0.790]}
+  v4: {driver: [1.32, 0.801], iron: [1.57, 0.806]}
+  v3: {driver: [1.34, 0.803], iron: [1.56, 0.802]}
+  phase8: {driver: [1.13, 0.796], iron: [1.48, 0.803]}

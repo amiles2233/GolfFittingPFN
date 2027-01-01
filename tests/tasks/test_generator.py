@@ -52,6 +52,33 @@ def identical(a: TaskBatch, b: TaskBatch) -> bool:
     )
 
 
+@pytest.mark.parametrize("truth_shots", [0, 256])
+def test_iron_credit_moves_only_irons_strokes(task_generator, truth_shots):
+    """The same tasks with the credit on: a changed iron's strokes gained move by the credit for its
+    average total against club A's, and nothing else moves."""
+    exp = dataclasses.replace(task_generator.experiment, truth_shots=truth_shots)
+    off, on = (
+        Generator.build(dataclasses.replace(exp, iron_credit=c), task_generator.tier).shard(0)
+        for c in (None, True)
+    )
+    rate = Generator.build(dataclasses.replace(exp, iron_credit=True), task_generator.tier).holes
+    credit = rate.iron_distance_credit * (off.pin - off.pin[:, :1]).nan_to_num(0.0)
+    assert (credit[:, 1:] != 0).any() and (credit[:, 0] == 0).all()
+    sg = TARGETS.index("sg")
+    torch.testing.assert_close(on.targets[..., sg] - off.targets[..., sg],
+                               credit[..., None].expand_as(off.targets[..., sg]))  # fmt: skip
+    torch.testing.assert_close(on.expected_sg - off.expected_sg, credit)
+    moved = {"targets", "expected_sg", "true_sg", "true_sg_diff_se"}
+    assert identical(on, dataclasses.replace(off, **{f: getattr(on, f) for f in moved}))
+    assert torch.equal(on.targets[..., :sg], off.targets[..., :sg])
+    if truth_shots:
+        driver = off.pin[:, 0].isnan()
+        assert torch.equal(on.true_sg[driver], off.true_sg[driver])
+        assert torch.equal(on.true_sg[:, 0], off.true_sg[:, 0])
+        gain = (on.true_sg - off.true_sg)[~driver][:, 1:].flatten()
+        assert torch.corrcoef(torch.stack([gain, credit[~driver][:, 1:].flatten()]))[0, 1] > 0.8
+
+
 def test_same_shard_same_tasks_other_shard_other_tasks(task_generator, batch):
     assert identical(batch, task_generator.shard(0))
     assert not torch.equal(task_generator.shard(1).targets, batch.targets)

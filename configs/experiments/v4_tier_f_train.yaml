@@ -1,0 +1,35 @@
+# The v4 network: v3's training with the recipe from docs/several_clubs.md (a loss on the differences between clubs and twice
+# the steps) and irons credited for distance (A-141). Simulator, network size and sessions as v3's.
+tier: tier_f
+seed: 20310101
+tasks_per_shard: 1024    # simulated together because it is over three times faster; cut into batches of 64
+shards: 1
+slots: {driver: 0.4, 4i: 0.1, 5i: 0.1, 6i: 0.1, 7i: 0.1, 8i: 0.1, 9i: 0.1}
+context_shots: [10, 25]   # unused: see sessions
+p_two_clubs: 0.0          # unused: see sessions
+candidates: 4
+query_shots: 16
+reference_shots: 64
+truth_shots: 256    # per candidate, shared random numbers, for gain_loss
+# Sessions as short as real ones: fittings and videos often show 5 to 8 shots a club (A-119).
+sessions:
+  single: {weight: 0.3, a: [3, 25]}
+  second: {weight: 0.1, a: [6, 25]}
+  probe: {weight: 0.2, a: [3, 25], probe: [3, 15], multiple: 2.0}
+  candidates: {weight: 0.4, a: [3, 15], each: [2, 10]}
+iron_credit: true    # A-141
+training:
+  model: pfn_small
+  device: mps
+  steps: 200000
+  batch_tasks: 64
+  warmup: 1000
+  lr: 3.0e-4
+  weight_decay: 0.01
+  clip: 1.0
+  workers: 9
+  gain_loss: 1.0      # beside a log density averaged over targets; 1 is the score for "no difference"
+  eval_every: 1000
+  prior_sample_tasks: 16384   # bin borders and input standardization
+  validation_tasks: 4096
+  init_seed: 0

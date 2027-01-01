@@ -1,0 +1,101 @@
+# Step 2 of simulator v2: each assumption's evidence-based range, for scripts/rank_assumptions.py.
+# `how` and `target` say how it is applied (see the script); low and high are in `unit`. Ranges are
+# what a source supports, or an honestly wide guess where none does (docs/simulator_evidence.md).
+# Settings for a sensitivity study, not priors: nothing here is read by the simulator.
+experiment: configs/experiments/phase8_tier_f.yaml
+slots: [driver, 7i]
+assumptions:
+  # --- section 2: how one head differs from another (generations) ---
+  driver_cor_by_era:
+    {section: 2, how: candidate, target: cor, low: -0.05, high: 0.0, unit: "1", slots: [driver],
+     source_id: randa-r19-driver-distance, confidence: plausible,
+     note: "Wood 0.78, first steel 0.79, early titanium 0.80 or more, modern 0.83 (p. 5): another head against a modern one"}
+  driver_moi_by_era:
+    {section: 2, how: candidate, target: moi_vertical, low: -2565, high: 1100, unit: g*cm^2, slots: [driver],
+     source_id: randa-r19-driver-distance, confidence: plausible,
+     note: "1991 Big Bertha 2235 to the 5900 limit, against our 4800 (Table 3), bulge matched"}
+  driver_moi_within_year:
+    {section: 2, how: candidate, target: moi_vertical, low: -500, high: 500, unit: g*cm^2, slots: [driver],
+     source_id: golfworks-moi, confidence: plausible,
+     note: "Measured 450-460 cc heads span 4300 to 4700; one sd of a guessed 500 either way"}
+  driver_cg_depth_by_head:
+    {section: 2, how: candidate, target: cg_depth, low: -13, high: 7, unit: mm, slots: [driver],
+     source_id: trackman-club-data, confidence: guess,
+     note: "TrackMan: about 25 to 50 mm behind the face; no data by year"}
+  driver_face_falloff:
+    {section: 4, how: impact, target: cor_loss_20mm_driver, low: 0.0, high: 0.045, unit: "1", slots: [driver],
+     source_id: trackman-parameter-pages, confidence: guess,
+     note: "Restitution lost 20 mm from the face centre: none to the largest value any of our fits gave"}
+  driver_face_falloff_by_head:
+    {section: 2, how: candidate, target: face_falloff, low: 0.0, high: 1.0, unit: "1", slots: [driver],
+     source_id: own-judgment, confidence: guess,
+     note: "An older face against a modern one, as a multiple of the reference; no numbers found"}
+  # --- section 4: impact ---
+  cor_falls_with_speed:
+    {section: 4, how: impact, target: cor_speed_share, low: 0.6, high: 1.25, unit: "1",
+     source_id: randa-r19-driver-distance, confidence: plausible,
+     note: "Share of the plates' slope (Figure 2) that whole clubs show: what our fits gave under three treatments of the iron rows"}
+  iron_cor_by_head:
+    {section: 3, how: candidate, target: cor, low: -0.03, high: 0.03, unit: "1", slots: [7i],
+     source_id: own-judgment, confidence: guess,
+     note: "Thick faces 0.77 to 0.79 (a clubmaker's statement); a maker claims close to 0.83 for thin faces"}
+  iron_moi_factor:
+    {section: 3, how: impact, target: iron_moi_factor, low: 1.0, high: 2.74, unit: "1", slots: [7i],
+     source_id: usga-randa-r22-01, confidence: plausible,
+     note: "From the head's own inertia to the fitted effective value (A-028)"}
+  iron_moi_by_head:
+    {section: 3, how: candidate, target: moi_vertical, low: -270, high: 270, unit: g*cm^2, slots: [7i],
+     source_id: golfworks-mpf, confidence: plausible,
+     note: "One sd either way over 526 measured heads"}
+  iron_sweet_spot_height:
+    {section: 3, how: effect_sd, target: strike_high, low: 0.5, high: 2.0, unit: "1", slots: [7i],
+     source_id: golfworks-mpf, confidence: plausible,
+     note: "Multiple of the measured 1.4 mm between two heads (A-116)"}
+  iron_sweet_spot_along_face:
+    {section: 3, how: candidate, target: cg_toe, low: -5, high: 5, unit: mm, slots: [7i],
+     source_id: golfworks-mpf, confidence: plausible,
+     note: "Blades' sweet spot is 8 to 10 mm nearer the heel than the most forgiving heads'"}
+  # --- section 1: what a club change does to the swing ---
+  speed_per_length_mean:
+    {section: 1, how: adaptation, target: speed_per_length, low: 0.6, high: 1.1, unit: mph/in,
+     source_id: kenny-2009-response, confidence: guess,
+     note: "46 to 48 in: carry +1.1 +/- 0.5 % per inch, all seven golfers; leads give 0.65 to 1.1"}
+  speed_per_length_spread:
+    {section: 1, how: adaptation_sd, target: speed_per_length, low: 0.3, high: 1.0, unit: "1",
+     source_id: kenny-2009-response, confidence: guess,
+     note: "Multiple of today's 0.7 mph/in between golfers; the seven golfers' slopes differ by no more than sampling noise within 2 in"}
+  speed_per_head_mass_mean:
+    {section: 1, how: adaptation, target: speed_per_head_mass, low: -0.13, high: -0.02, unit: mph/g,
+     source_id: mackenzie-2015-head-mass, confidence: plausible,
+     note: "Measured -0.10 (16 of 18 golfers); today's -0.02"}
+  speed_per_shaft_mass_mean:
+    {section: 1, how: adaptation, target: speed_per_shaft_mass, low: -0.045, high: -0.015, unit: mph/g,
+     source_id: yang-2024-shaft-weight, confidence: plausible}
+  face_per_head_mass_mean:
+    {section: 1, how: adaptation, target: face_per_head_mass, low: 0.0, high: 0.06, unit: deg/g,
+     source_id: mackenzie-2015-head-mass, confidence: plausible,
+     note: "A heavier head left the face more open; today's mean is 0"}
+  unexplained_speed:
+    {section: 1, how: effect_sd, target: speed_log, low: 0.0, high: 2.0, unit: "1",
+     source_id: own-judgment, confidence: guess,
+     note: "Multiple of today's 0.5% (A-114): nothing lasting to 1%"}
+  unexplained_face:
+    {section: 1, how: effect_sd, target: face, low: 0.0, high: 2.0, unit: "1", source_id: own-judgment, confidence: guess}
+  unexplained_loft:
+    {section: 1, how: effect_sd, target: loft, low: 0.0, high: 2.0, unit: "1", source_id: own-judgment, confidence: guess}
+  unexplained_strike_toe:
+    {section: 1, how: effect_sd, target: strike_toe, low: 0.0, high: 2.0, unit: "1", source_id: own-judgment, confidence: guess}
+  # --- section 5: golfers ---
+  strike_scatter:
+    {section: 5, how: golfer_sd, target: strike_toe, low: 0.7, high: 1.3, unit: "1",
+     source_id: mackenzie-2018-torque, confidence: plausible,
+     note: "Multiple of 11 mm at a 10 handicap; the split within and between golfers is a guess (A-076)"}
+  # --- section 6: during a session. These move the gap a session shows, not the true one ---
+  block_offset:
+    {section: 6, how: session_speed, target: club_speed, low: 0.0, high: 0.014, unit: "1",
+     source_id: turner-2020-moi-reliability, confidence: plausible,
+     note: "One sd of the difference between two blocks, each about 1% from the golfer's level"}
+  warm_up:
+    {section: 6, how: session_speed, target: club_speed, low: 0.0, high: 0.006, unit: "1",
+     source_id: coughlan-2018-warmup, confidence: plausible,
+     note: "A cold first block of 10 against the next: 0.5 to 1.1% of club speed"}

@@ -15,6 +15,7 @@ from pathlib import Path
 import torch
 from fit_advice import CHUNK, cut, table
 
+from golfpfn.averages import ARTIFACT as PATTERNS
 from golfpfn.averages import Patterns, Reporting, Settings, averaged, club_stats
 from golfpfn.config import load_yaml
 from golfpfn.models.pfn.train import Trained
@@ -24,6 +25,8 @@ from golfpfn.recommend import (
     GAPS_AVERAGES,
     Calibration,
     features,
+    of,
+    own,
     predicted_gap,
     shots_with,
 )
@@ -58,7 +61,8 @@ def load(model: Trained, b: TaskBatch, how: Reporting | None, seed: int) -> dict
         c, versions = b[i : i + CHUNK], None
         if how is not None:
             g = make_generator(seed, 1, i)
-            versions, _ = averaged(c, how, Patterns.load(), Settings.load(), g)
+            patterns = Patterns.load(own(model.path, PATTERNS))
+            versions, _ = averaged(c, how, patterns, Settings.load(), g)
         versions = versions or [(c.context, c.context_mask)]
         out = [
             predicted_gap(model, model.logits({"context": x, "context_mask": m, "query": c.query}))
@@ -152,7 +156,9 @@ def main() -> None:
     run = start_run(f"{args.config.stem}-seed{st['seed']}", st, overwrite=True)
     (run / "report.md").write_text(text)
     if args.write:
-        cal.save(GAPS_AVERAGES if how else GAPS)
+        path = of(checkpoint, GAPS_AVERAGES if how else GAPS)
+        path.parent.mkdir(exist_ok=True)
+        cal.save(path)
 
 
 if __name__ == "__main__":

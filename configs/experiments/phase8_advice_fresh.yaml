@@ -1,5 +1,5 @@
 # Fresh golfers for testing the Phase 8 advice calibration: phase8_tier_f with a new seed.
-tier: tier_f
+tier: tier_f_phase8
 seed: 20270132
 tasks_per_shard: 64
 shards: 32
