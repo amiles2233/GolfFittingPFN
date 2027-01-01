@@ -77,7 +77,7 @@ ordinary sessions. `scripts/v5_tonight.sh` runs the comparison at the end and st
 
 ## Running it
 
-About 9 h, with the simulated golfers already made (about 20 min otherwise). It installs nothing.
+About 11 h, the comparison with v4 included, with the simulated golfers already made (about 20 min otherwise). It installs nothing.
 
 ```bash
 nohup caffeinate -i zsh scripts/v5_tonight.sh > runs/logs/v5_tonight.out 2>&1 &
