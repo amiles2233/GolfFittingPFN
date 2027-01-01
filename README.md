@@ -97,9 +97,11 @@ average carry. Four of five fell in its 80% range. They fit the assumed spread i
 wide. That is encouraging and far from settled, and it tests carry, not strokes.
 It does not hold for clubs of different generations: of ten tests of an old club against a new one, only three gaps fell in the range, and
 seven were longer than predicted by more than 5 yd. That network was not told a club's age and assumed heads with the same specs were nearly alike.
+A larger set, 119 comparisons chosen by rule and scored once (`docs/video_results.md`), says the ranges of the network now in use are too wide if anything: they
+held 93% of the gaps, not 80%. But its guesses, made before the second club was hit, were hardly better than saying "no difference" (off by 8.3 against 8.4 yd).
 
 **Limits.**
-- Almost no real data, and only about fifteen comparisons on changing clubs, for carry alone. The simulator's assumptions (`docs/assumptions.md`) are sourced where possible, but
+- Almost no real data: on changing clubs, fifteen comparisons and a larger set of mostly strong players, for carry alone. The simulator's assumptions (`docs/assumptions.md`) are sourced where possible, but
   many are judgment calls, and how golfers adapt to a new club has almost no published data.
 - Recommendations are sensitive to that adaptation prior: if golfers adapt twice as variably as
   assumed (Tier F), the PFN's share of the best gain falls from 47% to 21%.

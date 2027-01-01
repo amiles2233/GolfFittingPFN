@@ -65,7 +65,10 @@ Looked at 2026-12-31, after the owner asked what might be missed. v2 and v4 were
 5. **Nothing here tests the simulator.** v5 learns from the one v4 did, which expects +3.2 yd between old and new clubs where ten videos, picked for big gaps, show +13.5; and topped shots still fly wrongly
    (`docs/next_steps.md`, item 4), which was to be fixed before the next training. The sealed videos can test v4's ranges, and so this simulator, before v5 is trained on it.
 
-Open, for the owner: what a missed mark should mean, decided before training; and whether to score the sealed videos first.
+**The sealed videos have since been scored** (`docs/video_results.md`): on 119 real club changes, v2's and v4's ranges were too wide, not too narrow, so they give no reason to widen them before training.
+Newer clubs still went about 4 yd farther than any network expected.
+
+Open, for the owner: what a missed mark should mean, decided before training.
 
 ## Running it
 

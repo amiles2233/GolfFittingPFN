@@ -81,6 +81,7 @@ the Phase 8 network on every simulated set and on real carry, but missed four ma
 `configs/experiments/v2_marks.yaml` (`docs/simulator_v2_results.md`, "Verdict"). The owner made it the default on
 2026-12-30 ("The switch to v2" there; `DEFAULT_MODEL` in `golfpfn.recommend`); `--model phase8_tier_f_train/best.pt` uses the old one.
 Configs without a prefix (`patterns.yaml`, `carry_gap.yaml`, `real_same_club.yaml`...) still belong to the Phase 8 network; v2's and v3's start with `v2_`, `v3_`.
+Sealed test on 122 golfers from videos, scored once on 2026-12-31 (`docs/video_results.md`, `scripts/score_videos.py`): the 80% carry ranges are too wide (v2 held 111 of 119), not too narrow. Never tune to it.
 What to do next, in order: `docs/next_steps.md`. How often golfers hit a disaster, and fitters who delete such shots: `docs/bad_shots.md`.
 The tool shows two average carries per club, all shots and bad ones taken out (`golfpfn.carry`, A-143; `scripts/fit_carry.py <carry_gap config> --write` and the `_averages` one, needed after changing the network).
 v5 (`docs/v5_training.md`) is prepared, NOT trained: v4 plus sessions whose bad shots were deleted (`tasks/dropped.py`, tier `tier_f_dropped`, input layout 4) and a

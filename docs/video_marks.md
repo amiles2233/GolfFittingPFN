@@ -1,5 +1,7 @@
 # Marks for the sealed video comparisons
 
+**Scored on 2026-12-31: [video_results.md](video_results.md).** What follows is as it was written before.
+
 Written and approved by the owner on 2026-12-31, while v4 was training. The marks are in
 [video_marks.yaml](../configs/experiments/video_marks.yaml). Nothing has been predicted or scored on
 the set, and no gap between a golfer's two clubs has been computed.

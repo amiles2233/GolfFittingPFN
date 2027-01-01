@@ -45,14 +45,15 @@ it is a plain error. Needs the ground and flight constants refitted, so do it wi
 
 ## 5. Real golfers changing clubs
 
-**Why.** Nothing above can show that the advice is right for real people. The real evidence is fifteen video comparisons, picked by others, and same-club
-shots.
+**Why.** Nothing above can show that the advice is right for real people. The real evidence is fifteen video comparisons picked by others, 122 chosen by rule (mostly
+strong players), and same-club shots.
 
 - **The owner's two sets of irons in one session**, at least 10 full swings with each matching pair, alternating every few shots. The Phase 8 and v2
   networks now disagree about them, which makes it a sharper test. Their predictions are written down, outside this repository.
 - Shot-level data from authors who have it: Loughborough, S. MacKenzie, Plugged In Golf. The owner's call, since it means writing to them.
-- New videos with every shot shown, chosen by a rule written beforehand. The ten old-against-new ones have now been scored by three networks and are
-  worn out as a test.
+- **Done, 2026-12-31** (`docs/video_results.md`): 122 golfers from videos, chosen by rule, sealed and scored once. Of 119 that count, the 80% ranges held 111 gaps for v2 and 105
+  for v4: too wide, not too narrow. Guesses made before the second club was hit beat "no difference" by almost nothing. These videos and the ten old-against-new ones are used as
+  tests now.
 
 ## 6. Decisions only the owner can make
 
