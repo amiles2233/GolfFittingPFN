@@ -93,7 +93,8 @@ network:
     count_helps_by: 0.0
     # Bad shots deleted with the new clubs only, and counted: predicted minus true carry gap over the clubs that lost shots, yd, either way.
     # What v2 makes of the same sessions, and the network when nobody says, are reported.
-    uneven_gap_off: 1.5
+    # Tightened from 1.5 on 2026-12-31, before training: v2, which cannot be told, is off by only 1.3 on these sessions, so 1.5 asked for nothing.
+    uneven_gap_off: 0.75
   # The two averages the tool shows for each club (src/golfpfn/carry.py, A-143), on `new prior` and `training mix`, drivers and irons apart:
   # share inside the 80% range, and average miss, yd, either way. v2's on its own golfers: 79 to 83%, up to 0.7 yd.
   shown_carry: {inside: [0.76, 0.84], average_miss: 1.0}

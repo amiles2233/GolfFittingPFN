@@ -35,7 +35,7 @@ with the new clubs only, counted or not said.
 - Told: the golfer's own club carries within 2 yd of the truth on average (v2 and v4 are off by 5 to 7), carry error at least 1% below v2's, and better picks than v2's.
 - Being told must help: a smaller carry error than on the same shots with nothing said.
 - Being given the number must help beyond being told that some were.
-- Deleted with the new clubs only, and counted: the predicted carry gap within 1.5 yd of the truth on average.
+- Deleted with the new clubs only, and counted: the predicted carry gap within 0.75 yd of the truth on average (v2 is off by 1.3).
 - Not told: carry error no worse than v2's.
 - Ranges hold about 80% wherever something is said, and 74 to 86% where nobody says.
 
@@ -43,9 +43,17 @@ with the new clubs only, counted or not said.
 
 **Real shots,** once, by hand. Nobody knows whether CaddieSet's bad shots were deleted, so the network is told nothing.
 
+## Rehearsed
+
+2026-12-31, all exit 0: 1,000 training steps, all 18 sets of golfers, every calibration and the gate. The barely trained network passed 76 of 106 marks, which says nothing about v5. Two things to watch:
+
+- **Being given the number did not help yet** (carry CRPS 0.06 yd worse than being told "some"; better only where five or more were deleted). Only 7% of training sessions come with a number above
+  zero, so this may need the full training, or may fail.
+- Not rehearsed: the network trained without shots (`--no-context`), and the coverage fit, which is the same as v4's.
+
 ## Running it
 
-About 9 h, plus about 1.5 h for the simulated golfers if they are not made yet. It installs nothing.
+About 9 h, with the simulated golfers already made (about 20 min otherwise). It installs nothing.
 
 ```bash
 nohup caffeinate -i zsh scripts/v5_tonight.sh > runs/logs/v5_tonight.out 2>&1 &

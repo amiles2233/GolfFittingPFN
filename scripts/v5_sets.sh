@@ -1,5 +1,5 @@
 #!/bin/zsh
-# The simulated golfers that judge and calibrate the v5 network (configs/experiments/v5_marks.yaml). About 1.5 h; none of it
+# The simulated golfers that judge and calibrate the v5 network (configs/experiments/v5_marks.yaml). About 20 min; none of it
 # depends on the network, so it can run before the training. Finished sets are kept.
 #   caffeinate -i zsh scripts/v5_sets.sh
 cd /Users/aaronmiles/Documents/Analyses/GolfFittingPFN
