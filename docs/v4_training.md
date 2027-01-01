@@ -2,7 +2,9 @@
 
 Trained 2026-12-31. Marks: `configs/experiments/v4_marks.yaml`, committed first (`88bd778`).
 
-**Verdict: not installed; v2 stays.** v4 picks clubs better when several are hit and passes every check on real shots that has a mark, but it missed 3 of
+**Since then, the same day:** pass marks gave way to a head to head against v2, which v4 wins (`docs/head_to_head.md`). Installing it is the owner's decision.
+
+**Verdict by its marks: not installed; v2 stays.** v4 picks clubs better when several are hit and passes every check on real shots that has a mark, but it missed 3 of
 its 69 marks in simulation. Results are at the end; the plan before them is as written before the training.
 
 ## What changes from v3

@@ -11,7 +11,8 @@ club is better, which the training loss does not show. A loss on the differences
 together to 0.0017 (0.0011 to 0.0023), with better carry. A network three times the size did nothing.
 
 **Tried on the full simulator** (v4, 2026-12-31, `docs/v4_training.md`). The recipe carries over but gains less: regret 6 to 12% lower than v3's with several clubs hit, on
-all three sets of sessions. v4 beats v2 on its own simulator, not clearly on v2's, and is only level over all kinds of session. It missed 3 of 69 marks, so v2 stays.
+all three sets of sessions. v4 beats v2 on its own simulator, not clearly on v2's, and is only level over all kinds of session. It missed 3 of 69 marks, so v2 stayed. By the head to head that has
+replaced pass marks it beats v2, on new golfers clearly so over all kinds of session too (`docs/head_to_head.md`); the owner decides whether it is installed.
 
 **Next.** Use the recipe for the next training, together with items 3 and 4.
 
