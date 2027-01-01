@@ -37,14 +37,13 @@ only the new clubs lost shots, the question in the tool, a second average carry 
 them makes today's networks expect a golfer's own club to carry 5 to 7 yd too far, and costs their picks 0.002 to 0.0035 strokes a shot. Not yet known: how much golfers of one
 handicap differ, and what rule fitters really use. CaddieSet and the owner's sessions stay a check, never a target.
 
-**Trained** (2027-01-01, `docs/v5_training.md`, "Results"): in simulation v5 learned it and did no harm, but it predicts CaddieSet's drivers 7.2 yd short (v4 2.9; at most 2 worse allowed), so v4 stays. Hedging
-against deleted shots explains about a fifth of that.
+**Trained** (2027-01-01, `docs/v5_training.md`, "Results"): in simulation v5 learned it and did no harm, but it predicts CaddieSet's drivers 7.2 yd short (v4 2.9; at most 2 worse allowed), so v4 stays.
 
 **Why it misses, as far as can be told without training** (2027-01-01, `docs/real_driver_miss.md`): a third of the gap to v4 is hedging, and most of the rest goes with these golfers' wide spread of carries without very short ones. Whether
 deleted shots taught v5 that, or chance, is open: v3 and v4 differ by 5 yd here without them. CaddieSet's drives also run 7 to 11% long for our flight, which pulls every network short, so 2 yd was not a fair limit.
 
-**Next.** Repeat v4's training with new seeds (one night, about 7 h), then perhaps once more and v5's twice: it shows how far such misses move from one training to the next, which any limit on them needs. Awaits the owner. Fresh real
-golfers, with launch angle measured and it known whether shots were deleted, are needed to judge the next network.
+**Next.** No training for this alone (the owner, 2027-01-01). When a network is next trained for another reason, train it with two seeds: that shows how far such misses move by chance. Until then, "Deleted shots and what the tool
+claims" below. Fresh real golfers, with launch angle measured and it known whether shots were deleted, are needed to judge the next network.
 
 ## 4. Topped shots that roll rightly
 
@@ -71,6 +70,30 @@ strong players), and same-club shots.
   0.046 to 0.068, and consistency still counts for more (`docs/simulator_evidence.md`, section 9). It changes what the network is trained on, so it
   belongs in the next retraining, with its marks committed first.
 - **Which failures matter.** Six of the ten old-against-new gaps would have to fall in range; no network has managed more than five.
+
+## Deleted shots and what the tool claims
+
+Agreed with the owner, 2027-01-01, after `docs/real_driver_miss.md`. A direction; nothing in the tool has changed yet.
+
+**Deleted shots are a selection problem, and more training does not solve it.** Every golfer hits bad shots. A fitter may delete some because they were bad, and we see what is left: data missing not at random. A tidy session may be a steady golfer
+or a trimmed one, and only the prior or someone's word can tell them apart. v5's prior on how fitters delete is a guess (A-142). Much of the error cancels when every club is trimmed by one rule, so picks suffer less than
+distances: in simulation v5 makes 43% of the best gain against v4's 42%. It does not cancel when only the new club loses its bad shots.
+
+1. Ask every time whether shots were deleted, how many, and with which clubs. Better, ask for every shot to be kept. `dropped:` takes the answer.
+2. When nobody knows, lead with the average that leaves bad shots out (A-143), which deletion hardly changes, and call the other less certain.
+3. v4 stays the default. v5 is worth considering only where someone says shots were deleted. No real session has tested it there.
+
+**Lead with the comparison, not with predicted distance.** Predicted carry is the engine. An error common to both clubs mostly cancels between them, and a stated carry is the first thing a golfer finds wrong. In this order:
+
+1. The verdict and its odds, with "too close to call" as an ordinary answer.
+2. What drives it: longer, tighter, or fewer bad misses.
+3. What would settle it, such as five more shots with each.
+4. Distance as the golfer's own measured averages, and the gap between clubs as a range. Predicted carry in the details, if anywhere.
+
+**What may be claimed.** The odds hold in simulation: where v4 is at least 65% sure it says 75%, and 75% are helped. On real club changes the evidence is thin (`docs/video_results.md`): guesses made before the second club was hit beat "no
+difference" by almost nothing, and newer clubs went about 4 yd farther than any network expected. So: a second opinion on the shots that were hit, tested in simulation. Not a prediction, and not proven on real golfers.
+
+**Before going public:** real golfers hitting both clubs, every shot kept, launch angle measured, the prediction written down first (item 5). Predicted distance stays an internal test, because real shots can prove it wrong.
 
 ## Smaller things
 

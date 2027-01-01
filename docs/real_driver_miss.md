@@ -157,7 +157,8 @@ The verdict on v5 stands as it was judged, and its bar is unchanged. This is a l
 
 ## What would settle it
 
-Only repeat trainings: nothing else separates "v5 learned this from deleted shots" from "this training came out so". **Not started; the owner decides.**
+Only repeat trainings: nothing else separates "v5 learned this from deleted shots" from "this training came out so". **Not started. The owner decided
+(2027-01-01) not to train for this alone: the next training, whatever it is for, gets two seeds** (`docs/next_steps.md`, "Deleted shots and what the tool claims"). The full plan, if it is ever wanted:
 
 - **Up to four, one a night:** v4's recipe twice and v5's twice, with new seeds for sessions and starting weights, nothing else changed. About 6 to 7 h each (v4 took 7.1, v5 6.2), 27 h in all. Nothing is installed or calibrated.
 - **v4's recipe first.** If a repeat of v4 comes out 2 yd or more from -2.9, one training cannot be held to 2 yd, and the later nights may not be needed.
