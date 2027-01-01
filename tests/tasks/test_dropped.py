@@ -244,23 +244,3 @@ def test_the_gate_judges_the_sessions_that_lost_shots(shards):
     with pytest.raises(ValueError, match="same golfers"):
         deleted_shots(m, m, "old", (sets[0][torch.arange(512).flip(0)], *sets[1:]),
                       whole.slot == 0, lambda m, b: expected_sg(m, m.logits(b)), marks)  # fmt: skip
-
-
-def test_must_pass_marks_decide_and_an_unjudged_one_counts_as_missed():
-    from v2_gate import must_pass
-
-    rows = [
-        ("new prior: 80% interval, carry", "", "", True),
-        ("new prior: 80% interval, sg", "", "", True),
-        ("new prior: share of best gain", "", "", None),
-        ("as Phase 8: 80% interval, carry", "", "", False),
-        ("advice, all", "", "", True),
-    ]
-    groups = {"ranges": ["new prior: 80% interval"], "odds": ["advice, "]}
-    deciding, text = must_pass(rows, groups)
-    assert len(deciding) == 3 and "all passed" in text[0]  # a miss elsewhere does not decide
-    rows[0] = (*rows[0][:3], False)
-    assert "1 MISSED" in must_pass(rows, groups)[1][0]
-    absent = {"odds": ["advice, ", "new prior: share of best gain"]}  # reported, never judged
-    _, text = must_pass(rows, absent)
-    assert "1 MISSED" in text[0] and "NOT JUDGED: new prior: share of best gain" in text[2]

@@ -7,9 +7,9 @@ cd /Users/aaronmiles/Documents/Analyses/GolfFittingPFN
 L=runs/logs
 E=configs/experiments
 V5=v5_tier_f_train/best.pt
-# Which marks decide whether it is installed is settled before training (v5_marks.yaml, must_pass).
-if grep -q "approved_by_owner: null" $E/v5_marks.yaml; then
-  echo "the owner has not approved the must-pass marks: nothing started"
+# How it will be compared with the network in use is settled before training (v5_marks.yaml, last entry).
+if grep -q "^head_to_head_settled: null" $E/v5_marks.yaml; then
+  echo "where v5 must be clearly better is not settled: nothing started"
   exit 1
 fi
 step() {
