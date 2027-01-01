@@ -1,0 +1,32 @@
+# An invented golfer, for trying scripts/report.py and scripts/recommend.py.
+current: Old driver
+dropped: false
+clubs:
+  Old driver:
+    type: driver
+    loft: 10.5
+    shots:
+      - {ball_speed: 138.1, launch: 11.7, spin: 3023, carry: 220, offline: 24}
+      - {ball_speed: 138.9, launch: 10.9, spin: 2923, carry: 229, offline: -4}
+      - {ball_speed: 136.3, launch: 12.9, spin: 3046, carry: 210, offline: 17}
+      - {ball_speed: 130.9, launch: 9.6, spin: 2971, carry: 155, offline: -3}
+      - {ball_speed: 136.9, launch: 12.1, spin: 2217, carry: 223, offline: 13}
+      - {ball_speed: 137.4, launch: 10.8, spin: 2681, carry: 206, offline: 8}
+      - {ball_speed: 137.1, launch: 15.8, spin: 2619, carry: 214, offline: -6}
+      - {ball_speed: 137.5, launch: 11.2, spin: 3401, carry: 223, offline: -14}
+      - {ball_speed: 135.7, launch: 10.9, spin: 2683, carry: 210, offline: 16}
+      - {ball_speed: 139.6, launch: 12.0, spin: 3370, carry: 221, offline: 15}
+  New driver:
+    type: driver
+    loft: 9
+    shots:
+      - {ball_speed: 139.5, launch: 11.9, spin: 2557, carry: 230, offline: 13}
+      - {ball_speed: 140.0, launch: 14.1, spin: 2310, carry: 219, offline: -6}
+      - {ball_speed: 137.7, launch: 12.5, spin: 2904, carry: 226, offline: 9}
+      - {ball_speed: 139.4, launch: 14.0, spin: 2546, carry: 226, offline: -18}
+      - {ball_speed: 140.2, launch: 14.4, spin: 2848, carry: 229, offline: 25}
+      - {ball_speed: 140.9, launch: 10.8, spin: 2415, carry: 238, offline: -35}
+      - {ball_speed: 141.8, launch: 16.5, spin: 2371, carry: 228, offline: -27}
+      - {ball_speed: 142.8, launch: 11.2, spin: 2438, carry: 221, offline: 12}
+      - {ball_speed: 138.9, launch: 10.1, spin: 3105, carry: 222, offline: 2}
+      - {ball_speed: 140.3, launch: 13.8, spin: 2569, carry: 227, offline: -11}

@@ -26,9 +26,12 @@ Networks from before Phase 8 fill a missing spec from the catalogue instead. The
 belongs to one network, so --model with another needs scripts/fit_advice.py --write first.
 
 uv run python scripts/recommend.py data/golftec/request.yaml
+
+scripts/report.py makes a one-page report from the same file.
 """
 
 import argparse
+from dataclasses import dataclass
 from pathlib import Path
 
 from golfpfn.carry import Shown
@@ -45,6 +48,8 @@ from golfpfn.recommend import (
     CLUB_TESTS,
     CLUB_TESTS_AVERAGES,
     DEFAULT_MODEL,
+    GAPS,
+    GAPS_AVERAGES,
     Advice,
     Calibration,
     ClubTests,
@@ -143,18 +148,26 @@ def exported(request: dict) -> tuple[Session, str, dict[str, ClubRecord]]:
     return session, request["current"], candidates
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("request", type=Path)
-    parser.add_argument("--model", default=DEFAULT_MODEL, help="under runs/")
-    args = parser.parse_args()
-    request = load_yaml(args.request)
+@dataclass(frozen=True)
+class Consulted:
+    """A request file, and what the tool says of it."""
+
+    session: Session
+    advice: Advice | Comparison
+    model: Trained
+    checkpoint: Path
+
+
+def consult(path: Path, name: str = DEFAULT_MODEL, gaps: bool = False) -> Consulted:
+    """Advice on a request file from the network `name`, under runs/. With `gaps`, every candidate
+    also says how much farther it carries than the current club (a club test always does)."""
+    request = load_yaml(path)
     if "clubs" in request:
-        session, current, others = read_typed(args.request)
+        session, current, others = read_typed(path)
         candidates = {k: session.clubs[k] for k in others}
     else:
         session, current, candidates = exported(request)
-    checkpoint = RUNS / args.model
+    checkpoint = RUNS / name
     # Averages of another kind of club are no evidence here, and need no other calibration.
     slot = session.clubs[current or next(iter(session.clubs))].slot
     averaged = any(session.clubs[k].slot == slot for k in session.averages)
@@ -168,9 +181,21 @@ def main() -> None:
     else:
         path = of(checkpoint, AVERAGES if averaged else ARTIFACT)
         calibration = Calibration.load(checkpoint, path)
+        gap = None
+        if gaps:
+            path = of(checkpoint, GAPS_AVERAGES if averaged else GAPS)
+            gap = Calibration.load(checkpoint, path)
         advice = advise(session, current, candidates, model, calibration, load_catalogue(),
-                        shown=shown)  # fmt: skip
-    print(text(advice))
+                        gap, shown)  # fmt: skip
+    return Consulted(session, advice, model, checkpoint)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("request", type=Path)
+    parser.add_argument("--model", default=DEFAULT_MODEL, help="under runs/")
+    args = parser.parse_args()
+    print(text(consult(args.request, args.model).advice))
 
 
 if __name__ == "__main__":

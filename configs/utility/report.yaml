@@ -1,0 +1,6 @@
+# When the one-page report says what (src/golfpfn/report.py). Judgment calls, A-144. What counts as
+# likely, leaning and about the same is in advice_scale.yaml.
+settle_unlikely: {dist: fixed, value: 0.10, unit: "1", source_id: own-judgment, confidence: guess, note: "Chance of a clear answer after 20 swings with each club, below which more swings are said not to be worth it"}
+settle_worth: {dist: fixed, value: 0.30, unit: "1", source_id: own-judgment, confidence: guess, note: "The same, from which they are said to be worth it"}
+best_bet: {dist: fixed, value: 0.5, unit: "1", source_id: own-judgment, confidence: guess, note: "Among three or more clubs, none the golfer's own: chance of being the best from which one is named in the headline"}
+few_shots: {dist: fixed, value: 5, unit: "1", source_id: own-judgment, confidence: guess, note: "Fewer shots than this with a club: no measured spread is shown for it"}

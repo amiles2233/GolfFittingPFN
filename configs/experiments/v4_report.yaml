@@ -1,0 +1,11 @@
+# What the one-page report adds to the advice, for the v4 network (scripts/fit_report.py). Saved as
+# artifacts/v4_tier_f_train/behind.json.
+model: v4_tier_f_train/best.pt
+fit: report_fit-seed20330101      # 4,096 golfers, 22 shots with each of three clubs
+run: report_fresh-seed20330104    # tested on 4,096 others, used for nothing else
+seed: 20330103
+draws: 4          # sessions per golfer, each cut to other numbers of shots
+shots: [3, 20]    # with each club, drawn apart
+p_third: 0.5      # chance that a third club is in the session too, with up to `third` shots
+third: 5
+p_unhit: 0.25     # for the swings that would settle it: chance that the candidate is not hit yet

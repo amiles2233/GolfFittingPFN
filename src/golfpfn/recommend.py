@@ -491,6 +491,7 @@ class _Asked:
     warnings: list[str]
     averaged: tuple[str, ...]
     carries: dict[str, tuple[Range, Range]]
+    logits: torch.Tensor  # the prediction itself (versions, c, TARGETS, n_logits); see behind.py
 
 
 def _ask(
@@ -628,7 +629,7 @@ def _ask(
     if others:
         warnings.append(f"shots with {', '.join(others)} were left out: one kind of club at a time")
     return _Asked(x[0], predicted[0], x_gap[0], gap[0], far[0].tolist(), same, hits, n_current,
-                  bool(top.any()), warnings, tuple(averages), carries)  # fmt: skip
+                  bool(top.any()), warnings, tuple(averages), carries, logits)  # fmt: skip
 
 
 LONG = "drives this long are poorly told apart: do not rely on their carries or the gaps"

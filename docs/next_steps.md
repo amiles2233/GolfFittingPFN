@@ -73,7 +73,7 @@ strong players), and same-club shots.
 
 ## Deleted shots and what the tool claims
 
-Agreed with the owner, 2027-01-01, after `docs/real_driver_miss.md`. A direction; nothing in the tool has changed yet.
+Agreed with the owner, 2027-01-01, after `docs/real_driver_miss.md`. The one-page report (`docs/report.md`, `scripts/report.py`) follows it since the same day; `recommend.py` and the charts do not.
 
 **Deleted shots are a selection problem, and more training does not solve it.** Every golfer hits bad shots. A fitter may delete some because they were bad, and we see what is left: data missing not at random. A tidy session may be a steady golfer
 or a trimmed one, and only the prior or someone's word can tell them apart. v5's prior on how fitters delete is a guess (A-142). Much of the error cancels when every club is trimmed by one rule, so picks suffer less than
@@ -87,7 +87,7 @@ distances: in simulation v5 makes 43% of the best gain against v4's 42%. It does
 
 1. The verdict and its odds, with "too close to call" as an ordinary answer.
 2. What drives it: longer, tighter, or fewer bad misses.
-3. What would settle it, such as five more shots with each.
+3. What would settle it. Seldom more shots: going to 20 with each makes about 2% of toss-ups clear (`docs/report.md`).
 4. Distance as the golfer's own measured averages, and the gap between clubs as a range. Predicted carry in the details, if anywhere.
 
 **What may be claimed.** The odds hold in simulation: where v4 is at least 65% sure it says 75%, and 75% are helped. On real club changes the evidence is thin (`docs/video_results.md`): guesses made before the second club was hit beat "no
