@@ -4,6 +4,10 @@ It should replace the old one if it picks clubs clearly better and is not clearl
 a golfer relies on. Every difference is between the two on the same golfers, with a 95% interval
 from resampling golfers. Make the golfers first with scripts/h2h_sets.sh. Installs nothing.
 
+A network made for a new ability has another bar (`bar: no harm`, configs/experiments/h2h_v5.yaml):
+it must clearly have the ability, and must be shown not to be worse elsewhere by more than the
+margin: the whole interval below it, not merely no clear loss.
+
 uv run python scripts/head_to_head.py v4_tier_f_train --old v2_tier_f_train
 
 Prints and writes runs/head_to_head/<new>_against_<old>.md.
@@ -11,7 +15,8 @@ Prints and writes runs/head_to_head/<new>_against_<old>.md.
 
 import argparse
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from functools import lru_cache, partial
 from pathlib import Path
 
 import torch
@@ -20,13 +25,28 @@ from v2_gate import MARKED, YD, Picks, carry_crps_each, gaps
 
 from golfpfn.config import load_yaml
 from golfpfn.models.pfn.train import Trained
-from golfpfn.recommend import ARTIFACT, GAPS, Calibration, features, of, predicted_gain
+from golfpfn.recommend import (
+    ARTIFACT,
+    DEFAULT_MODEL,
+    GAPS,
+    Calibration,
+    features,
+    of,
+    predicted_gain,
+)  # fmt: skip
 from golfpfn.rng import make_generator
 from golfpfn.runs import RUNS
-from golfpfn.tasks.encoding import decode_clubs, unchanged
+from golfpfn.tasks.encoding import (
+    CONTEXT_FEATURES,
+    SPEC_FIELDS,
+    decode_clubs,
+    decode_context,
+    unchanged,
+)  # fmt: skip
 from golfpfn.tasks.generator import Experiment
 from golfpfn.tasks.run import load_run
 from golfpfn.tasks.schema import TARGETS, TaskBatch
+from golfpfn.units import YARD
 
 RULE = Path("configs/experiments/head_to_head.yaml")
 
@@ -43,6 +63,8 @@ class Check:
     margin: float | None  # None: it must be clearly better
     judged: bool = True
     places: int = 4
+    shown: bool = False  # it must be shown to be within the margin (`bar: no harm`)
+    enough: bool = True  # False: better, but not by as much as the rule asks
     interval: bool = True  # False: one figure, judged on the margin alone
 
     @property
@@ -50,7 +72,9 @@ class Check:
         if not self.interval:
             return "WORSE BY MORE THAN THE MARGIN" if not self.ok else "within the margin"
         if self.high < 0:
-            return "clearly better"
+            return "clearly better" if self.enough else "BETTER, BUT NOT BY ENOUGH"
+        if self.shown and self.margin is not None:
+            return "within the margin" if self.high < self.margin else "HARM NOT RULED OUT"
         if self.low > 0 and self.difference > (self.margin or 0.0):
             return "CLEARLY WORSE"
         return "no clear difference" if self.low <= 0 else "worse, within the margin"
@@ -60,7 +84,9 @@ class Check:
         if not self.interval:
             return self.difference <= self.margin
         better = self.verdict == "clearly better"
-        return better if self.margin is None else self.verdict != "CLEARLY WORSE"
+        if self.margin is None:
+            return better
+        return self.verdict not in ("CLEARLY WORSE", "HARM NOT RULED OUT")
 
 
 @dataclass
@@ -92,6 +118,14 @@ def paired(
     low, high = draws.quantile(torch.tensor([0.025, 0.975], dtype=draws.dtype)).tolist()
     a, b = float(rule(old.sum(0))), float(rule(new.sum(0)))
     return a, b, b - a, low, high
+
+
+def in_parts(score: Callable, b: TaskBatch, size: int = 8192):
+    """`score(part)` over parts of the golfers, joined: large sets do not fit in memory at once."""
+    parts = [score(b[torch.arange(i, min(i + size, b.n))]) for i in range(0, b.n, size)]
+    if isinstance(parts[0], dict):
+        return {k: torch.cat([p[k] for p in parts]) for k in parts[0]}
+    return torch.cat(parts)
 
 
 def regret(net: Network, b: TaskBatch, predict: Callable) -> torch.Tensor:
@@ -145,6 +179,30 @@ def odds(net: Network, b: TaskBatch, sure: float) -> dict[str, torch.Tensor]:
     }
 
 
+def said_none(b: TaskBatch) -> TaskBatch:
+    """The same sessions with someone saying that no shot was deleted, which is true of them."""
+    d = decode_context(b.context)
+    if bool((d["dropped_known"] & b.context_mask).any()):
+        raise ValueError("these sessions already say whether shots were deleted")
+    x = b.context.clone()
+    for k in ("dropped_known", "dropped_count_known"):
+        x[..., CONTEXT_FEATURES.index(k)] = b.context_mask.to(x)
+    return replace(b, context=x)
+
+
+def own_carry(net: Network, b: TaskBatch) -> torch.Tensor:
+    """(n, 2): own club's average carry, predicted minus true, yd, and ones."""
+    j = TARGETS.index("carry")
+    bars = net.model.bars[j].to("cpu", torch.float64)
+    found = bars.mean(net.model.logits(b)[:, :1, j].double().cpu())[:, 0]
+    off = (found - b.true_carry[:, 0].double()) / YARD
+    return torch.stack([off, torch.ones(b.n, dtype=torch.float64)], 1)
+
+
+def off_truth(s: torch.Tensor) -> torch.Tensor:
+    return mean(s).abs()
+
+
 def mean(s: torch.Tensor) -> torch.Tensor:
     return s[..., 0] / s[..., 1]
 
@@ -181,10 +239,47 @@ def real_checks(real: dict, pair: str) -> list[Check]:
     return out
 
 
+def ability(
+    st: dict, data: Callable[[str], TaskBatch], old: Network, new: Network, compare: Callable
+) -> None:
+    """Checks that the new network can allow for deleted shots, on the sessions that lost some."""
+    told = data(st["told"])
+    lost = (decode_context(told.context)["dropped"] & told.context_mask).any(1)
+    unsaid = data(st["not told"])
+    both = lost[: unsaid.n]  # the sessions told may be more, but start with the same golfers
+    if not torch.equal(told.targets[: unsaid.n], unsaid.targets):
+        raise ValueError("the sessions told and not told are not the same golfers")
+    told, unsaid = told[lost], unsaid[both]
+
+    def yards(x: float, y: float) -> str:
+        return f"{x:.2f} and {y:.2f} yd"
+
+    a, b = (in_parts(partial(carry, n), told) for n in (old, new))
+    least = st["carry_better_by"]
+    enough = float(mean(b.sum(0))) <= (1 - least) * float(mean(a.sum(0)))
+    name = f"{told.n} sessions that lost shots, told"
+    compare(f"ability: carry error, {name}; at least {least:.0%} lower", a, b, mean, None, yards,
+            places=2, enough=enough)  # fmt: skip
+    driver = told.query[:, 0, SPEC_FIELDS.index("is_driver")] > 0.5
+    limit = st["own_carry_within"]
+    own = [in_parts(partial(own_carry, n), told) for n in (old, new)]
+    for kind, use in (("driver", driver), ("iron", ~driver)):
+        x, y = (o[use] for o in own)
+        signed = f"{mean(x.sum(0)):+.1f} and {mean(y.sum(0)):+.1f} yd"
+        compare(f"ability: own {kind}'s average carry; within {limit:g} yd of the truth", x, y,
+                off_truth, None, lambda _x, _y, signed=signed: signed, places=2,
+                enough=float(off_truth(y.sum(0))) <= limit)  # fmt: skip
+    silent = in_parts(partial(carry, new), unsaid)
+    compare("ability: carry error, the new network not told and told", silent, b[: int(both.sum())],
+            mean, None, yards, places=2)  # fmt: skip
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("new", help="the run of the new network, under runs/")
-    parser.add_argument("--old", default="v2_tier_f_train", help="the run of the one in use")
+    parser.add_argument(
+        "--old", default=DEFAULT_MODEL.split("/")[0], help="the run of the one in use"
+    )
     parser.add_argument("--rule", type=Path, default=RULE)
     args = parser.parse_args()
     st = load_yaml(args.rule)
@@ -192,42 +287,49 @@ def main() -> None:
     old, new = (Network.load(n, device) for n in (args.old, args.new))
     picks = Picks(st["trained_with_iron_credit"])
     sets = st["fresh"] | st["seen_before"]
-    data = {k: load_run(RUNS / v) for k, v in sets.items()}
-    taught, plain = data["all kinds"], data["all kinds, no credit"]
-    if not (torch.equal(taught.context, plain.context) and torch.equal(taught.query, plain.query)):
-        raise ValueError("the sets with and without the irons' credit are not the same golfers")
+    strict = st.get("bar") == "no harm"
+
+    @lru_cache(maxsize=2)  # sets can be larger than memory holds together
+    def data(name: str) -> TaskBatch:
+        b = load_run(RUNS / sets[name])
+        return said_none(b) if name in st.get("say_none_deleted", []) else b
+
     checks: list[Check] = []
 
-    def compare(what, a, b, rule, margin, show, judged=True, share=False, places=4) -> None:
+    def compare(
+        what, a, b, rule, margin, show, judged=True, share=False, places=4, enough=True
+    ) -> None:
         g = make_generator(st["seed"], len(checks))
         x, y, d, low, high = paired(a, b, rule, st["resamples"], g)
         if share:
             d, low, high = d / x, low / x, high / x
-        checks.append(Check(what, show(x, y), d, low, high, margin, judged, places))
+        checks.append(Check(what, show(x, y), d, low, high, margin, judged, places, strict, enough))
 
     def strokes(x: float, y: float) -> str:
         return f"{x:.4f} and {y:.4f}"
 
     worse = st["not_clearly_worse"]
-    for name in st["clearly_better"] + worse["picks"]["sets"]:
+    for name in st["clearly_better"] + worse["picks"]["sets"] + worse["picks"].get("reported", []):
         stem = sets[name].rsplit("-seed", 1)[0]
         predict = picks.on(Experiment.load(Path("configs/experiments") / f"{stem}.yaml"))
-        a, b = (regret(n, data[name], predict) for n in (old, new))
+        a, b = (in_parts(partial(regret, n, predict=predict), data(name)) for n in (old, new))
         margin = None if name in st["clearly_better"] else worse["picks"]["margin"]
-        best = (data[name].true_sg.max(1).values - data[name].true_sg[:, 0]).double().mean()
+        best = (data(name).true_sg.max(1).values - data(name).true_sg[:, 0]).double().mean()
 
         def show(x: float, y: float, best: float = float(best)) -> str:
             return f"{strokes(x, y)} ({1 - x / best:.0%} and {1 - y / best:.0%} of best gain)"
 
-        compare(f"picks, {name}: strokes a shot lost", a, b, mean, margin, show)
-    for name in worse["carry"]["sets"]:
-        a, b = (carry(n, data[name]) for n in (old, new))
+        compare(f"picks, {name}: strokes a shot lost", a, b, mean, margin, show,
+                name not in worse["picks"].get("reported", []))  # fmt: skip
+    for name in worse["carry"]["sets"] + worse["carry"].get("reported", []):
+        a, b = (in_parts(partial(carry, n), data(name)) for n in (old, new))
         compare(f"carry error, {name}: share", a, b, mean, worse["carry"]["margin"],
-                lambda x, y: f"{x:.2f} and {y:.2f} yd", share=True)  # fmt: skip
+                lambda x, y: f"{x:.2f} and {y:.2f} yd",
+                name in worse["carry"]["sets"], share=True)  # fmt: skip
     for kind, score in (("shot ranges", shot_ranges), ("gap ranges", gap_range)):
         rule = worse[kind]
-        for name in rule["sets"] + rule["reported"]:
-            a, b = (score(n, data[name]) for n in (old, new))
+        for name in rule["sets"] + rule.get("reported", []):
+            a, b = (in_parts(partial(score, n), data(name)) for n in (old, new))
             parts = {k: (a[k], b[k]) for k in a} if isinstance(a, dict) else {"carry gap": (a, b)}
             for k, (x, y) in parts.items():
                 held = f"hold {mean(x.sum(0)):.1%} and {mean(y.sum(0)):.1%}"
@@ -235,12 +337,23 @@ def main() -> None:
                         rule["margin"], lambda _x, _y, held=held: held,
                         name in rule["sets"], places=3)  # fmt: skip
 
+    taught = data("all kinds")
+    plain = data("all kinds, no credit") if "all kinds, no credit" in sets else taught
+    if not (torch.equal(taught.context, plain.context) and torch.equal(taught.query, plain.query)):
+        raise ValueError("the sets with and without the irons' credit are not the same golfers")
+
     def own_terms(n: Network) -> TaskBatch:
-        return taught if n.name in st["trained_with_iron_credit"] else plain
+        if n.name in st["trained_with_iron_credit"]:
+            return taught
+        if plain is taught:
+            raise ValueError(f"{n.name} never learned the irons' credit: no set without it")
+        return plain
 
     sure = worse["odds"]["sure"]
-    a, b = (odds(n, own_terms(n), sure) for n in (old, new))
-    alike = odds(old, taught, sure)  # the old network against the scoring of today
+    a, b = (in_parts(partial(odds, n, sure=sure), own_terms(n)) for n in (old, new))
+    alike = in_parts(
+        partial(odds, old, sure=sure), taught
+    )  # the old network against the scoring of today
     for k in a:
         said = [(s.sum(0)[0] / s.sum(0)[2], s.sum(0)[1] / s.sum(0)[2], int(s.sum(0)[2]))
                 for s in (a[k], b[k], alike[k])]  # fmt: skip
@@ -251,6 +364,8 @@ def main() -> None:
         compare(f"odds, {k}, both by today's scoring", alike[k], b[k], off_stated,
                 worse["odds"]["margin"], lambda _x, _y, held=held: held,
                 judged=False, places=3)  # fmt: skip
+    if "ability" in st:
+        ability(st["ability"], data, old, new, compare)
     checks += real_checks(st["real"], f"{args.new} against {args.old}")
 
     judged = [c for c in checks if c.judged]
@@ -270,13 +385,17 @@ def main() -> None:
         lines.append(f"| {c.what} | {c.values} | {d} | {c.verdict} | {role} |")
     better = [c for c in judged if c.margin is None]
     guarded = [c for c in judged if c.margin is not None]
+    scored = any(c.what.startswith("real") for c in checks)
     verdict = "**The new network should replace the old one.**"
+    if not scored:
+        verdict = "**Passes in simulation. Real shots are not in the rule yet, so no verdict.**"
     if bad:
         verdict = "**It should not replace the old one:** " + "; ".join(c.what for c in bad) + "."
     lines += [
         "",
         f"Clearly better where it must be: {sum(c.ok for c in better)} of {len(better)}. "
-        f"Clearly worse: {sum(not c.ok for c in guarded)} of {len(guarded)} checks.",
+        f"{'Harm not ruled out' if strict else 'Clearly worse'}: {sum(not c.ok for c in guarded)} "
+        f"of {len(guarded)} checks.",
         verdict,
     ]
     out = RUNS / "head_to_head"

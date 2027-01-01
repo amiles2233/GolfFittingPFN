@@ -1,0 +1,40 @@
+# How v5 replaces the network in use (v4). Written 2026-12-31, before v5 was trained. Judged by scripts/head_to_head.py v5_tier_f_train --rule <this file>.
+#
+# v5 is v4 with one new ability: allowing for bad shots that were deleted. The owner's point (2026-12-31): it need not pick better on ordinary sessions, only do no harm there. So:
+#   ability: clearly better than v4 on sessions that lost shots and say so, and clearly helped by being told (otherwise the ability is not there and there is nothing to install).
+#   no harm: everywhere else the whole 95% interval of the difference must lie below the margin. This is stricter than "not clearly worse" in head_to_head.yaml, which a noisy test
+#            lets anything through; the margins are the same. It needs many golfers: with 65,536 the interval for picks should be about 0.0004 either side, so a
+#            network exactly as good as v4 should almost always pass (32,768 would have failed it about 1 time in 15 on each set).
+bar: no harm
+fresh:                                                     # scripts/h2h_v5_sets.sh, about 1 h 45 min
+  all kinds: h2h_v5_kept-seed20320301                      # nothing deleted, and the golfer says so, as the tool asks
+  "bad shots deleted, told": h2h_v5_told-seed20320301        # the same golfers
+  "bad shots deleted, not told": h2h_v5_untold-seed20320301
+  as trained: h2h_v5_mix-seed20320302                      # some sessions lost shots, some say; 40% say nothing
+  several clubs: h2h_v5_several_clubs-seed20320303
+  old against new: h2h_v5_generations-seed20320304
+seen_before:
+  v2's simulator, all kinds: v2_tier_f-seed20290121
+  v2's simulator, several clubs: v2_club_tests_check-seed20290104
+# Nothing was deleted in these, and v5 is told so. v4 takes no notice.
+say_none_deleted: [several clubs, old against new, "v2's simulator, all kinds", "v2's simulator, several clubs"]
+trained_with_iron_credit: [v4_tier_f_train, v5_tier_f_train]
+
+ability:    # carry error, and each kind of own club's average carry, on the sessions that lost shots
+  told: bad shots deleted, told
+  not told: bad shots deleted, not told
+  carry_better_by: 0.01                      # of v4's carry error, and clearly. Both limits are v5_marks.yaml's: without them a trivial gain would count
+  own_carry_within: 2.0                      # yd; drivers and irons apart, and clearly closer than v4's (+7.5 and +4.8 yd on earlier golfers)
+clearly_better: []                           # no gain in picks is asked for
+not_clearly_worse:                           # margin: the whole interval below it. v2's simulator is reported: too few golfers there to rule harm out
+  picks: {margin: 0.001, sets: [all kinds, several clubs, old against new, as trained, "bad shots deleted, told"], reported: ["v2's simulator, all kinds", "v2's simulator, several clubs"]}
+  carry: {margin: 0.01, sets: [all kinds, old against new, as trained], reported: ["v2's simulator, all kinds"]}
+  shot ranges: {margin: 0.01, sets: [all kinds, old against new, as trained, "bad shots deleted, told"]}
+  gap ranges: {margin: 0.02, sets: [all kinds, old against new]}
+  odds: {margin: 0.02, sets: [all kinds], sure: 0.65}
+
+# Real shots: score v5 once on each, by hand, and write [old, new] here as in head_to_head.yaml. Until then the script gives no verdict.
+real:
+  margins: {owner's sessions: 0.3, CaddieSet from 5 swings: 0.3, CaddieSet drivers: 2.0}
+seed: 20320310
+resamples: 2000

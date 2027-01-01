@@ -112,9 +112,8 @@ real:
   videos: reported
 
 # --- what decides whether v5 is installed ---
-# Not these marks. On 2026-12-31, before training, the owner replaced pass marks with a head to head against the network in use (head_to_head.yaml): clubs picked clearly better, and
+# Not these marks. On 2026-12-31, before training, the owner replaced pass marks with a head to head against the network in use (docs/head_to_head.md): clubs picked clearly better, and
 # nothing a golfer relies on clearly worse. The marks above are still judged and reported, limits unchanged. (A list of must-pass marks was drafted the same evening, commit 63c9b85, and
 # never approved or used.)
-# v5's recipe is v4's, so it may pick no better on ordinary sessions; what it is for is sessions that lost bad shots. Where it must be clearly better is not settled yet, and
-# scripts/v5_tonight.sh starts nothing until this holds the date it was.
+# v5 has a bar of its own, h2h_v5.yaml: the new ability, clearly, and no harm elsewhere, shown. scripts/v5_tonight.sh starts nothing until this holds the date the owner approved it.
 head_to_head_settled: null

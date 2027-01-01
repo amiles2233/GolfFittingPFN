@@ -72,8 +72,8 @@ Newer clubs still went about 4 yd farther than any network expected.
 `scripts/head_to_head.py`). A new network replaces the old one if it picks clubs clearly better and is clearly worse at nothing a golfer relies on. v5's marks are still judged
 and reported, limits unchanged, but none of them alone keeps it out. Why: the network in use misses 27 of v5's 106 marks itself, so the list could refuse a better network.
 
-**Open, for the owner, before training:** where v5 must be clearly better. Its recipe is v4's, so it may pick no better on ordinary sessions. What it is for is sessions that lost bad shots, so the
-natural answer is: clearly better there, and clearly worse nowhere. `scripts/v5_tonight.sh` starts nothing until that is settled.
+**v5's own bar** (`configs/experiments/h2h_v5.yaml`; why in `docs/head_to_head.md`): against v4, now the default, it must have the new ability and be shown to do no harm elsewhere. It need not pick better on
+ordinary sessions. `scripts/v5_tonight.sh` runs the comparison at the end and starts nothing until the owner has approved the bar (`head_to_head_settled` in `v5_marks.yaml`).
 
 ## Running it
 
