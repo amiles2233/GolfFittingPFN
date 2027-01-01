@@ -12,8 +12,9 @@ of the prediction. It is fitted to simulated golfers whose true gain is known
 not about real ones.
 
 `Scale` puts the distribution in words, from "likely hurts" over "neutral" to "likely helps"
-(configs/utility/advice_scale.yaml); there is no verdict to change or keep. As in training (A-090),
-gains with irons come from accuracy at the golfer's own distances: length earns nothing.
+(configs/utility/advice_scale.yaml); there is no verdict to change or keep. Gains with irons count
+what the network was taught: accuracy at the golfer's own distances (A-090), and since v4 distance
+too, a little (A-141). Whether a longer iron leaves a gap in the bag is not considered.
 
 `advise` takes the current club as the one the golfer is used to, as the simulator does. In a club
 test nobody has such a club, and the club called current would get a head start. `compare` puts two
@@ -59,9 +60,9 @@ CLUB_TESTS_AVERAGES = ARTIFACT.with_name("club_tests_averages.json")
 CARRY = ARTIFACT.with_name("carry_shown.json")  # and for each club's average carry (carry.py)
 CARRY_AVERAGES = ARTIFACT.with_name("carry_shown_averages.json")
 GAP_UNIT = 100 * YARD  # carry gaps are calibrated in 100 yd, which FLOOR and the fit's start suit
-# The network that gives advice unless another is asked for (under runs/): simulator v2's, since
-# 2026-12-30 ("The switch to v2" in docs/simulator_v2_results.md).
-DEFAULT_MODEL = "v2_tier_f_train/best.pt"
+# The network that gives advice unless another is asked for (under runs/): v4, since 2026-12-31
+# (docs/head_to_head.md).
+DEFAULT_MODEL = "v4_tier_f_train/best.pt"
 # The first network's calibrations sit directly in artifacts/; every other's are in a folder of its
 # run's name, so that fitting one never overwrites another's.
 TOP_RUN = "phase8_tier_f_train"

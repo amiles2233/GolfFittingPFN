@@ -78,7 +78,11 @@ fixed before training. It captures 41% of the best gain on those harder sessions
 Phase 7 network gets 49%. On simplified sessions it is again close to exact inference (62% against 64%). The numbers
 above and below are the earlier networks'.
 
-**Simulator v2** (the current network; `docs/simulator_v2_results.md`). Impact, the response to club changes, heads by release year and changes
+**The current network is v4**, since 2026-12-31 (`docs/head_to_head.md`). Against simulator v2's network on new simulated golfers it gets
+45% of the best gain against 41%, and 53% against 48% where every candidate was hit; real shots show no clear difference. It also gives irons a
+little credit for distance.
+
+**Simulator v2** (the network before; `docs/simulator_v2_results.md`). Impact, the response to club changes, heads by release year and changes
 within a session were rebuilt from published evidence, and the network retrained; it can be told a club's year. It beats the Phase 8
 network in simulation (55% of the best gain against 48%) and slightly on real shots, and missed four of its marks. Of ten tests of an old club against a new
 one, five gaps fell in its range, against three. A further correction, v3, was no better and is not used

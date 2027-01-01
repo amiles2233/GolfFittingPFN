@@ -1,6 +1,6 @@
 # Next steps
 
-Written 2026-12-30, after simulator v3 and the switch to the v2 network. Ideas, not commitments. Each says why, the first thing to try,
+Written 2026-12-30, after simulator v3 and the switch to the v2 network; the default is v4 since 2026-12-31. Ideas, not commitments. Each says why, the first thing to try,
 and what would settle it. Evidence is in `docs/simulator_v3_results.md` unless another file is named.
 
 ## 1. Why the network leaves information unused when several clubs are hit
@@ -12,7 +12,7 @@ together to 0.0017 (0.0011 to 0.0023), with better carry. A network three times 
 
 **Tried on the full simulator** (v4, 2026-12-31, `docs/v4_training.md`). The recipe carries over but gains less: regret 6 to 12% lower than v3's with several clubs hit, on
 all three sets of sessions. v4 beats v2 on its own simulator, not clearly on v2's, and is only level over all kinds of session. It missed 3 of 69 marks, so v2 stayed. By the head to head that has
-replaced pass marks it beats v2, on new golfers clearly so over all kinds of session too (`docs/head_to_head.md`); the owner decides whether it is installed.
+replaced pass marks it beats v2, on new golfers clearly so over all kinds of session too (`docs/head_to_head.md`), and it is the default since 2026-12-31.
 
 **Next.** Use the recipe for the next training, together with items 3 and 4.
 

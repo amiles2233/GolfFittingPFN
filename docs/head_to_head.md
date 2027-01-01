@@ -1,6 +1,6 @@
 # Head to head: how a new network replaces the one in use
 
-**v4 beats v2 by this rule (2026-12-31). Whether to install it is the owner's decision, still open; until then v2 stays the default.**
+**v4 beats v2 by this rule, and is the default since 2026-12-31, on the owner's decision.** v2 and its calibrations are untouched: `--model v2_tier_f_train/best.pt`.
 
 ## The rule
 
@@ -11,6 +11,19 @@ Chosen by the owner on 2026-12-31 in place of lists of pass marks. The network i
 - **Clearly worse at nothing a golfer relies on:** picks elsewhere, v2's simulator included; carry error; 80% ranges; the tool's range for a carry gap; the advice's odds; real shots. Clearly worse is the whole
   interval on the worse side *and* a difference above a margin. The margins are judgment.
 - Pass marks are still judged and reported. The owner has the last word.
+
+## Another bar for a new ability
+
+The owner's point, 2026-12-31: a network made to handle one more situation need not beat the last one everywhere, only handle that situation and do no harm. So v5, which is v4 plus allowing for
+deleted bad shots, has its own rule (`configs/experiments/h2h_v5.yaml`, written before its training):
+
+- **The ability is there.** On sessions that lost bad shots and say so: carry error at least 1% below v4's, its own club's average carry within 2 yd of the truth (v4 misses by 5 to 7), both clearly;
+  and being told clearly helps. Otherwise there is nothing to install.
+- **No harm, and shown.** Elsewhere the whole 95% interval must lie below the margin. "Not clearly worse", the bar above, lets anything through if the test is noisy enough. The margins are the same, so
+  this takes 65,536 golfers a set.
+
+What the two share: picks, carry, ranges, odds and real shots are all judged, and the owner has the last word. A risk of the second bar is drift: each of several networks may lose a little inside the margin. So
+compare with v4 again, not only with the last one, if more than one is installed this way.
 
 ## v4 against v2
 
@@ -44,8 +57,9 @@ results on v2's simulator, on `v5_mix` and on real shots had been seen. The full
 - **Two kinds of change are mixed.** Some of v4's gain in the odds is the irons' credit for distance, which v2 never learned. For the picks it was added to v2's from its own predicted totals, and v2's simulator has
   no credit.
 
-## What installing v4 would change
+## What installing v4 changed
 
 - `DEFAULT_MODEL` in `golfpfn.recommend`, and the documents. All of v4's calibrations exist, including the two average carries (fitted after the verdict, `scripts/fit_carry.py`; 80 to 83% of true
   averages inside the 80% range on the ordinary prior, 73 to 75% for all shots if golfers adapt twice as variably as assumed). v2 stays available with `--model v2_tier_f_train/best.pt`.
-- **Irons earn strokes for distance:** 0.06 a shot for 10 yards (A-141), whether or not the extra length leaves a gap in the bag. With v2 they earn none.
+- **Irons earn strokes for distance:** 0.06 a shot for 10 yards (A-141), whether or not the extra length leaves a gap in the bag. With v2 they earn none. For an invented golfer whose
+  stronger 7-iron carried 11 yards farther, v2 gives it an 18% chance of helping and v4 30%.

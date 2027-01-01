@@ -78,19 +78,19 @@ changes, heads by release year and what changes within a session were rebuilt fr
 release year and each shot's place in the session (`models/pfn/layout2.py` keeps Phase 8's running).
 The v2 network (`runs/v2_tier_f_train`, calibrations in `artifacts/v2_tier_f_train/`) beat or matched
 the Phase 8 network on every simulated set and on real carry, but missed four marks of
-`configs/experiments/v2_marks.yaml` (`docs/simulator_v2_results.md`, "Verdict"). The owner made it the default on
-2026-12-30 ("The switch to v2" there; `DEFAULT_MODEL` in `golfpfn.recommend`); `--model phase8_tier_f_train/best.pt` uses the old one.
+`configs/experiments/v2_marks.yaml` (`docs/simulator_v2_results.md`, "Verdict"). It was the default from
+2026-12-30 ("The switch to v2" there) to 2026-12-31; `--model phase8_tier_f_train/best.pt` uses the one before.
 Configs without a prefix (`patterns.yaml`, `carry_gap.yaml`, `real_same_club.yaml`...) still belong to the Phase 8 network; v2's and v3's start with `v2_`, `v3_`.
 Sealed test on 122 golfers from videos, scored once on 2026-12-31 (`docs/video_results.md`, `scripts/score_videos.py`): the 80% carry ranges are too wide (v2 held 111 of 119), not too narrow. Never tune to it.
 A new network replaces the one in use by a head to head, not by pass marks (owner, 2026-12-31; `docs/head_to_head.md`, `configs/experiments/head_to_head.yaml`,
-`scripts/h2h_sets.sh` then `scripts/head_to_head.py NEW --old OLD`; a later network needs new seeds). v4 beats v2 by it; installing it awaits the owner.
+`scripts/h2h_sets.sh` then `scripts/head_to_head.py NEW --old OLD`; a later network needs new seeds). v5's bar is the new ability plus no harm, shown (`configs/experiments/h2h_v5.yaml`). v4 beat v2 by it and is the default since 2026-12-31 (`DEFAULT_MODEL` in `golfpfn.recommend`; `--model v2_tier_f_train/best.pt` uses v2).
 What to do next, in order: `docs/next_steps.md`. How often golfers hit a disaster, and fitters who delete such shots: `docs/bad_shots.md`.
 The tool shows two average carries per club, all shots and bad ones taken out (`golfpfn.carry`, A-143; `scripts/fit_carry.py <carry_gap config> --write` and the `_averages` one, needed after changing the network).
 v5 (`docs/v5_training.md`) is prepared, NOT trained: v4 plus sessions whose bad shots were deleted (`tasks/dropped.py`, tier `tier_f_dropped`, input layout 4) and a
 flag that says so, with the number per club (`dropped:` in a typed session or export request). `scripts/v5_sets.sh`, `scripts/v5_tonight.sh`; marks in `configs/experiments/v5_marks.yaml`.
 On sessions with several clubs hit, the Tier S network falls short of exact inference because it is trained too briefly (`docs/several_clubs.md`; `scripts/several_clubs.py`, marks in
 `configs/experiments/several_clubs_marks.yaml`); a flat training loss does not mean the club picks have stopped improving.
-v4 (2026-12-31, `docs/v4_training.md`) trained on v3's simulator with the better recipe (`gain_loss`, twice the steps) and the iron credit: it picks better than v3 but missed 3 of 69 marks, so it is not installed. `scripts/v4_tonight.sh` runs the whole training; marks in `configs/experiments/v4_marks.yaml` (`v2_gate.py --marks`).
+v4 (2026-12-31, `docs/v4_training.md`) trained on v3's simulator with the better recipe (`gain_loss`, twice the steps) and the iron credit: it picks better than v3 and missed 3 of 69 marks; the default now, by the head to head. `scripts/v4_tonight.sh` runs the whole training; marks in `configs/experiments/v4_marks.yaml` (`v2_gate.py --marks`).
 Irons can earn strokes for distance (`iron_credit: true` in an experiment, A-141): on for v4 and all its evaluation and calibration sets, off for every network before it.
 Simulator v3 (2026-12-30, `docs/simulator_v3_results.md`) corrected v2's scatter, restitution and driver history, and `tier_f` is now v3's.
 Its network (`runs/v3_tier_f_train`, all calibrations in `artifacts/v3_tier_f_train/`) beats Phase 8's in simulation but not v2's, expects too
