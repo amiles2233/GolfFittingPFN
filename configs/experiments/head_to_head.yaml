@@ -1,0 +1,45 @@
+# How a new network replaces the one in use, chosen by the owner on 2026-12-31 in place of lists of pass marks: it picks clubs clearly better, and is not
+# clearly worse at anything a golfer relies on. Settings, not priors. Judged by scripts/head_to_head.py NEW --old OLD. The owner decides on installing.
+#
+# clearly better: the whole 95% interval of the difference, same golfers, is on the better side.
+# clearly worse:  the whole 95% interval is on the worse side AND the difference is more than the margin. With thousands of golfers a difference can be certain and too
+#                 small to matter.
+#
+# Written after every earlier result of v2, v3 and v4 had been seen, v4's on v2's simulator and on real shots included, so for v4 it is a judgment made with open eyes, not a blind
+# test. The golfers of `fresh` had been used for nothing when this was committed.
+fresh:                                       # scripts/h2h_sets.sh, today's simulator. A later network needs new seeds
+  all kinds: h2h_tier_f-seed20320201                         # 8,192 golfers, every kind of session
+  several clubs: h2h_several_clubs-seed20320202              # 8,192 who hit every candidate
+  old against new: h2h_generations-seed20320203              # 4,096, every other head 10 or more years from their own
+  all kinds, no credit: h2h_tier_f_no_credit-seed20320201    # the golfers of `all kinds`, scored as v2 was taught
+seen_before:
+  bad shots deleted in some: v5_mix-seed20320122
+  v2's simulator, all kinds: v2_tier_f-seed20290121          # the home ground of v2, the other way round for v4
+  v2's simulator, several clubs: v2_club_tests_check-seed20290104
+
+# Where irons earn distance (A-141) and a network never learned it, the credit is added to its picks from its own predicted totals, and the other way round.
+trained_with_iron_credit: [v4_tier_f_train, v5_tier_f_train]
+
+# Regret: strokes a shot lost against the truly best club.
+clearly_better: [all kinds, several clubs]   # both
+not_clearly_worse:                           # margin
+  picks: {margin: 0.001, sets: [old against new, bad shots deleted in some, "v2's simulator, all kinds", "v2's simulator, several clubs"]}
+  carry: {margin: 0.01, sets: [all kinds, old against new, bad shots deleted in some, "v2's simulator, all kinds"]}    # share of the old network's carry CRPS
+  # Further from 80% than the old network by more than this share. On today's simulator only, whose scatter rests on better evidence than v2's
+  # (docs/simulator_v3_results.md); on v2's it is reported.
+  shot ranges: {margin: 0.01, sets: [all kinds, old against new, bad shots deleted in some], reported: ["v2's simulator, all kinds"]}
+  gap ranges: {margin: 0.02, sets: [all kinds, old against new], reported: ["v2's simulator, all kinds"]}              # the tool's range for the true carry gap
+  # Changes given at least a 65% chance: how far the share that helped is from the chance stated. Each network by the scoring it was taught.
+  odds: {margin: 0.02, sets: [all kinds], sure: 0.65}
+
+# Real shots, scored once each before this was written: [old, new] by pair. Margins in yards.
+real:
+  margins: {owner's sessions: 0.3, CaddieSet from 5 swings: 0.3, CaddieSet drivers: 2.0}
+  v4_tier_f_train against v2_tier_f_train:
+    owner's sessions: [13.44, 13.26]             # carry CRPS; docs/v4_training.md, "Real shots, scored once"
+    CaddieSet from 5 swings: [11.9, 12.0]        # carry CRPS; same table
+    CaddieSet drivers: [-2.5, -2.9]              # predicted minus real average carry; same table
+    sealed videos: [-0.1, -1.5, 1.6]             # interval score, new minus old, and its 95% interval; docs/video_results.md
+    old clubs against new in videos: [5, 2, 10]  # gaps inside the 80% range: old, new, of. Worse only if an exact paired test could show it
+seed: 20320210
+resamples: 2000
