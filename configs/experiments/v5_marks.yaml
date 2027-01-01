@@ -110,3 +110,36 @@ real:
   # The ten old-against-new videos and the five of similar age, by the rules in docs/simulator_v2_results.md: reported,
   # not judged. Four networks have been scored on them already. Any sealed set in docs/video_screening.md keeps its own rules.
   videos: reported
+
+# --- which marks decide whether v5 is installed ---
+# Until 2026-12-31 a miss of any mark kept a network out. That evening, before training, the owner chose must-pass marks instead. No limit above changed.
+# A mark is must-pass if missing it would mislead a golfer, or if it is what v5 is for. Every other mark is still judged and reported, misses included,
+# and the owner can still say no because of one.
+# What was known when the list was drawn up: everything in docs/v4_training.md and docs/v5_training.md, v2 and v4 on these very sets included. Of the marks left
+# out, v4 misses two (carry ranges on `as Phase 8`, 0.822; picks on v2's simulator). Of those on the list it misses, without deleted shots, one: advice on another head.
+must_pass:
+  approved_by_owner: null      # the list itself: a date once the owner has approved it. Nothing is trained before.
+  # Each is the start of a row's name in the gate's report. One that matches no judged row counts as missed.
+  network:
+    honest ranges and odds:
+      - "new prior: 80% interval"
+      - "training mix: 80% interval"
+      - "advice, "                                          # all, the same head, another head
+      - "old against new: true carry gap inside"
+      - "new prior: average carry"                          # the two carries the tool shows
+      - "training mix: average carry"
+    better picks:
+      - "several clubs: regret"                             # at least 0.001 strokes a shot better than v2's
+      - "new prior: share of best gain, "                   # better than v2's over all kinds of session
+      - "new prior: carry CRPS"                             # not paid for in carry
+    deleted shots:
+      - "deleted, said: "                                   # ranges, own club's carry, carry error, picks
+      - "deleted, counted: 80% interval"
+      - "deleted, not said: "                               # ranges, and carry error no worse than v2's
+      - "deleted: carry CRPS lower for being told"
+      - "new clubs only, counted: carry gap"
+  # Scored once, by hand, after the network's marks.
+  real: [same_club_crps_worse_by, caddieset_driver_mean_off]
+  # Reported only: ranges per device, on `as Phase 8`, `unseen readings`, `old against new`, `cold start`, `none deleted, said` and `new clubs only, counted`;
+  # picks on v2's simulator and on `as Phase 8`; regret against the baseline without shots; the cold start's gap; whether the number deleted helps beyond "some"
+  # (a network that ignores it is no worse off than one told "some").

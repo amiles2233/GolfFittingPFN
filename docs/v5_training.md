@@ -27,7 +27,7 @@ Why it is worth doing: `docs/bad_shots.md`, "What deleting them does to the netw
 ## How it is judged
 
 **All of v4's marks, unchanged,** on new golfers, including the three it failed. One of them, carry ranges on Phase 8's kind of session (at most 82% inside), was missed by v3 (82.1%) and v4
-(82.3%). Nothing here should mend it, so **v5 is likely to miss it too**, and a miss keeps it from being installed unless the owner decides otherwise.
+(82.3%). Nothing here should mend it, so **v5 is likely to miss it too**, and a miss used to keep it from being installed (see "What a missed mark means" below).
 
 **New: sessions that lost shots.** The same 4,096 golfers in six versions: nothing deleted; deleted and said, counted, or not said; and deleted
 with the new clubs only, counted or not said.
@@ -68,7 +68,18 @@ Looked at 2026-12-31, after the owner asked what might be missed. v2 and v4 were
 **The sealed videos have since been scored** (`docs/video_results.md`): on 119 real club changes, v2's and v4's ranges were too wide, not too narrow, so they give no reason to widen them before training.
 Newer clubs still went about 4 yd farther than any network expected.
 
-Open, for the owner: what a missed mark should mean, decided before training.
+**What a missed mark means, decided by the owner on 2026-12-31, before training:** some marks are must-pass, and the rest are reported. Before, any miss kept a network out. No limit
+changed. The list is in `v5_marks.yaml`, `must_pass`, and **still needs the owner's approval**; `scripts/v5_tonight.sh` refuses to start without it. A mark is on it if missing it would mislead a golfer, or
+if it is what v5 is for:
+
+- **Real shots:** carry error on CaddieSet and the owner's sessions, and CaddieSet golfers' average drive.
+- **Honest ranges and odds:** the 80% ranges on ordinary sessions and on the training mix, the advice's odds (same head and another head too), old-against-new carry gaps, and the two carries the tool shows.
+- **Better picks:** at least 0.001 strokes a shot better than v2's with several clubs hit, better over all kinds of session, and carry error no more than 1% worse.
+- **Deleted shots:** ranges, the own club's carry, carry error and picks when told; being told helps; no worse than v2 when nobody says; the gap right when only the new clubs lost shots.
+
+Two marks that v4 missed are now only reported: carry ranges on Phase 8's kind of session (82.2%, limit 82%), and picks on v2's simulator (ahead by 0.0007, not clearly). The list was drawn up knowing that. The second is
+the one to watch: it asks whether the better picks hold when the simulator's assumptions change. v4 would still miss one on the list that has nothing to do with deleted shots: its odds on another head say 76%
+where 82% are helped.
 
 ## Running it
 

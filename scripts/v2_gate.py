@@ -224,6 +224,26 @@ def deleted_shots(
     return rows
 
 
+def must_pass(
+    rows: list[tuple[str, str, str, bool | None]], groups: dict[str, list[str]]
+) -> tuple[set[str], list[str]]:
+    """Names of the rows that decide whether the network may be installed, and the verdict in words.
+    `groups` holds the starts of their names; a start that no judged row has counts as missed."""
+    deciding: set[str] = set()
+    lines, missed = [], 0
+    for group, starts in groups.items():
+        of_group = {n: ok for n, _, _, ok in rows if ok is not None and n.startswith(tuple(starts))}
+        absent = [s for s in starts if not any(n.startswith(s) for n in of_group)]
+        bad = [n for n, ok in of_group.items() if not ok]
+        missed += len(bad) + len(absent)
+        deciding |= set(of_group)
+        line = f"- {group}: {len(of_group) - len(bad)} of {len(of_group)}"
+        line += f"; missed: {'; '.join(bad)}" if bad else ""
+        lines.append(line + (f"; NOT JUDGED: {'; '.join(absent)}" if absent else ""))
+    verdict = "all passed" if not missed else f"{missed} MISSED, so it is not installed"
+    return deciding, [f"Must-pass marks: {verdict}. Real shots are judged by hand.", "", *lines]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--model", help="rehearse with another network, under runs/")
@@ -397,6 +417,10 @@ def main() -> None:
             rows.append(("old against new: sd of the true carry gap, yd", f"{spread:.1f}",
                          "reported", None))  # fmt: skip
 
+    deciding, decision = set(), []
+    if "must_pass" in st:
+        deciding, decision = must_pass(rows, st["must_pass"]["network"])
+        rows = [(f"{a} (must pass)" if a in deciding else a, v, m, ok) for a, v, m, ok in rows]
     lines = [f"# Simulator {version} gate: `{checkpoint}`", "", "| Check | Result | Mark | |",
              "|---|---|---|---|"]  # fmt: skip
     verdict = {True: "pass", False: "**FAIL**", None: ""}
@@ -406,6 +430,7 @@ def main() -> None:
     judged = [ok for *_, ok in rows if ok is not None]
     lines += ["", f"{sum(judged)} of {len(judged)} marks passed."]
     lines += [f"Not judged, missing: {', '.join(missing)}."] if missing else []
+    lines += ["", *decision] if decision else []
     out.mkdir(parents=True, exist_ok=True)
     text = "\n".join(lines)
     (out / "report.md").write_text(text + "\n")

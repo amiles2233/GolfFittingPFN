@@ -7,6 +7,11 @@ cd /Users/aaronmiles/Documents/Analyses/GolfFittingPFN
 L=runs/logs
 E=configs/experiments
 V5=v5_tier_f_train/best.pt
+# Which marks decide whether it is installed is settled before training (v5_marks.yaml, must_pass).
+if grep -q "approved_by_owner: null" $E/v5_marks.yaml; then
+  echo "the owner has not approved the must-pass marks: nothing started"
+  exit 1
+fi
 step() {
   local name=$1; shift
   echo "$(date) start $name" >> $L/v5_run.log
