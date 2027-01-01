@@ -37,7 +37,11 @@ only the new clubs lost shots, the question in the tool, a second average carry 
 them makes today's networks expect a golfer's own club to carry 5 to 7 yd too far, and costs their picks 0.002 to 0.0035 strokes a shot. Not yet known: how much golfers of one
 handicap differ, and what rule fitters really use. CaddieSet and the owner's sessions stay a check, never a target.
 
-**Next.** The owner's call: train v5 as it is, or first add item 2 (true walk-ins) or item 4, which would each need their own work and marks.
+**Trained** (2027-01-01, `docs/v5_training.md`, "Results"): in simulation v5 learned it and did no harm, but it predicts CaddieSet's drivers 7.2 yd short (v4 2.9; at most 2 worse allowed), so v4 stays. Hedging
+against deleted shots explains about a fifth of that.
+
+**Next.** Before another training, find out how much such misses on real golfers move from one training to the next: v2 to v5 run from -2.5 to -7.9. Fresh real golfers would be needed to judge the
+next network, because CaddieSet has now been looked at for every one.
 
 ## 4. Topped shots that roll rightly
 

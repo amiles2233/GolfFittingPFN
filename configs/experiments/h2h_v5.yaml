@@ -36,5 +36,9 @@ not_clearly_worse:                           # margin: the whole interval below 
 # Real shots: score v5 once on each, by hand, and write [old, new] here as in head_to_head.yaml. Until then the script gives no verdict.
 real:
   margins: {owner's sessions: 0.3, CaddieSet from 5 swings: 0.3, CaddieSet drivers: 2.0}
+  v5_tier_f_train against v4_tier_f_train:    # scored once, 2027-01-01; v5 was told nothing about deleted shots, as planned
+    owner's sessions: [13.26, 13.36]
+    CaddieSet from 5 swings: [12.0, 12.1]
+    CaddieSet drivers: [-2.9, -7.2]           # from 15 swings, predicted minus real mean carry
 seed: 20320310
 resamples: 2000

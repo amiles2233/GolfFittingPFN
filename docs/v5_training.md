@@ -1,6 +1,51 @@
-# The next full training: v5
+# v5: sessions whose bad shots were deleted
 
-Prepared 2026-12-31. **Not trained.** Marks: `configs/experiments/v5_marks.yaml`, committed before any training.
+Trained in the night to 2027-01-01. **It learned to allow for deleted shots and did no harm in simulation, but failed one check on real shots, so by its bar it is not installed and v4 stays the
+default.** Marks: `configs/experiments/v5_marks.yaml`; bar: `configs/experiments/h2h_v5.yaml`; both committed before any training.
+
+## Results
+
+Every step of `scripts/v5_tonight.sh` ended with exit 0, in 8 h 27 min. The comparison with v4 is on 65,536 new golfers a set; 95% intervals.
+
+**The new ability: 4 of 4,** on sessions that lost shots and say so.
+
+| | v4 | v5 | Bar |
+|---|---|---|---|
+| Carry error | 13.10 yd | 12.81 yd | at least 1% lower, clearly: pass (2.2%) |
+| Own driver's average carry, predicted minus true | +6.4 yd | +0.4 yd | within 2: pass |
+| Own iron's | +4.6 yd | -0.6 yd | within 2: pass |
+| Carry error, not told and told | | 12.97 and 12.84 yd | told clearly better: pass |
+
+Also, from the marks: the number deleted helps beyond "some were" (0.08 yd, 0.06 to 0.11), which it did not in the rehearsal; and where only the new clubs lost shots and the number is given, the predicted
+gap is 0.26 yd off on average (v2 1.3). Picks gain little: 43% of the best gain against 42%.
+
+**No harm in simulation: 25 of 25 checks** inside their margins. Picks over all kinds of session lose 0.0003 strokes a shot (0.0000 to 0.0005; margin 0.001). One reported check is not ruled out: picks on v2's
+simulator, 0.0008 worse (-0.0002 to 0.0018).
+
+**Real shots,** scored once, with v5 told nothing about deleted shots, as planned:
+
+| | v4 | v5 | At most this much worse |
+|---|---|---|---|
+| Owner's sessions, carry error | 13.26 yd | 13.36 yd | 0.3: pass |
+| CaddieSet from 5 swings, carry error | 12.0 yd | 12.1 yd | 0.3: pass |
+| CaddieSet drivers from 15 swings, predicted minus real mean carry | -2.9 yd | **-7.2 yd** | 2.0: **fail** (4.3) |
+
+v5 predicts shorter for every one of the seven drivers, and irons too (-5.5 yd against -0.8).
+
+**Why is not known.** The obvious explanation is that v5 hedges: nobody said whether shots were deleted, so it allows for some. It does hedge, but too little. On 2,100 simulated golfers put through the
+same check with the same clubs and readings, v5 is 0.8 yd shorter than v4, and as much shorter than itself told that none were deleted. So at most about a fifth of the 4.3 yd is explained. What is left open:
+
+- **Chance between trainings.** v3, trained on the same simulator without deleted shots, missed these drivers by -7.9 yd, and v4 by -2.9. Real golfers unlike the simulated ones may move a lot from one
+  training to the next. One training of each cannot show it.
+- **CaddieSet's shots may have been deleted,** in which case a shorter prediction is nearer the golfer's true average, and the check faults v5 for it. Its paper does not say.
+
+Neither was tested on the real shots: they were to be scored once. The bar was not changed after the result.
+
+**The old marks: 110 of 117** (reported only). Missed: carry ranges on Phase 8's kind of session (83.5%, limit 82%); picks on v2's simulator; picks on deleted sessions against v2's (ahead, not clearly); and four
+average misses of the two carries the tool shows, 1.1 to 1.8 yd short on sessions that say nothing (limit 1).
+
+**What can be done with it.** `--model v5_tier_f_train/best.pt` uses it for one session; its calibrations are all in `artifacts/v5_tier_f_train/`. That makes most sense where bad shots are known to have been
+deleted, which v4 cannot allow for. No real session has tested it there.
 
 ## What changes from v4
 
@@ -77,7 +122,7 @@ ordinary sessions. `scripts/v5_tonight.sh` runs the comparison at the end and st
 
 ## Running it
 
-About 11 h, the comparison with v4 included, with the simulated golfers already made (about 20 min otherwise). It installs nothing.
+About 11 h, the comparison with v4 included, with the simulated golfers already made (about 20 min otherwise). It took 8 h 27 min. It installs nothing.
 
 ```bash
 nohup caffeinate -i zsh scripts/v5_tonight.sh > runs/logs/v5_tonight.out 2>&1 &

@@ -63,3 +63,8 @@ results on v2's simulator, on `v5_mix` and on real shots had been seen. The full
   averages inside the 80% range on the ordinary prior, 73 to 75% for all shots if golfers adapt twice as variably as assumed). v2 stays available with `--model v2_tier_f_train/best.pt`.
 - **Irons earn strokes for distance:** 0.06 a shot for 10 yards (A-141), whether or not the extra length leaves a gap in the bag. With v2 they earn none. For an invented golfer whose
   stronger 7-iron carried 11 yards farther, v2 gives it an 18% chance of helping and v4 30%.
+
+## v5 against v4
+
+2027-01-01, by v5's own bar (`configs/experiments/h2h_v5.yaml`). **v5 does not replace v4.** It has the new ability (4 of 4) and harm is ruled out on all 25 simulated checks, but on real shots it predicts
+CaddieSet's drivers 7.2 yd short against v4's 2.9, 4.3 worse where 2 is allowed. Figures and what is known of the cause: `docs/v5_training.md`, "Results".
